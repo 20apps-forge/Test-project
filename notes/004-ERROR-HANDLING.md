@@ -8,12 +8,12 @@ This document tracks **currently implemented error handling and input guards** (
 
 | Area | Current Implementation | Verified Path & Lines | Status |
 | :--- | :--- | :--- | :--- |
-| Active Chat Fallback | Null-safe `getActiveChat` returning `ChatItem \| null` + empty fallback UI | `/src/data/mockChats.ts` lines 244–255, `/src/components/sections/ChatArea.tsx` lines 68–80 | **Implemented & Verified** |
-| Search Input Normalization | `.trim().toLowerCase()` + `"No conversations match your filter."` + `"Reset filters"` | `/src/data/mockChats.ts` lines 225–242, `/src/components/sections/ChatSidebar.tsx` lines 79–93 | **Implemented & Verified** |
-| Root Render Protection | `<ErrorBoundary>` wraps `<App />` with `"Reload view"` recovery button | `/src/components/ui/ErrorBoundary.tsx` lines 12–59, `/src/main.tsx` lines 6–10 | **Implemented & Verified** |
-| External Avatar Images | `Avatar` `onError` + 2-letter initials fallback (`getAvatarInitials`) | `/src/components/ui/Avatar.tsx` lines 22–63 | **Implemented & Verified** |
+| Active Chat Fallback | Null-safe `getActiveChat` returning `ChatItem \| null` + empty fallback UI | `/src/data/mockChats.ts` lines 244–255, `/src/components/entryPages/ChatsPage/sections/ChatArea.tsx` lines 68–80 | **Implemented & Verified** |
+| Search Input Normalization | `.trim().toLowerCase()` + `"No conversations match your filter."` + `"Reset filters"` | `/src/data/mockChats.ts` lines 225–242, `/src/components/entryPages/ChatsPage/sections/ChatSidebar.tsx` lines 79–93 | **Implemented & Verified** |
+| Root Render Protection | `<ErrorBoundary>` wraps `<App />` with `"Reload view"` recovery button | `/src/components/shared/ErrorBoundary.tsx` lines 12–59, `/src/main.tsx` lines 6–10 | **Implemented & Verified** |
+| External Avatar Images | `Avatar` `onError` + 2-letter initials fallback (`getAvatarInitials`) | `/src/components/entryPages/ChatsPage/ui/Avatar.tsx` & `InstagramEntryPage/ui/Avatar.tsx` | **Implemented & Verified** |
 | Vite Production Asset Copy | `if (error) return;` + `fs.existsSync(...)` guard | `/vite.config.ts` lines 18–28 | **Verified in Production Build** |
-| Backend / API Validation | Express JSON validation (`400`/`404`/`500`), global error handler, `apiClient` `8000ms` `AbortController` timeout, inline dismissible `errorBanner` | `/server.ts` lines 31–287, `/src/core/apiClient.ts` lines 10–59, `/src/components/sections/ChatArea.tsx` lines 163–179 | **Implemented & Verified** |
+| Backend / API Validation | Express JSON validation (`400`/`404`/`500`), global error handler, `apiClient` `8000ms` `AbortController` timeout, inline dismissible `errorBanner` | `/server.ts` lines 31–287, `/src/core/apiClient.ts` lines 10–59, `/src/components/entryPages/ChatsPage/sections/ChatArea.tsx` lines 163–179 | **Implemented & Verified** |
 | Support & Workspace Form Guards | Inline `role="alert"` validation on empty task titles and empty support subjects | `/src/entryPages/WorkspacePage.tsx` lines 65–75, `/src/trgpages/SupportPage.tsx` lines 52–59 | **Implemented & Verified** |
 | Entry & Target Route Fallbacks | Unknown entry or target IDs safely resolve to `ACTIVE_ENTRY_PAGE_ID` / `ACTIVE_TRG_PAGE_ID` | `/src/runner/entryRouting.tsx` lines 43–48, `/src/trgCore/trgRouting.ts` lines 114–131 | **Implemented & Verified** |
 

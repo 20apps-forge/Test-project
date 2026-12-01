@@ -4,7 +4,17 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. `ChatsPage` Exact Logo & Favicon Integration (2026-12-01)
+## 1. Page-Isolated Component Architecture Refactoring (2026-12-01)
+- **Added / Reorganized:**
+  - `src/components/shared/{ErrorBoundary.tsx,index.ts}`
+  - `src/components/entryPages/ChatsPage/{layout,sections,ui}/` + `ChatsPage/index.ts`
+  - `src/components/entryPages/InstagramEntryPage/{layout,sections,ui}/` (`Avatar`, `IconButton`, `SearchInput`) + `InstagramEntryPage/index.ts`
+  - `src/components/entryPages/WorkspacePage/{layout,sections,ui}/` (`Card`, `PillTab`) + `WorkspacePage/index.ts`
+  - `src/components/trgpages/SupportPage/{layout,sections,ui}/` (`Card`, `PillTab`) + `SupportPage/index.ts`
+  - Namespace barrels `src/components/entryPages/index.ts` (`ChatsPageComponents`, `InstagramEntryPageComponents`, `WorkspacePageComponents`) and `src/components/trgpages/index.ts` (`SupportPageComponents`).
+- **Updated & Cleaned Up:** Updated imports in `src/main.tsx`, `src/App.tsx`, `src/entryPages/*.tsx`, and `src/trgpages/SupportPage.tsx`; deleted legacy flat `src/components/{layout,sections,ui}/`; synced `AGENTS.md`, `README.md`, `notes/`, `project/`, and `docs/`.
+
+## 2. `ChatsPage` Exact Logo & Favicon Integration (2026-12-01)
 - **Copied:** `/public/assets/aistudio/2023_Facebook_icon.svg_91faf55b.webp` -> `/src/globalAsset/entryPages/ChatsPage/photos/logo.webp`.
 - **Updated:** Registered `logo.webp` in `/src/globalAsset/index.ts` + `globalAsset.test.ts`, rendered it in `TopNav.tsx`, synced favicon in `ChatsPage.tsx` and `/index.html`, and included `src/globalAsset` in `vite.config.ts` production asset copying.
 

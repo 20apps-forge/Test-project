@@ -9,7 +9,11 @@ import {
   Video,
 } from 'lucide-react';
 import { ChatItem, ThreadItem } from '../data/mockChats';
-import { Avatar, IconButton, SearchInput } from '../components/ui';
+import {
+  Avatar,
+  IconButton,
+  SearchInput,
+} from '../components/entryPages/InstagramEntryPage/ui';
 import { FormEvent } from 'react';
 
 export const INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct' as const;

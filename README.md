@@ -57,9 +57,9 @@ npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts 
 | :--- | :--- |
 | `server.ts` | Express API (`/api/health`, `/api/chats`, `/api/workspace/tasks`) + Vite dev middleware / static `dist/` serving |
 | `src/core/` | Centralized `workspaceReducer` store, `apiClient.ts`, keyboard `Escape` handler, and initial task config |
-| `src/components/ui/` | Reusable UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`, `ErrorBoundary`) |
-| `src/components/layout/` | Application shell (`MainLayout`, `TopNav`) |
-| `src/components/sections/` | Chat sidebar, conversation list item, timeline area, composer, and info panel |
+| `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |
+| `src/components/entryPages/` | Page-isolated UI/layout/sections for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` (`{layout,sections,ui}/`) |
+| `src/components/trgpages/` | Page-isolated UI/layout/sections for `SupportPage/` (`{layout,sections,ui}/`) |
 | `src/entryPages/` | Provider inbox views (`ChatsPage`, `InstagramEntryPage`) and `WorkspacePage` dashboard |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
 | `src/trgCore/` & `src/trgpages/` | Support Center routing (`trgRouting.ts`) and view (`SupportPage.tsx`) |

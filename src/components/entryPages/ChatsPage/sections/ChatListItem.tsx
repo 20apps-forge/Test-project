@@ -1,4 +1,4 @@
-import { ChatItem } from '../../data/mockChats';
+import { ChatItem } from '../../../../data/mockChats';
 import { Avatar } from '../ui';
 
 export interface ChatListItemProps {

@@ -8,7 +8,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { ChatItem, ThreadItem } from '../../data/mockChats';
+import { ChatItem, ThreadItem } from '../../../../data/mockChats';
 import { Avatar, Card, IconButton, SearchInput } from '../ui';
 import { ChatComposer } from './ChatComposer';
 

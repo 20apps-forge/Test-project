@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
-import { ChatArea, ChatInfoPanel, ChatSidebar } from '../components/sections';
+import {
+  ChatArea,
+  ChatInfoPanel,
+  ChatSidebar,
+} from '../components/entryPages/ChatsPage/sections';
 import { GLOBAL_ASSET_REGISTRY } from '../globalAsset';
 
 export const CHATS_ENTRY_PAGE_ID = 'facebook-messenger' as const;

@@ -20,4 +20,4 @@ All software versions below are verified directly against `/package.json` and `/
 - **Default Server Bind:** `0.0.0.0` on port `3000` (overridable via `PORT` environment variable).
 - **Database Required:** **None.** The Express API stores chats, threads, and workspace tasks in process memory seeded from `src/data/mockChats.ts` and `src/core/config.ts`.
 - **Browser:** Any modern desktop or mobile browser supporting ES modules, Flexbox, and CSS Grid.
-  - Note: Contact and user avatars load from `https://i.pravatar.cc/150?u=...`. If external images are blocked or offline, the UI automatically falls back to two-letter initials (`src/components/ui/Avatar.tsx`).
+  - Note: Contact and user avatars load from `https://i.pravatar.cc/150?u=...`. If external images are blocked or offline, the UI automatically falls back to two-letter initials (`Avatar.tsx` under `src/components/entryPages/`).

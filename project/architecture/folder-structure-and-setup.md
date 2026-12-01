@@ -21,9 +21,9 @@
   - `main.tsx` — Mounts `<ErrorBoundary><App /></ErrorBoundary>` into `#root`.
   - `App.tsx` — Root orchestrator connecting `workspaceReducer`, Express hydration via `apiClient.ts`, `Escape` keyboard handler, `EntryPageRenderer`, `WorkspacePage`, `SupportPage`, and `EntryPopup`.
   - `index.css` — `@import "tailwindcss";`, `@theme` tokens (`--color-fb-bg: #f0f2f5`, `--color-fb-active: #ebf5ff`, `--color-call-accent: #8b5cf6`), and custom scrollbar styles.
-  - `components/ui/` — Reusable global UI primitives (`Accordion`, `Avatar`, `Card`, `ErrorBoundary`, `IconButton`, `PillTab`, `SearchInput`, `index.ts`).
-  - `components/layout/` — App shell (`MainLayout.tsx`, `TopNav.tsx`, `index.ts`).
-  - `components/sections/` — Messenger sections (`ChatSidebar.tsx`, `ChatListItem.tsx`, `ChatArea.tsx`, `ChatComposer.tsx`, `ChatInfoPanel.tsx`, `index.ts`).
+  - `components/shared/` — Cross-page resilience wrappers (`ErrorBoundary.tsx`, `index.ts`).
+  - `components/entryPages/` — Page-isolated UI/layout/sections (`ChatsPage/{layout,sections,ui}/`, `InstagramEntryPage/{layout,sections,ui}/`, `WorkspacePage/{layout,sections,ui}/`, `index.ts`).
+  - `components/trgpages/` — Page-isolated Support components (`SupportPage/{layout,sections,ui}/`, `index.ts`).
   - `core/` — Client config, state store, Escape logic, and API client (`config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`, `apiClient.ts`).
   - `data/` — Conversation & timeline datasets + selectors (`mockChats.ts`, `mockChats.test.ts`).
   - `entryPages/` — Provider entry surfaces + Workspace Control (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`).

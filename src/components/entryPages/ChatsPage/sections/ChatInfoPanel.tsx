@@ -1,5 +1,5 @@
 import { Bell, BellOff, Search, User } from 'lucide-react';
-import { ACCORDION_TITLES, ChatItem, ThreadItem } from '../../data/mockChats';
+import { ACCORDION_TITLES, ChatItem, ThreadItem } from '../../../../data/mockChats';
 import { Accordion, Avatar } from '../ui';
 
 export interface ChatInfoPanelProps {

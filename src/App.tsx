@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from 'react';
-import { MainLayout, TopNav } from './components/layout';
+import { MainLayout, TopNav } from './components/entryPages/ChatsPage/layout';
 import {
   createWorkspaceTask,
   cycleWorkspaceTask,

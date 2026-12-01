@@ -13,7 +13,7 @@ import { WorkspaceTask, WorkspaceTaskStatus } from '../core/config';
 import { ChatItem } from '../data/mockChats';
 import { ENTRY_PAGE_LIST, EntryPageId } from '../runner/entryRouting';
 import { TRG_PAGE_LIST, TrgPageId } from '../trgCore/trgRouting';
-import { Card, PillTab } from '../components/ui';
+import { Card, PillTab } from '../components/entryPages/WorkspacePage/ui';
 
 export interface WorkspacePageProps {
   tasks: WorkspaceTask[];

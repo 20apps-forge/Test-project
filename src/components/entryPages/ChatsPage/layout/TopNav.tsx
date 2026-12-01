@@ -1,7 +1,7 @@
 import { Bell, Gamepad2, Grid, Home, Store, Tv, Users } from 'lucide-react';
-import { AppView, TopNavTabId } from '../../core/config';
-import { CURRENT_USER_AVATAR } from '../../data/mockChats';
-import facebookLogo from '../../globalAsset/entryPages/ChatsPage/photos/logo.webp';
+import { AppView, TopNavTabId } from '../../../../core/config';
+import { CURRENT_USER_AVATAR } from '../../../../data/mockChats';
+import facebookLogo from '../../../../globalAsset/entryPages/ChatsPage/photos/logo.webp';
 import { Avatar, IconButton, SearchInput } from '../ui';
 
 const NAV_TABS: ReadonlyArray<{

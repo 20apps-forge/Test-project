@@ -1,5 +1,5 @@
 import { Edit, MoreHorizontal } from 'lucide-react';
-import { ChatFilter, ChatItem } from '../../data/mockChats';
+import { ChatFilter, ChatItem } from '../../../../data/mockChats';
 import { IconButton, PillTab, SearchInput } from '../ui';
 import { ChatListItem } from './ChatListItem';
 

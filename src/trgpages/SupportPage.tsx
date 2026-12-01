@@ -14,7 +14,7 @@ import {
   TRG_PAGE_LIST,
   TrgPageId,
 } from '../trgCore/trgRouting';
-import { Card, PillTab } from '../components/ui';
+import { Card, PillTab } from '../components/trgpages/SupportPage/ui';
 
 export interface SupportPageProps {
   activeTrgPageId: TrgPageId;

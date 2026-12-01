@@ -1,6 +1,6 @@
 # Troubleshooting
 
-All error messages and codes below are verified directly against `src/core/apiClient.ts`, `server.ts`, `src/components/ui/ErrorBoundary.tsx`, and `src/components/sections/ChatArea.tsx`.
+All error messages and codes below are verified directly against `src/core/apiClient.ts`, `server.ts`, `src/components/shared/ErrorBoundary.tsx`, and `src/components/entryPages/ChatsPage/sections/ChatArea.tsx`.
 
 ---
 
@@ -17,7 +17,7 @@ All error messages and codes below are verified directly against `src/core/apiCl
 - **Fix:** Click **Reset filters** (Messenger) / **Reset search** (Instagram Direct), or press `Escape` when the sidebar search query is non-empty.
 
 ## 3. Blank Screen or "Something went wrong" Fallback (`ErrorBoundary`)
-- **Cause:** Uncaught React rendering exception caught by `src/components/ui/ErrorBoundary.tsx`.
+- **Cause:** Uncaught React rendering exception caught by `src/components/shared/ErrorBoundary.tsx`.
 - **Fix:** Click **Reload view** to reset `ErrorBoundary` state, or reload the browser tab.
 
 ## 4. Production Mode (`npm start`) Serves Blank or 404 UI
@@ -26,7 +26,7 @@ All error messages and codes below are verified directly against `src/core/apiCl
 
 ## 5. Missing Contact Profile Pictures (Colored Initials Circles Shown Instead)
 - **Cause:** Offline environment or blocked requests to `https://i.pravatar.cc/150?u=...`.
-- **Behavior:** Not an error — `src/components/ui/Avatar.tsx` intentionally falls back to two-letter initials (`getAvatarInitials`) when an avatar image fails to load.
+- **Behavior:** Not an error — `Avatar.tsx` (in `src/components/entryPages/ChatsPage/ui/` and `InstagramEntryPage/ui/`) intentionally falls back to two-letter initials (`getAvatarInitials`) when an avatar image fails to load.
 
 ## 6. Empty Form Validation Alerts
 - **Workspace task form:** Submitting without text shows `"Please enter a workspace task title."`

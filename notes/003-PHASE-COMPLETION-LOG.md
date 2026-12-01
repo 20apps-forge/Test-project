@@ -23,6 +23,20 @@
 
 ## Detailed Execution Records
 
+### Page-Isolated Component Structure (`src/components/entryPages/*` & `src/components/trgpages/*`) (2026-12-01)
+- **Scope Lock Verified:** Visual UI/UX, CSS tokens, API endpoints, `server.ts`, `src/core/`, `src/data/`, `src/runner/`, and `src/trgCore/` unchanged; zero Settings modal added.
+- **Created:**
+  - `/src/components/shared/{ErrorBoundary.tsx,index.ts}`
+  - `/src/components/entryPages/ChatsPage/layout/{MainLayout.tsx,TopNav.tsx,index.ts}`
+  - `/src/components/entryPages/ChatsPage/sections/{ChatListItem.tsx,ChatSidebar.tsx,ChatComposer.tsx,ChatArea.tsx,ChatInfoPanel.tsx,index.ts}`
+  - `/src/components/entryPages/ChatsPage/ui/{Accordion.tsx,Avatar.tsx,Card.tsx,IconButton.tsx,PillTab.tsx,SearchInput.tsx,index.ts}` & `ChatsPage/index.ts`
+  - `/src/components/entryPages/InstagramEntryPage/ui/{Avatar.tsx,IconButton.tsx,SearchInput.tsx,index.ts}` & `InstagramEntryPage/index.ts` (plus `layout/.gitkeep`, `sections/.gitkeep`)
+  - `/src/components/entryPages/WorkspacePage/ui/{Card.tsx,PillTab.tsx,index.ts}` & `WorkspacePage/index.ts` (plus `layout/.gitkeep`, `sections/.gitkeep`)
+  - `/src/components/trgpages/SupportPage/ui/{Card.tsx,PillTab.tsx,index.ts}` & `SupportPage/index.ts` (plus `layout/.gitkeep`, `sections/.gitkeep`)
+  - `/src/components/entryPages/index.ts` & `/src/components/trgpages/index.ts`
+- **Updated Imports & Cleaned Up:** Updated `/src/main.tsx`, `/src/App.tsx`, `/src/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}.tsx`, and `/src/trgpages/SupportPage.tsx`; deleted legacy `/src/components/{layout,sections,ui}/`.
+- **Verification Proof:** `tsx --test` `19/19` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, Playwright (`r1-components-desktop.png`, `r1-components-instagram.png`, `r1-components-support.png`) verified all entry/target views with `logoLoaded: true`, `overflowX: 0`, and `0` console errors.
+
 ### `ChatsPage` Exact Logo & Favicon (`src/globalAsset/entryPages/ChatsPage/photos/logo.webp`) (2026-12-01)
 - **Scope Lock Verified:** All existing chat filtering, API routes, Workspace tasks, `EntryPopup`, and `SupportPage` unchanged.
 - **Added / Copied:** `/src/globalAsset/entryPages/ChatsPage/photos/logo.webp` (from `/public/assets/aistudio/2023_Facebook_icon.svg_91faf55b.webp`).

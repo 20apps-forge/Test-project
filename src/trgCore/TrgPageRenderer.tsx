@@ -1,5 +1,10 @@
 import { ChatItem } from '../data/mockChats';
-import { SUPPORT_TRG_PAGE_ID, SupportPage } from '../trgpages';
+import {
+  SUPPORT_TRG_PAGE_ID,
+  SupportPage,
+  WINDOWS_LIGHT_TRG_PAGE_ID,
+  WindowsLightPage,
+} from '../trgpages';
 import { resolveTargetPage, TrgPageId } from './trgRouting';
 
 export interface TrgPageRendererProps {
@@ -24,6 +29,13 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
   );
 
   switch (trgConfig.componentPageId) {
+    case WINDOWS_LIGHT_TRG_PAGE_ID:
+      return (
+        <WindowsLightPage
+          onBackToEntry={props.onBackToEntry}
+          onOpenWorkspace={props.onOpenWorkspace}
+        />
+      );
     case SUPPORT_TRG_PAGE_ID:
     default:
       return (

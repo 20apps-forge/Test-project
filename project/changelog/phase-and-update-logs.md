@@ -4,7 +4,41 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Per-Target-Page `trgPopup.tsx` (`src/components/trgpages/SupportPage/trgPopup.tsx`) (2026-12-01)
+## 1. `App.Config.ts` Timed Auto Target Routing (`autoTrgRouting` & `autoTrgRoutingDelayMs`) (2026-12-01)
+- **Modified:** `/src/App.Config.ts` (added `routing.autoTrgRouting: false` and `routing.autoTrgRoutingDelayMs: 5000` with full `resolveGlobalAppConfig()` / `validateAppConfigPatch()` validation), `/src/App.tsx` (one-shot auto-route timer when enabled), `/src/App.Config.test.ts`, and `/server.test.ts`.
+- **Verified:** `38/38` unit/API tests, `tsc --noEmit`, `vite build`, and live Playwright timed auto-routing + non-looping `Back` check (`0` console errors).
+
+## 2. `ChatsEntryPopup` Backdrop-Click Dismiss Fix (2026-12-01)
+- **Modified (1-File Scope Lock):** `/src/components/entryPages/ChatsPage/entryPopup.tsx` — removed backdrop `onClick` dismiss so clicking empty space outside the modal never closes the popup; only explicit controls (`Accept`, `Ignore`, `×`) act on it.
+- **Verified:** `38/38` tests, `tsc --noEmit`, `vite build`, and live Playwright backdrop-click test (`0` console errors).
+
+## 2. `windowsLight` Compact & Responsive Popup UI/UX Fix (2026-12-01)
+- **Modified (3-File Scope Lock):** `/src/components/trgpages/windowsLight/trgPopup.tsx`, `/src/components/trgpages/windowsLight/sections/NoticeModels.tsx`, and `/src/trgpages/windowsLight.tsx`.
+- **Changes:** Eliminated negative-margin popup collisions (`-mt-[50px]`), unified `TopBannerTrgPopup` & `MainDialogTrgPopup` into a compact `max-w-[460px]` crisp vertical stack (`gap-2.5`, light `1px` borders, smooth weights), switched `FloatingCardNoticeModel` to inline horizontal below `<1024px` and compact `228px` bottom-right on `lg+` (zero overlap on desktop/tablet/mobile), and slimmed `BottomBarNoticeModel`.
+- **Verified:** `38/38` tests, `tsc --noEmit`, `vite build`, and live Playwright captures at `1440x900`, `768x900`, and `390x844` (`0` overlap, `overflowX: 0`, `0` console errors).
+
+## 2. `App.Config.ts` Routing Update — `ChatsPage` Popup -> `windowsLight` (2026-12-01)
+- **Modified:** `/src/App.Config.ts` (`ROUTING_CONFIG.activeTrgPageId` and `triggerTargetMap.manual` set to `TRG_ROUTE_IDS.windowsLight`), `/src/trgCore/trgRouting.test.ts`, and `/server.test.ts`.
+- **Behavior:** Clicking `Accept` on the `ChatsPage` `ChatsEntryPopup` (or continuing from a `manual` popup) opens `src/trgpages/windowsLight.tsx` (`windows-light`, using `src/globalAsset/trgpages/windowsLight/`).
+- **Verified:** Unit/API tests, `tsc --noEmit`, `vite build`, and live Playwright E2E verified with `0` console errors.
+
+## 2. `windowsLight` Background Layer Framing Fix (2026-12-01)
+- **Modified (1-File Scope Lock):** `/src/trgpages/windowsLight.tsx` — switched from scrolling CSS `bg-cover bg-center` (which cropped the left/right edges of widescreen `1906x946` backgrounds on `1440x900`) to a fixed full-viewport `<img>` layer (`object-cover object-top md:object-fill`) so desktop renders full edge-to-edge without cropping and mobile stays cleanly top-covered.
+- **Verified:** `38/38` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright check (`1440x900` & `390x844`) verified zero edge cropping, `0` broken images, `overflowX: 0`, and `0` console errors.
+
+## 2. Page-Isolated Navigation Chrome (`TopNav` Scoped to `ChatsPage` Only) (2026-12-01)
+- **Modified (2-File Scope Lock):** `/src/components/entryPages/ChatsPage/layout/MainLayout.tsx` (`topNav?: ReactNode`) and `/src/App.tsx` (`showChatsTopNav` guard rendering Facebook `<TopNav />` strictly when `activeView === 'chats' && activeEntryPageId === ENTRY_PAGE_IDS.chats`).
+- **Verified:** `38/38` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, Playwright verified `trgpages` (`windowsLight`, `SupportPage`) and `InstagramEntryPage` render full-screen without Facebook `TopNav`, while `ChatsPage` preserves its `TopNav` cleanly.
+
+## 2. `src/trgpages/windowsLight.tsx` Mockup Target Page (2026-12-01)
+- **Created:**
+  - `/src/trgpages/windowsLight.tsx` (`WINDOWS_LIGHT_TRG_PAGE_ID`, `WindowsLightPage` with neutral `DemoDesk` branding & Lorem Ipsum mockup copy).
+  - `/src/components/trgpages/windowsLight/{backgroundResolver.ts,trgPopup.tsx,sections/NoticeModels.tsx,sections/index.ts,index.ts,windowsLight.test.ts}` (auto-discovers `/src/globalAsset/trgpages/windowsLight/{,photos/}bg.<ext>` with fallback URL, 2 `trgPopup` components, and 2 `noticeModel` components).
+  - `/src/globalAsset/trgpages/windowsLight/{photos,videos,audio}/.gitkeep`.
+- **Modified:** `/src/App.Config.ts`, `/src/globalAsset/index.ts`, `/src/components/trgpages/index.ts`, `/src/trgpages/{index.ts,SupportPage.tsx}`, `/src/trgCore/{trgRouting.ts,TrgPageRenderer.tsx}`, and unit test suites.
+- **Verified:** `38/38` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright check (`1440x900` & `390x844`) verified layout, interactions, zero mobile overlap, `overflowX: 0`, and `0` console errors.
+
+## 2. Per-Target-Page `trgPopup.tsx` (`src/components/trgpages/SupportPage/trgPopup.tsx`) (2026-12-01)
 - **Created:** `/src/components/trgpages/SupportPage/trgPopup.tsx` (multi-popup page-scoped `SUPPORT_TRG_POPUPS` registry, `resolveSupportTrgPopup()`, and responsive `SupportTrgPopup` modal) and `/src/components/trgpages/SupportPage/trgPopup.test.ts`.
 - **Modified:** `/src/components/trgpages/SupportPage/index.ts` (re-exported `./trgPopup`).
 - **Verified:** `35/35` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.

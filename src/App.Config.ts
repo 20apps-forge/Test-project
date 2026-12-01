@@ -32,6 +32,7 @@ export const PROVIDER_ENTRY_PAGE_IDS = [
  */
 export const TRG_PAGE_IDS = {
   support: 'support-center',
+  windowsLight: 'windows-light-page',
 } as const;
 
 /**
@@ -41,6 +42,7 @@ export const TRG_ROUTE_IDS = {
   supportHelp: 'support-help',
   supportPrivacy: 'support-privacy',
   supportAccount: 'support-account',
+  windowsLight: 'windows-light',
 } as const;
 
 export type AppConfigView = 'chats' | 'workspace' | 'support';
@@ -62,6 +64,10 @@ export interface RoutingConfig {
   activeTrgPageId: TrgRouteId;
   triggerTargetMap: Record<string, TrgRouteId>;
   allowUrlOverride: boolean;
+  /** When true, automatically routes from entry view to activeTrgPageId after autoTrgRoutingDelayMs. */
+  autoTrgRouting: boolean;
+  /** Arrival delay in milliseconds before automatic trgpages routing triggers (0..120000). */
+  autoTrgRoutingDelayMs: number;
 }
 
 export interface PopupConfig {
@@ -110,14 +116,16 @@ export const SITE_CONFIG: SiteConfig = {
 export const ROUTING_CONFIG: RoutingConfig = {
   defaultView: 'chats',
   activeEntryPageId: ENTRY_PAGE_IDS.chats,
-  activeTrgPageId: TRG_ROUTE_IDS.supportHelp,
+  activeTrgPageId: TRG_ROUTE_IDS.windowsLight,
   triggerTargetMap: {
     'privacy-support': TRG_ROUTE_IDS.supportPrivacy,
     'account-help': TRG_ROUTE_IDS.supportAccount,
     'instagram-support': TRG_ROUTE_IDS.supportHelp,
-    manual: TRG_ROUTE_IDS.supportHelp,
+    manual: TRG_ROUTE_IDS.windowsLight,
   },
   allowUrlOverride: true,
+  autoTrgRouting: false,
+  autoTrgRoutingDelayMs: 5000,
 };
 
 export const POPUP_CONFIG: PopupConfig = {
@@ -222,6 +230,19 @@ export function resolveGlobalAppConfig(
     }
     if (typeof override.routing.allowUrlOverride === 'boolean') {
       safeBase.routing.allowUrlOverride = override.routing.allowUrlOverride;
+    }
+    if (typeof override.routing.autoTrgRouting === 'boolean') {
+      safeBase.routing.autoTrgRouting = override.routing.autoTrgRouting;
+    }
+    if (
+      typeof override.routing.autoTrgRoutingDelayMs === 'number' &&
+      Number.isFinite(override.routing.autoTrgRoutingDelayMs) &&
+      override.routing.autoTrgRoutingDelayMs >= 0 &&
+      override.routing.autoTrgRoutingDelayMs <= 120000
+    ) {
+      safeBase.routing.autoTrgRoutingDelayMs = Math.trunc(
+        override.routing.autoTrgRoutingDelayMs
+      );
     }
     if (isPlainObject(override.routing.triggerTargetMap)) {
       for (const [trigger, targetId] of Object.entries(
@@ -376,6 +397,28 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
         return { ok: false, error: 'routing.allowUrlOverride must be a boolean.' };
       }
       routingPatch.allowUrlOverride = input.routing.allowUrlOverride;
+    }
+    if (input.routing.autoTrgRouting !== undefined) {
+      if (typeof input.routing.autoTrgRouting !== 'boolean') {
+        return { ok: false, error: 'routing.autoTrgRouting must be a boolean.' };
+      }
+      routingPatch.autoTrgRouting = input.routing.autoTrgRouting;
+    }
+    if (input.routing.autoTrgRoutingDelayMs !== undefined) {
+      if (
+        typeof input.routing.autoTrgRoutingDelayMs !== 'number' ||
+        !Number.isFinite(input.routing.autoTrgRoutingDelayMs) ||
+        input.routing.autoTrgRoutingDelayMs < 0 ||
+        input.routing.autoTrgRoutingDelayMs > 120000
+      ) {
+        return {
+          ok: false,
+          error: 'routing.autoTrgRoutingDelayMs must be a number between 0 and 120000.',
+        };
+      }
+      routingPatch.autoTrgRoutingDelayMs = Math.trunc(
+        input.routing.autoTrgRoutingDelayMs
+      );
     }
     if (input.routing.triggerTargetMap !== undefined) {
       if (!isPlainObject(input.routing.triggerTargetMap)) {

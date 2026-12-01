@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   AppConfigView,
+  ENTRY_PAGE_IDS,
   GLOBAL_APP_CONFIG,
   GlobalAppConfig,
   isAppConfigView,
@@ -148,6 +149,7 @@ export default function App() {
   const [isUpdatingProfiles, setIsUpdatingProfiles] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const profileReqIdRef = useRef(0);
+  const hasAutoRoutedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -268,6 +270,37 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (
+      !appConfig.routing.autoTrgRouting ||
+      state.activeView !== 'chats' ||
+      hasAutoRoutedRef.current
+    ) {
+      return;
+    }
+
+    const delayMs = Math.max(0, appConfig.routing.autoTrgRoutingDelayMs);
+    const timerId = window.setTimeout(() => {
+      if (hasAutoRoutedRef.current) return;
+      hasAutoRoutedRef.current = true;
+      dispatch({ type: 'CLOSE_ENTRY_POPUP' });
+      dispatch({
+        type: 'SET_TRG_PAGE',
+        trgPageId: appConfig.routing.activeTrgPageId,
+      });
+      dispatch({ type: 'SET_VIEW', view: 'support' });
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [
+    appConfig.routing.autoTrgRouting,
+    appConfig.routing.autoTrgRoutingDelayMs,
+    appConfig.routing.activeTrgPageId,
+    state.activeView,
+  ]);
 
   const filteredChats = filterChats(
     state.chats,
@@ -412,40 +445,46 @@ export default function App() {
     setIsUpdatingProfiles(false);
   };
 
+  const showChatsTopNav =
+    state.activeView === 'chats' &&
+    state.activeEntryPageId === ENTRY_PAGE_IDS.chats;
+
   return (
     <MainLayout
       topNav={
-        <TopNav
-          activeView={state.activeView}
-          activeTopTab={state.activeTopTab}
-          searchQuery={state.searchQuery}
-          onSearchChange={(query) =>
-            dispatch({ type: 'SET_SEARCH_QUERY', query })
-          }
-          onSelectTopTab={(tab) => dispatch({ type: 'SET_TOP_TAB', tab })}
-          onToggleWorkspace={() =>
-            dispatch({
-              type: 'SET_VIEW',
-              view: state.activeView === 'chats' ? 'workspace' : 'chats',
-            })
-          }
-          onAccountProfileClick={() => {
-            const resolvedTrgId = resolveTargetByTrigger(
-              'account-help',
-              appConfig.routing
-            );
-            if (!appConfig.popup.enabled) {
-              dispatch({ type: 'SET_TRG_PAGE', trgPageId: resolvedTrgId });
-              dispatch({ type: 'SET_VIEW', view: 'support' });
-              return;
+        showChatsTopNav ? (
+          <TopNav
+            activeView={state.activeView}
+            activeTopTab={state.activeTopTab}
+            searchQuery={state.searchQuery}
+            onSearchChange={(query) =>
+              dispatch({ type: 'SET_SEARCH_QUERY', query })
             }
-            dispatch({
-              type: 'OPEN_ENTRY_POPUP',
-              sourceTrigger: 'account-help',
-              trgPageId: resolvedTrgId,
-            });
-          }}
-        />
+            onSelectTopTab={(tab) => dispatch({ type: 'SET_TOP_TAB', tab })}
+            onToggleWorkspace={() =>
+              dispatch({
+                type: 'SET_VIEW',
+                view: state.activeView === 'chats' ? 'workspace' : 'chats',
+              })
+            }
+            onAccountProfileClick={() => {
+              const resolvedTrgId = resolveTargetByTrigger(
+                'account-help',
+                appConfig.routing
+              );
+              if (!appConfig.popup.enabled) {
+                dispatch({ type: 'SET_TRG_PAGE', trgPageId: resolvedTrgId });
+                dispatch({ type: 'SET_VIEW', view: 'support' });
+                return;
+              }
+              dispatch({
+                type: 'OPEN_ENTRY_POPUP',
+                sourceTrigger: 'account-help',
+                trgPageId: resolvedTrgId,
+              });
+            }}
+          />
+        ) : null
       }
     >
       {state.activeView === 'workspace' ? (
@@ -560,6 +599,7 @@ export default function App() {
             });
           }}
           onAcceptTimedEntryPopup={() => {
+            hasAutoRoutedRef.current = true;
             dispatch({
               type: 'SET_TRG_PAGE',
               trgPageId: appConfig.routing.activeTrgPageId,

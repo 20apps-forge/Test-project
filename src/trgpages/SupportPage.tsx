@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   FileText,
   LifeBuoy,
+  Monitor,
   Send,
   ShieldCheck,
   Wrench,
@@ -33,6 +34,7 @@ const PAGE_ICON: Record<TrgPageId, typeof LifeBuoy> = {
   'support-help': LifeBuoy,
   'support-privacy': ShieldCheck,
   'support-account': Wrench,
+  'windows-light': Monitor,
 };
 
 export function SupportPage({

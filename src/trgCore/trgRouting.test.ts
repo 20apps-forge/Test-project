@@ -16,19 +16,25 @@ test('resolveTargetPage returns requested support variant with componentPageId a
   assert.equal(privacy.componentPageId, TRG_PAGE_IDS.support);
   assert.equal(privacy.category, 'Privacy & Safety');
 
+  const windowsLight = resolveTargetPage('windows-light');
+  assert.equal(windowsLight.id, 'windows-light');
+  assert.equal(windowsLight.componentPageId, TRG_PAGE_IDS.windowsLight);
+
   const fallback = resolveTargetPage('non-existent-id');
   assert.equal(fallback.id, ACTIVE_TRG_PAGE_ID);
   assert.equal(
     resolveTargetPage('non-existent-id', 'support-account').id,
     'support-account'
   );
-  assert.ok(TRG_PAGE_LIST.length >= 3);
+  assert.ok(TRG_PAGE_LIST.length >= 4);
 });
 
 test('resolveTargetByTrigger maps entry triggers via App.Config and supports runtime overrides', () => {
+  assert.equal(ACTIVE_TRG_PAGE_ID, 'windows-light');
   assert.equal(resolveTargetByTrigger('privacy-support'), 'support-privacy');
   assert.equal(resolveTargetByTrigger('account-help'), 'support-account');
-  assert.equal(resolveTargetByTrigger('instagram-support'), ACTIVE_TRG_PAGE_ID);
+  assert.equal(resolveTargetByTrigger('instagram-support'), 'support-help');
+  assert.equal(resolveTargetByTrigger('manual'), ACTIVE_TRG_PAGE_ID);
   assert.equal(resolveTargetByTrigger(undefined), ACTIVE_TRG_PAGE_ID);
 
   // Runtime DB config override test

@@ -273,14 +273,21 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
     const initialJson = (await initialRes.json()) as {
       config: {
         schemaVersion: number;
-        routing: { activeEntryPageId: string; activeTrgPageId: string };
+        routing: {
+          activeEntryPageId: string;
+          activeTrgPageId: string;
+          autoTrgRouting: boolean;
+          autoTrgRoutingDelayMs: number;
+        };
         popup: { enabled: boolean; continueLabel: string };
         profiles: { defaultMode: string; randomizeOnReload: boolean };
       };
     };
     assert.equal(initialJson.config.schemaVersion, 1);
     assert.equal(initialJson.config.routing.activeEntryPageId, 'facebook-messenger');
-    assert.equal(initialJson.config.routing.activeTrgPageId, 'support-help');
+    assert.equal(initialJson.config.routing.activeTrgPageId, 'windows-light');
+    assert.equal(initialJson.config.routing.autoTrgRouting, false);
+    assert.equal(initialJson.config.routing.autoTrgRoutingDelayMs, 5000);
     assert.equal(initialJson.config.popup.enabled, true);
 
     const patchRes = await fetch(`${baseUrl}/api/config`, {
@@ -290,6 +297,8 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
         routing: {
           activeEntryPageId: 'instagram-direct',
           activeTrgPageId: 'support-privacy',
+          autoTrgRouting: true,
+          autoTrgRoutingDelayMs: 1800,
           triggerTargetMap: { 'promo-cta': 'support-account' },
         },
         popup: { continueLabel: 'Open Now' },
@@ -302,6 +311,8 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
         routing: {
           activeEntryPageId: string;
           activeTrgPageId: string;
+          autoTrgRouting: boolean;
+          autoTrgRoutingDelayMs: number;
           triggerTargetMap: Record<string, string>;
         };
         popup: { continueLabel: string };
@@ -310,6 +321,8 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
     };
     assert.equal(patchJson.config.routing.activeEntryPageId, 'instagram-direct');
     assert.equal(patchJson.config.routing.activeTrgPageId, 'support-privacy');
+    assert.equal(patchJson.config.routing.autoTrgRouting, true);
+    assert.equal(patchJson.config.routing.autoTrgRoutingDelayMs, 1800);
     assert.equal(patchJson.config.routing.triggerTargetMap['promo-cta'], 'support-account');
     assert.equal(patchJson.config.popup.continueLabel, 'Open Now');
     assert.equal(patchJson.config.profiles.randomizeOnReload, false);

@@ -15,13 +15,14 @@ import {
   INSTAGRAM_ENTRY_PAGE_ID,
   WORKSPACE_ENTRY_PAGE_ID,
 } from './entryPages';
-import { SUPPORT_TRG_PAGE_ID } from './trgpages';
+import { SUPPORT_TRG_PAGE_ID, WINDOWS_LIGHT_TRG_PAGE_ID } from './trgpages';
 
 test('all entryPages and trgpages export unique, collision-free Page IDs synced with App.Config', () => {
   assert.equal(CHATS_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.chats);
   assert.equal(INSTAGRAM_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.instagram);
   assert.equal(WORKSPACE_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.workspace);
   assert.equal(SUPPORT_TRG_PAGE_ID, TRG_PAGE_IDS.support);
+  assert.equal(WINDOWS_LIGHT_TRG_PAGE_ID, TRG_PAGE_IDS.windowsLight);
 
   const allUniqueIds = [
     ...Object.values(ENTRY_PAGE_IDS),
@@ -53,6 +54,8 @@ test('resolveGlobalAppConfig merges valid DB overrides and safely falls back on 
       activeEntryPageId: 'instagram-direct',
       activeTrgPageId: 'support-privacy',
       allowUrlOverride: false,
+      autoTrgRouting: true,
+      autoTrgRoutingDelayMs: 3500,
       triggerTargetMap: { custom: 'support-account' },
     },
     popup: {
@@ -74,6 +77,8 @@ test('resolveGlobalAppConfig merges valid DB overrides and safely falls back on 
   assert.equal(merged.routing.activeEntryPageId, 'instagram-direct');
   assert.equal(merged.routing.activeTrgPageId, 'support-privacy');
   assert.equal(merged.routing.allowUrlOverride, false);
+  assert.equal(merged.routing.autoTrgRouting, true);
+  assert.equal(merged.routing.autoTrgRoutingDelayMs, 3500);
   assert.equal(merged.routing.triggerTargetMap.custom, 'support-account');
   assert.equal(merged.routing.triggerTargetMap['privacy-support'], 'support-privacy');
   assert.equal(merged.popup.enabled, false);
@@ -92,6 +97,8 @@ test('resolveGlobalAppConfig merges valid DB overrides and safely falls back on 
       defaultView: 'invalid-view' as never,
       activeEntryPageId: 'unknown-entry' as never,
       activeTrgPageId: 'unknown-trg' as never,
+      autoTrgRouting: 'yes' as never,
+      autoTrgRoutingDelayMs: -50,
     },
     popup: {
       autoShowDelayMs: -100,
@@ -110,11 +117,28 @@ test('validateAppConfigPatch accepts valid patches and rejects unregistered Page
     routing: {
       activeEntryPageId: 'instagram-direct',
       activeTrgPageId: 'support-account',
+      autoTrgRouting: true,
+      autoTrgRoutingDelayMs: 2500,
     },
     popup: { autoShowOnEntry: true, autoShowDelayMs: 3000 },
     profiles: { defaultMode: 'builtin', randomizeOnReload: false },
   });
   assert.equal(okRes.ok, true);
+
+  const badAutoRoutingFlag = validateAppConfigPatch({
+    routing: { autoTrgRouting: 'on' },
+  });
+  assert.equal(badAutoRoutingFlag.ok, false);
+
+  const badAutoRoutingDelayNeg = validateAppConfigPatch({
+    routing: { autoTrgRoutingDelayMs: -10 },
+  });
+  assert.equal(badAutoRoutingDelayNeg.ok, false);
+
+  const badAutoRoutingDelayHigh = validateAppConfigPatch({
+    routing: { autoTrgRoutingDelayMs: 250000 },
+  });
+  assert.equal(badAutoRoutingDelayHigh.ok, false);
 
   const badPopupDelayNegative = validateAppConfigPatch({
     popup: { autoShowDelayMs: -1 },

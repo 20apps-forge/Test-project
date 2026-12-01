@@ -6,7 +6,7 @@ export type EntryAssetPageName =
   | 'InstagramEntryPage'
   | 'WorkspacePage';
 
-export type TrgAssetPageName = 'SupportPage';
+export type TrgAssetPageName = 'SupportPage' | 'windowsLight';
 
 export interface PageAssetBundle {
   readonly scope: AssetScope;
@@ -69,6 +69,14 @@ export const GLOBAL_ASSET_REGISTRY = {
       scope: 'trgpages',
       pageName: 'SupportPage',
       basePath: 'src/globalAsset/trgpages/SupportPage',
+      photos: {},
+      videos: {},
+      audio: {},
+    },
+    windowsLight: {
+      scope: 'trgpages',
+      pageName: 'windowsLight',
+      basePath: 'src/globalAsset/trgpages/windowsLight',
       photos: {},
       videos: {},
       audio: {},

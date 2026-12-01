@@ -117,6 +117,23 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
       },
     ],
   },
+  [TRG_ROUTE_IDS.windowsLight]: {
+    id: TRG_ROUTE_IDS.windowsLight,
+    componentPageId: TRG_PAGE_IDS.windowsLight,
+    title: 'DemoDesk Light Mockup',
+    subtitle:
+      'Light theme mockup target page with configurable background, 2 trgPopups, and 2 notice models.',
+    category: 'DemoDesk Light',
+    responseEta: 'Mockup preview',
+    topics: [
+      {
+        id: 'wl-bg',
+        heading: 'Built-in globalAsset background override',
+        summary:
+          'Drop bg.<ext> into src/globalAsset/trgpages/windowsLight/ to override the default background URL.',
+      },
+    ],
+  },
 };
 
 export const TRG_PAGE_LIST: TrgPageConfig[] = Object.values(TRG_PAGE_REGISTRY);

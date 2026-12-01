@@ -37,6 +37,9 @@ test('GLOBAL_ASSET_REGISTRY maps all entryPages and trgpages bundles cleanly', (
   const support = getPageAssets('trgpages', 'SupportPage');
   assert.equal(support.basePath, 'src/globalAsset/trgpages/SupportPage');
 
+  const windowsLight = getPageAssets('trgpages', 'windowsLight');
+  assert.equal(windowsLight.basePath, 'src/globalAsset/trgpages/windowsLight');
+
   assert.equal(getPageAssets('entryPages', 'MissingPage' as never), null);
 });
 

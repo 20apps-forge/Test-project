@@ -23,6 +23,12 @@
 
 ## Detailed Execution Records
 
+### Current Project Baseline Freeze — `notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` (2026-12-01T06:57:08-08:00)
+- **Scope Lock Verified:** Zero application source files modified; forensic audit performed read-only against disk and live checks.
+- **Created:** `/notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` (complete verified inventory of all `69` source/config/test/root files with exact `wc -l` line counts, Express API contract, 7 non-negotiable invariants, intentional boundaries, live verification proof, and continuation playbook).
+- **Updated:** `/notes/BASELINE/{README.md,MANIFEST.md}`, `/notes/{README.md,MANIFEST.md}`, `/notes/003-PHASE-COMPLETION-LOG.md`, and `/project/changelog/phase-and-update-logs.md`.
+- **Verification Proof:** `tsx --test` `19/19` passed, `tsc --noEmit` `0` errors, `vite build` succeeded (`dist/src/globalAsset/entryPages/ChatsPage/photos/logo.webp` `43424` bytes), live `NODE_ENV=production` `startServer(0)` verified (`/api/health` `200`, `/api/chats` `200` `9` chats, `/api/workspace/tasks` `200` `3` tasks, `/api/missing` `404`, `/` `200`).
+
 ### Page-Isolated Component Structure (`src/components/entryPages/*` & `src/components/trgpages/*`) (2026-12-01)
 - **Scope Lock Verified:** Visual UI/UX, CSS tokens, API endpoints, `server.ts`, `src/core/`, `src/data/`, `src/runner/`, and `src/trgCore/` unchanged; zero Settings modal added.
 - **Created:**

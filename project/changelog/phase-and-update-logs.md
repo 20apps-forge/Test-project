@@ -4,7 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Page-Isolated Component Architecture Refactoring (2026-12-01)
+## 1. Current Project Baseline Freeze (`01_CURRENT_BASELINE_FREEZE.md`) (2026-12-01)
+- **Created:** `notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` after a full read-only forensic audit (`69` source/config/test/root files, `5,117` lines, Express API contract, 7 architecture invariants, and continuation playbook).
+- **Updated:** `notes/BASELINE/{README.md,MANIFEST.md}` and `notes/{README.md,MANIFEST.md}` to establish `01_CURRENT_BASELINE_FREEZE.md` as the active continuation baseline while preserving `00_BASELINE_FREEZE.md`.
+
+## 2. Page-Isolated Component Architecture Refactoring (2026-12-01)
 - **Added / Reorganized:**
   - `src/components/shared/{ErrorBoundary.tsx,index.ts}`
   - `src/components/entryPages/ChatsPage/{layout,sections,ui}/` + `ChatsPage/index.ts`

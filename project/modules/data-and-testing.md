@@ -14,11 +14,11 @@
 
 ---
 
-## 2. Automated Test Suites (17 Passing Tests)
+## 2. Automated Test Suites (19 Passing Tests)
 
 Run all suites together with:
 ```bash
-npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts server.test.ts
+npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts src/globalAsset/globalAsset.test.ts server.test.ts
 ```
 
 | Test File | Tests | What It Verifies |
@@ -28,3 +28,4 @@ npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts 
 | `src/data/mockChats.test.ts` | 4 | 9 seeded chats, `filterChats` across all 4 chips + search, null-safe `getActiveChat([])`, per-chat `getThreadItems`. |
 | `src/runner/entryRouting.test.ts` | 2 | `resolveEntryPageId`, `getEntryPageMeta`, and `buildEntryPopupConfig`. |
 | `src/trgCore/trgRouting.test.ts` | 2 | `resolveTargetPage` fallback and `resolveTargetByTrigger` mappings. |
+| `src/globalAsset/globalAsset.test.ts` | 2 | `GLOBAL_ASSET_REGISTRY` bundles, `getPageAssets`, `getPageAssetMediaPath`, and on-disk media folders. |

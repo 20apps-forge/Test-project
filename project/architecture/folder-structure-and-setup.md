@@ -28,6 +28,7 @@
   - `data/` — Conversation & timeline datasets + selectors (`mockChats.ts`, `mockChats.test.ts`).
   - `entryPages/` — Provider entry surfaces + Workspace Control (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`).
   - `trgpages/` — Target Support Center UI views (`SupportPage.tsx`, `index.ts`).
+  - `globalAsset/` — Centralized page media directories (`entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}`, `trgpages/SupportPage/{photos,videos,audio}`) + typed registry (`index.ts`, `globalAsset.test.ts`).
   - `trgCore/` — Target page routing controller (`trgRouting.ts`, `trgRouting.test.ts`).
   - `runner/` — Entry provider routing + entry popup controller (`entryRouting.tsx`, `entryPopup.tsx`, `entryRouting.test.ts`, `index.ts`).
 - `public/assets/aistudio/` — Preserved original HTML import reference (`msg_9769a4b7.html`).

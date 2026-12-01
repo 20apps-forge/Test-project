@@ -38,5 +38,5 @@ All engineers and AI coding agents working in this repository MUST follow these 
 
 ## 2. Core Application Architecture Rules
 1. **No Settings Modal:** Configuration and operational controls (Tasks, Entry Provider switcher, Target Page selector) live inside `src/entryPages/WorkspacePage.tsx` and `src/core/`, never in a Settings modal dialog.
-2. **Modular Structure:** Keep UI primitives in `src/components/ui/`, layout chrome in `src/components/layout/`, chat sections in `src/components/sections/`, provider entry views in `src/entryPages/`, target support views in `src/trgpages/`, target routing in `src/trgCore/`, entry routing + popup runner in `src/runner/`, state/API in `src/core/`, and backend routes in `server.ts`.
+2. **Modular Structure:** Keep UI primitives in `src/components/ui/`, layout chrome in `src/components/layout/`, chat sections in `src/components/sections/`, provider entry views in `src/entryPages/`, target support views in `src/trgpages/`, centralized page media assets in `src/globalAsset/`, target routing in `src/trgCore/`, entry routing + popup runner in `src/runner/`, state/API in `src/core/`, and backend routes in `server.ts`.
 3. **Verification Gate:** Run `npx --yes tsx --test src/**/*.test.ts server.test.ts` (targeting all test files), `npm run lint`, and `npm run build` after code edits.

@@ -27,3 +27,13 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
   - `resolveTargetByTrigger(sourceTrigger)`: Routes `'privacy-support'` -> `'support-privacy'`, `'account-help'` -> `'support-account'`, others -> `'support-help'`.
 - `src/trgpages/SupportPage.tsx`:
   - Displays Support Center header (`Back to Entry`, `Workspace Tasks`), target variant switcher (`General Support`, `Privacy & Safety`, `Account Diagnostics`), 3 context-aware help topic cards, and a **Submit a Support Request** form whose tickets save to Workspace Tasks via `onSubmitTicket` -> `POST /api/workspace/tasks`.
+
+---
+
+## 4. Centralized Page Media Assets (`src/globalAsset/`)
+- Structure maps each view cleanly by page name and media type (`photos/`, `videos/`, `audio/`):
+  - `src/globalAsset/entryPages/ChatsPage/{photos,videos,audio}`
+  - `src/globalAsset/entryPages/InstagramEntryPage/{photos,videos,audio}`
+  - `src/globalAsset/entryPages/WorkspacePage/{photos,videos,audio}`
+  - `src/globalAsset/trgpages/SupportPage/{photos,videos,audio}`
+- `src/globalAsset/index.ts` exports `GLOBAL_ASSET_REGISTRY`, `getPageAssets(scope, pageName)`, and `getPageAssetMediaPath(scope, pageName, mediaType, fileName?)`.

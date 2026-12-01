@@ -30,6 +30,7 @@ Tracks **only verified, actually working behavior** from the current source file
 | `ErrorBoundary`, Empty Filter UI & Mobile Toggle | `<ErrorBoundary>`, `"No conversations match your filter."` + `"Reset filters"`, and `390x844` list/thread toggle | `/src/components/ui/ErrorBoundary.tsx`, `/src/components/sections/{ChatSidebar,ChatArea}.tsx` |
 | Multi-Provider `entryPages/` & `runner/entryRouting` | `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`), and `WorkspacePage`, controlled via `ACTIVE_ENTRY_PAGE_ID` | `/src/entryPages/*`, `/src/runner/entryRouting.tsx` |
 | `runner/entryPopup` -> `trgCore` -> `trgpages/SupportPage` | Confirmation dialog `Continue` opens configured Support view (`support-help`, `support-privacy`, `support-account`) via `trgCore/trgRouting.ts` | `/src/runner/entryPopup.tsx`, `/src/trgCore/trgRouting.ts`, `/src/trgpages/SupportPage.tsx` |
+| Centralized Media Assets (`src/globalAsset/`) | Dedicated `photos/`, `videos/`, `audio/` directories per `entryPages/*` and `trgpages/*` page + typed registry helpers | `/src/globalAsset/index.ts`, `/src/globalAsset/{entryPages,trgpages}/*` |
 | GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
 
 ---
@@ -39,7 +40,7 @@ Tracks **only verified, actually working behavior** from the current source file
 | Feature / Check | Current Verified State | Verification Gate |
 | :--- | :--- | :--- |
 | Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` + `startServer` serving `dist/`, `/api/health`, JSON 404, Desktop & Mobile E2E) | Phase 06 |
-| Automated Test Suite (`tsx --test`) | **17 / 17 Passing** across 5 test files (`mockChats`, `workspaceStore`, `trgRouting`, `entryRouting`, `server`) | Continuous |
+| Automated Test Suite (`tsx --test`) | **19 / 19 Passing** across 6 test files (`mockChats`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `server`) | Continuous |
 | TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit`) | Continuous |
 
 ---
@@ -55,3 +56,4 @@ Tracks **only verified, actually working behavior** from the current source file
 - **Phase 06 (2026-12-01):** Finalized production `vite build`, `NODE_ENV=production` Express static + API check, and desktop/mobile end-to-end verification (`0` errors).
 - **Entry/Runner/Target Architecture (2026-12-01):** Migrated `pages/` -> `entryPages/` (`facebook-messenger` + `instagram-direct`), added `trgpages/SupportPage`, `trgCore/trgRouting`, and `runner/{entryRouting,entryPopup}` (`17/17` tests).
 - **Open-Source Documentation & Markdown Audit (2026-12-01):** Added root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `project/`, and `docs/`; audited and aligned all markdown files with live source paths and line numbers.
+- **Centralized Media Assets (2026-12-01):** Added `/src/globalAsset/` (`entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}` + `trgpages/SupportPage/{photos,videos,audio}`), typed registry `index.ts`, and `globalAsset.test.ts` (`19/19` tests passing).

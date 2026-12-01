@@ -4,7 +4,12 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Open-Source Documentation, MIT License & Markdown Audit (2026-12-01)
+## 1. Centralized Media Asset Directory — `src/globalAsset/` (2026-12-01)
+- **Added:** `/src/globalAsset/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}/.gitkeep` and `/src/globalAsset/trgpages/SupportPage/{photos,videos,audio}/.gitkeep`.
+- **Added:** `/src/globalAsset/index.ts` (`GLOBAL_ASSET_REGISTRY`, `getPageAssets`, `getPageAssetMediaPath`) and `/src/globalAsset/globalAsset.test.ts`.
+- **Updated:** `/AGENTS.md`, `/README.md`, `/notes/`, and `/project/` docs (`19/19` tests passing).
+
+## 2. Open-Source Documentation, MIT License & Markdown Audit (2026-12-01)
 - **Added:** Root `/README.md` (GitHub & SEO-friendly project overview), `/LICENSE` (MIT License), `/AGENTS.md`, `/project/*`, and `/docs/*` user manual tree.
 - **Fixed:** Reconciled stale line numbers and historical pre-refactor paths in `notes/004-ERROR-HANDLING.md`, `notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `project/architecture/folder-structure-and-setup.md`; standardized clean open-source terminology across all markdown files.
 

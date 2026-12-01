@@ -17,7 +17,7 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express** fu
 - **Built-In Support Center (`src/trgpages/SupportPage.tsx` & `src/trgCore/`):** Browse categorized help topics (`General Support`, `Privacy & Safety`, `Account Diagnostics`) via an accessible confirmation dialog (`EntryPopup`) and log support requests directly into the Workspace task list.
 - **Conversation Search, Filters & Actions:** Live sidebar search, category filtering (`All`, `Unread`, `Groups`, `Communities`), per-chat message/call timelines, in-conversation search, message composer (`Enter` / quick thumbs-up), read receipts, and mute toggles.
 - **Single-Origin Node.js Full-Stack Server (`server.ts`):** Serves both `/api/*` JSON endpoints and Vite middleware in development (or compiled `dist/` static assets in production) on port `3000`.
-- **Resilient & Tested:** Includes React `ErrorBoundary`, avatar initials fallback on image errors, `AbortController` API timeouts, and **17 automated unit & HTTP integration tests**.
+- **Resilient & Tested:** Includes React `ErrorBoundary`, avatar initials fallback on image errors, `AbortController` API timeouts, and **19 automated unit & HTTP integration tests**.
 
 ---
 
@@ -46,7 +46,7 @@ npm start
 ### Lint & Automated Tests
 ```bash
 npm run lint
-npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts server.test.ts
+npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts src/globalAsset/globalAsset.test.ts server.test.ts
 ```
 
 ---
@@ -63,6 +63,7 @@ npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts 
 | `src/entryPages/` | Provider inbox views (`ChatsPage`, `InstagramEntryPage`) and `WorkspacePage` dashboard |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
 | `src/trgCore/` & `src/trgpages/` | Support Center routing (`trgRouting.ts`) and view (`SupportPage.tsx`) |
+| `src/globalAsset/` | Centralized page media folders (`entryPages/*`, `trgpages/*` with `photos/`, `videos/`, `audio/`) and typed asset registry (`index.ts`) |
 | `src/data/` | Seeded sample conversations, per-thread timelines, and pure filter/selector helpers |
 
 ---

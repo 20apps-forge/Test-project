@@ -23,6 +23,15 @@
 
 ## Detailed Execution Records
 
+### Centralized Media Asset Structure — `src/globalAsset/` (2026-12-01)
+- **Scope Lock Verified:** All existing UI components, styles, API endpoints, and seeded data unchanged.
+- **Created:**
+  - `/src/globalAsset/index.ts` (`GLOBAL_ASSET_REGISTRY`, `getPageAssets`, `getPageAssetMediaPath`)
+  - `/src/globalAsset/globalAsset.test.ts` (`2` unit & directory existence tests)
+  - `/src/globalAsset/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}/.gitkeep`
+  - `/src/globalAsset/trgpages/SupportPage/{photos,videos,audio}/.gitkeep`
+- **Verification Proof:** `tsx --test` `19/19` passed, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
 ### Open-Source Documentation, MIT License & Markdown Forensic Audit (2026-12-01)
 - **Created:** `/README.md` (GitHub & SEO-friendly project overview), `/LICENSE` (MIT License), `/AGENTS.md`, `/project/*`, `/docs/*`.
 - **Audited & Fixed:** Corrected stale file paths and line references in `/notes/004-ERROR-HANDLING.md`, `/notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `/project/architecture/folder-structure-and-setup.md`; standardized neutral open-source terminology across all markdown files.

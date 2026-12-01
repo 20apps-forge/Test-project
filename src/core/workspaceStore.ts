@@ -1,0 +1,243 @@
+import {
+  CHAT_LIST,
+  ChatFilter,
+  ChatItem,
+  THREAD_ITEMS_BY_CHAT_ID,
+  ThreadItem,
+} from '../data/mockChats';
+import {
+  APP_CONFIG,
+  AppView,
+  INITIAL_WORKSPACE_TASKS,
+  TopNavTabId,
+  WorkspaceTask,
+  WorkspaceTaskStatus,
+} from './config';
+import { resolveEscapeAction } from './keyboard';
+
+export interface WorkspaceState {
+  activeView: AppView;
+  activeTopTab: TopNavTabId;
+  activeChatId: number;
+  searchQuery: string;
+  activeFilter: ChatFilter;
+  messageDraft: string;
+  chats: ChatItem[];
+  threadsByChatId: Record<number, ThreadItem[]>;
+  tasks: WorkspaceTask[];
+  openAccordions: string[];
+  isInChatSearchOpen: boolean;
+  inChatSearchQuery: string;
+  mobileShowThread: boolean;
+  errorBanner: string | null;
+}
+
+export type WorkspaceAction =
+  | { type: 'SET_VIEW'; view: AppView }
+  | { type: 'SET_TOP_TAB'; tab: TopNavTabId }
+  | { type: 'SELECT_CHAT'; chatId: number }
+  | { type: 'SET_MOBILE_THREAD'; show: boolean }
+  | { type: 'SET_SEARCH_QUERY'; query: string }
+  | { type: 'SET_FILTER'; filter: ChatFilter }
+  | { type: 'RESET_FILTERS' }
+  | { type: 'SET_MESSAGE_DRAFT'; draft: string }
+  | { type: 'SET_CHATS'; chats: ChatItem[] }
+  | { type: 'UPDATE_CHAT'; chat: ChatItem }
+  | { type: 'SET_THREADS'; threadsByChatId: Record<number, ThreadItem[]> }
+  | {
+      type: 'APPEND_THREAD_ITEM';
+      chatId: number;
+      item: ThreadItem;
+      updatedChat?: ChatItem;
+      clearDraft?: boolean;
+    }
+  | { type: 'TOGGLE_MUTE_CHAT'; chatId: number }
+  | { type: 'TOGGLE_ACCORDION'; title: string }
+  | { type: 'TOGGLE_IN_CHAT_SEARCH'; open?: boolean }
+  | { type: 'SET_IN_CHAT_SEARCH_QUERY'; query: string }
+  | { type: 'SET_ERROR_BANNER'; message: string | null }
+  | { type: 'SET_TASKS'; tasks: WorkspaceTask[] }
+  | { type: 'UPDATE_TASK'; task: WorkspaceTask }
+  | { type: 'ADD_TASK'; title: string; linkedChatId?: number }
+  | { type: 'CYCLE_TASK_STATUS'; taskId: number }
+  | { type: 'HANDLE_ESCAPE' };
+
+export function createInitialWorkspaceState(): WorkspaceState {
+  return {
+    activeView: APP_CONFIG.defaultView,
+    activeTopTab: 'home',
+    activeChatId: APP_CONFIG.defaultChatId,
+    searchQuery: '',
+    activeFilter: 'All',
+    messageDraft: '',
+    chats: CHAT_LIST,
+    threadsByChatId: THREAD_ITEMS_BY_CHAT_ID,
+    tasks: INITIAL_WORKSPACE_TASKS,
+    openAccordions: [],
+    isInChatSearchOpen: false,
+    inChatSearchQuery: '',
+    mobileShowThread: false,
+    errorBanner: null,
+  };
+}
+
+const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
+  pending: 'in_progress',
+  in_progress: 'done',
+  done: 'pending',
+};
+
+export function workspaceReducer(
+  state: WorkspaceState,
+  action: WorkspaceAction
+): WorkspaceState {
+  switch (action.type) {
+    case 'SET_VIEW':
+      return { ...state, activeView: action.view };
+    case 'SET_TOP_TAB':
+      return {
+        ...state,
+        activeTopTab: action.tab,
+        activeView: 'chats',
+      };
+    case 'SELECT_CHAT':
+      return {
+        ...state,
+        activeChatId: action.chatId,
+        activeView: 'chats',
+        mobileShowThread: true,
+        isInChatSearchOpen: false,
+        inChatSearchQuery: '',
+        chats: state.chats.map((chat) =>
+          chat.id === action.chatId
+            ? { ...chat, isUnread: false, hasBlueDot: false }
+            : chat
+        ),
+      };
+    case 'SET_MOBILE_THREAD':
+      return { ...state, mobileShowThread: action.show };
+    case 'SET_SEARCH_QUERY':
+      return { ...state, searchQuery: action.query };
+    case 'SET_FILTER':
+      return { ...state, activeFilter: action.filter };
+    case 'RESET_FILTERS':
+      return { ...state, searchQuery: '', activeFilter: 'All' };
+    case 'SET_MESSAGE_DRAFT':
+      return { ...state, messageDraft: action.draft };
+    case 'SET_CHATS':
+      return { ...state, chats: action.chats };
+    case 'UPDATE_CHAT':
+      return {
+        ...state,
+        chats: state.chats.map((chat) =>
+          chat.id === action.chat.id ? action.chat : chat
+        ),
+      };
+    case 'SET_THREADS':
+      return { ...state, threadsByChatId: action.threadsByChatId };
+    case 'APPEND_THREAD_ITEM': {
+      const existing = state.threadsByChatId[action.chatId] ?? [];
+      return {
+        ...state,
+        messageDraft: action.clearDraft ? '' : state.messageDraft,
+        errorBanner: null,
+        threadsByChatId: {
+          ...state.threadsByChatId,
+          [action.chatId]: [...existing, action.item],
+        },
+        chats: action.updatedChat
+          ? state.chats.map((c) =>
+              c.id === action.updatedChat!.id ? action.updatedChat! : c
+            )
+          : state.chats,
+      };
+    }
+    case 'TOGGLE_MUTE_CHAT':
+      return {
+        ...state,
+        chats: state.chats.map((chat) =>
+          chat.id === action.chatId
+            ? { ...chat, isMuted: !chat.isMuted }
+            : chat
+        ),
+      };
+    case 'TOGGLE_ACCORDION': {
+      const exists = state.openAccordions.includes(action.title);
+      return {
+        ...state,
+        openAccordions: exists
+          ? state.openAccordions.filter((t) => t !== action.title)
+          : [...state.openAccordions, action.title],
+      };
+    }
+    case 'TOGGLE_IN_CHAT_SEARCH': {
+      const nextOpen =
+        action.open !== undefined ? action.open : !state.isInChatSearchOpen;
+      return {
+        ...state,
+        isInChatSearchOpen: nextOpen,
+        inChatSearchQuery: nextOpen ? state.inChatSearchQuery : '',
+      };
+    }
+    case 'SET_IN_CHAT_SEARCH_QUERY':
+      return { ...state, inChatSearchQuery: action.query };
+    case 'SET_ERROR_BANNER':
+      return { ...state, errorBanner: action.message };
+    case 'SET_TASKS':
+      return { ...state, tasks: action.tasks };
+    case 'UPDATE_TASK': {
+      const exists = state.tasks.some((t) => t.id === action.task.id);
+      return {
+        ...state,
+        tasks: exists
+          ? state.tasks.map((t) =>
+              t.id === action.task.id ? action.task : t
+            )
+          : [action.task, ...state.tasks],
+      };
+    }
+    case 'ADD_TASK': {
+      const trimmedTitle = action.title.trim();
+      if (!trimmedTitle) {
+        return state;
+      }
+      const nextId =
+        state.tasks.reduce((max, task) => Math.max(max, task.id), 0) + 1;
+      const nextTask: WorkspaceTask = {
+        id: nextId,
+        title: trimmedTitle,
+        linkedChatId: action.linkedChatId,
+        status: 'pending',
+        priority: 'normal',
+      };
+      return { ...state, tasks: [nextTask, ...state.tasks] };
+    }
+    case 'CYCLE_TASK_STATUS':
+      return {
+        ...state,
+        tasks: state.tasks.map((task) =>
+          task.id === action.taskId
+            ? { ...task, status: NEXT_STATUS[task.status] }
+            : task
+        ),
+      };
+    case 'HANDLE_ESCAPE': {
+      if (state.isInChatSearchOpen) {
+        return { ...state, isInChatSearchOpen: false, inChatSearchQuery: '' };
+      }
+      const result = resolveEscapeAction({
+        searchQuery: state.searchQuery,
+        activeView: state.activeView,
+      });
+      if (result === 'clear-search') {
+        return { ...state, searchQuery: '' };
+      }
+      if (result === 'return-chats') {
+        return { ...state, activeView: 'chats' };
+      }
+      return state;
+    }
+    default:
+      return state;
+  }
+}

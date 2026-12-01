@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveEscapeAction } from './keyboard';
+import {
+  createInitialWorkspaceState,
+  workspaceReducer,
+} from './workspaceStore';
+
+test('createInitialWorkspaceState defaults to chats view and Ahmed chat id 4', () => {
+  const state = createInitialWorkspaceState();
+  assert.equal(state.activeView, 'chats');
+  assert.equal(state.activeTopTab, 'home');
+  assert.equal(state.activeChatId, 4);
+  assert.equal(state.activeFilter, 'All');
+  assert.equal(state.tasks.length, 3);
+  assert.deepEqual(state.openAccordions, []);
+});
+
+test('workspaceReducer adds valid tasks, rejects blank tasks, and cycles statuses', () => {
+  const initial = createInitialWorkspaceState();
+  const afterBlank = workspaceReducer(initial, { type: 'ADD_TASK', title: '   ' });
+  assert.equal(afterBlank.tasks.length, 3);
+
+  const afterAdd = workspaceReducer(initial, {
+    type: 'ADD_TASK',
+    title: 'Reply to Hesham',
+    linkedChatId: 1,
+  });
+  assert.equal(afterAdd.tasks.length, 4);
+  assert.equal(afterAdd.tasks[0]?.title, 'Reply to Hesham');
+  assert.equal(afterAdd.tasks[0]?.status, 'pending');
+
+  const afterCycle = workspaceReducer(afterAdd, {
+    type: 'CYCLE_TASK_STATUS',
+    taskId: afterAdd.tasks[0].id,
+  });
+  assert.equal(afterCycle.tasks[0]?.status, 'in_progress');
+});
+
+test('workspaceReducer handles message append, mute toggle, accordions, and reset filters', () => {
+  let state = createInitialWorkspaceState();
+  state = workspaceReducer(state, {
+    type: 'SET_SEARCH_QUERY',
+    query: 'nonexistent',
+  });
+  state = workspaceReducer(state, { type: 'SET_FILTER', filter: 'Unread' });
+  state = workspaceReducer(state, { type: 'RESET_FILTERS' });
+  assert.equal(state.searchQuery, '');
+  assert.equal(state.activeFilter, 'All');
+
+  state = workspaceReducer(state, { type: 'TOGGLE_MUTE_CHAT', chatId: 4 });
+  assert.equal(state.chats.find((c) => c.id === 4)?.isMuted, true);
+
+  state = workspaceReducer(state, {
+    type: 'TOGGLE_ACCORDION',
+    title: 'Chat info',
+  });
+  assert.deepEqual(state.openAccordions, ['Chat info']);
+
+  state = workspaceReducer(state, {
+    type: 'APPEND_THREAD_ITEM',
+    chatId: 4,
+    item: {
+      id: 99,
+      kind: 'text',
+      date: '12/1/26, 5:35 AM',
+      time: '5:35 AM',
+      text: 'Hello Ahmed',
+      sender: 'me',
+    },
+    clearDraft: true,
+  });
+  assert.equal(state.threadsByChatId[4]?.length, 7);
+  assert.equal(state.messageDraft, '');
+});
+
+test('resolveEscapeAction and HANDLE_ESCAPE clear search before returning from workspace', () => {
+  assert.equal(
+    resolveEscapeAction({ searchQuery: 'ahmed', activeView: 'workspace' }),
+    'clear-search'
+  );
+  assert.equal(
+    resolveEscapeAction({ searchQuery: '', activeView: 'workspace' }),
+    'return-chats'
+  );
+
+  let state = createInitialWorkspaceState();
+  state = workspaceReducer(state, { type: 'SET_VIEW', view: 'workspace' });
+  state = workspaceReducer(state, { type: 'SET_SEARCH_QUERY', query: 'omar' });
+  state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
+  assert.equal(state.searchQuery, '');
+  assert.equal(state.activeView, 'workspace');
+
+  state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
+  assert.equal(state.activeView, 'chats');
+});

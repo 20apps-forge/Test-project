@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fb-bg: #f0f2f5;
+  --color-fb-active: #ebf5ff;
+  --color-call-accent: #8b5cf6;
+}
+
+html,
+body {
+  background: var(--color-fb-bg);
+}
+
+/* Custom Scrollbar for a cleaner look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

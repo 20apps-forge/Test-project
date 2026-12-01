@@ -1,0 +1,113 @@
+# 003 — Phase Completion & Change Log
+
+**Current Active Stage:** `Phase 06 Completed (All Phases Complete — Production Ready)`  
+**Completed Phases:** `6 / 6` (`Baseline + Phase 01 + Phase 02 + Phase 03 + Phase 04 + Phase 05 + Phase 06`)  
+**Remaining Phases:** `0`  
+**Next Scheduled Phase:** `None (All 6 Phases Completed)`
+
+---
+
+## Phase Summary Matrix
+
+| Phase | Name | Status | Scope Lock Verified | Tests / Build |
+| :--- | :--- | :--- | :--- | :--- |
+| Baseline | HTML Import -> Modular React Baseline | **Completed** | Yes | `test: 2/2`, `lint: OK`, `build: OK`, `browser: OK` |
+| Phase 01 | Global CSS Tokens & `src/components/ui/` Kit | **Completed** | Yes | `test: 2/2`, `lint: OK`, `build: OK`, `browser: 1:1 OK` |
+| Phase 02 | Compact Layout (`layout/`, `sections/`, `pages/`, `core/`) | **Completed** | Yes | `test: 5/5`, `lint: OK`, `build: OK`, `browser: 1:1 OK` |
+| Phase 03 | Node.js Full-Stack Server (`server.ts` + Express API) | **Completed** | Yes | `test: 8/8`, `lint: OK`, `build: OK`, `API + browser OK` |
+| Phase 04 | Data & Filter BugFixes + Per-Chat Timeline | **Completed** | Yes | `test: 10/10`, `lint: OK`, `build: OK`, `browser OK` |
+| Phase 05 | Interactive Controls, Task/Workspace & Error Resilience | **Completed** | Yes | `test: 12/12`, `lint: OK`, `build: OK`, `desktop + mobile OK` |
+| Phase 06 | Production Hardening & End-to-End Browser Verification | **Completed** | Yes | `test: 12/12`, `lint: OK`, `prod build + server OK`, `E2E OK` |
+
+---
+
+## Detailed Execution Records
+
+### Phase 06 — Production Hardening & End-to-End Browser Verification (2026-12-01)
+- **Files Modified:** Only `/notes/003-PHASE-COMPLETION-LOG.md` and `/notes/005-ACTUAL-IMPLEMENTATION-STATUS.md` (zero application source files touched).
+- **Scope Lock Check:** All application code, UI primitives, styles, baseline visual layout, and `package.json` left untouched. Zero Settings modal; Task/Workspace lives cleanly in `src/core/` + `WorkspacePage.tsx`.
+- **Verification Proof:**
+  - `npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts server.test.ts`: `12/12` passed.
+  - `npm run lint` (`tsc --noEmit`): `0` errors.
+  - `npm run build` (`vite build` -> `dist/`): succeeded (`339ms`).
+  - `NODE_ENV=production` `startServer` verification: served `dist/index.html` (`200`), `/api/health` (`200`), and `/api/missing` JSON `404`.
+  - `playwright-cli` final E2E sweep verified Desktop `1440x900` (`r1-p6-desktop.png`), Workspace add-task + `Escape` (`r1-p6-workspace.png`), `Groups`/`Communities` filters, and Mobile `390x844` (`r1-p6-mobile.png`) with `0` horizontal overflow, `0` failed requests, and `0` console errors.
+
+
+### Phase 05 — Interactive Controls, Task/Workspace & Error Resilience (2026-12-01)
+- **Files Created (1):**
+  - `/src/components/ui/ErrorBoundary.tsx` (React render error boundary with `"Reload view"` recovery)
+- **Files Modified (14):**
+  - `/src/components/ui/index.ts` (exported `ErrorBoundary`), `/src/main.tsx` (wrapped `<App />` in `<ErrorBoundary>`)
+  - `/src/data/mockChats.ts` (added `isMuted?: boolean` on `ChatItem`), `/server.ts` & `/server.test.ts` (added `PATCH /api/chats/:id/read` and `PATCH /api/chats/:id/mute`), `/src/core/apiClient.ts` (added `sendChatMessage`, `markChatRead`, `toggleChatMute`)
+  - `/src/core/config.ts`, `/src/core/workspaceStore.ts`, `/src/core/workspaceStore.test.ts` (added `TopNavTabId`, accordion toggle, mute toggle, in-chat search toggle/query, filter reset, mobile thread toggle, and `errorBanner`)
+  - `/src/components/layout/TopNav.tsx` (wired `activeTopTab`, `aria-current="page"`, search binding, responsive tab widths)
+  - `/src/components/sections/{ChatSidebar,ChatComposer,ChatArea,ChatInfoPanel}.tsx` (empty filter UI + `"Reset filters"`, composer send/like `POST /api/chats/:id/messages`, collapsible in-chat search, dismissible `errorBanner`, mobile `Back to chats` toggle, InfoPanel accordions + Mute + Search + Profile)
+  - `/src/pages/ChatsPage.tsx` & `/src/App.tsx` (connected all interactive callbacks & API persistence)
+- **Scope Lock Check:** Existing UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`), `/src/index.css`, `/package.json`, and `/src/pages/WorkspacePage.tsx` styling untouched. Zero Settings modal added. Initial `1440x900` Messenger view (`r1-p5-desktop.png`) matches Baseline 1:1.
+- **Verification Proof:** `tsx --test` `12/12` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `playwright-cli` verified message send & quick like + reload persistence (`201 Created`), unread clearing (`PATCH /read`), mute toggle, accordion expand, in-chat search (`r1-p5-interactions.png`), empty filter reset, TopNav tab switch, and mobile `390x844` layout (`r1-p5-mobile.png`) with `0` horizontal overflow and `0` console errors.
+- **Next Up -> Phase 06:** Final production hardening check (`NODE_ENV=production` `npm run build` + server verification) and full end-to-end desktop/mobile verification sweep.
+
+
+### Phase 04 — Data & Filter BugFixes + Per-Chat Timeline (2026-12-01)
+- **Files Modified:**
+  - `/src/data/mockChats.ts` & `/src/data/mockChats.test.ts` (added `chatCategory`, fixed `Groups`/`Communities` in `filterChats`, made `getActiveChat` return `ChatItem | null`, added `THREAD_ITEMS_BY_CHAT_ID` & `getThreadItems`)
+  - `/server.ts` & `/server.test.ts` (seeded per-chat timelines from `THREAD_ITEMS_BY_CHAT_ID` in `/api/chats` & `/api/chats/:id/messages`)
+  - `/src/core/apiClient.ts`, `/src/core/workspaceStore.ts`, `/src/App.tsx`, `/src/pages/ChatsPage.tsx`, `/src/components/sections/{ChatSidebar,ChatArea,ChatInfoPanel}.tsx` (null-safe `activeChat` + per-chat `threadItems` rendering)
+- **Scope Lock Check:** `/src/components/ui/*`, `/src/index.css`, `/package.json`, `/src/pages/WorkspacePage.tsx` untouched. Ahmed's (`id: 4`) 6 missed audio calls and initial `1440x900` render remain 1:1 with Baseline.
+- **Verification Proof:** `tsx --test` `10/10` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `playwright-cli` verified `Groups` (`1` chat), `Communities` (`1` chat), and `Hesham Qarawi` distinct text timeline (`r1-p4-hesham.png`) with `0` console errors.
+- **Next Up -> Phase 05:** Wire composer message send (`Enter`/Send & `ThumbsUp` like via `/api/chats/:id/messages`), TopNav tab switching, InfoPanel accordions & mute state, `ErrorBoundary`, empty search/filter UI, and mobile responsive drawer.
+
+### Phase 03 — Node.js Full-Stack Server (`server.ts` + Express API) (2026-12-01)
+- **Files Created (3):**
+  - `/server.ts` (Express `/api/health`, `/api/chats`, `/api/chats/:id/messages`, `/api/workspace/tasks`, JSON validation, 404/error middleware, `vite.middlewares` in dev, `dist/` static in prod, port `3000`)
+  - `/server.test.ts` (3 Node.js HTTP integration tests for health, validation/404, and workspace task persistence)
+  - `/src/core/apiClient.ts` (typed fetch wrapper with `8000ms` `AbortController` timeout and structured `ApiResult<T>`)
+- **Files Modified (3):**
+  - `/package.json` (updated `"dev": "tsx server.ts"` and added `"start": "NODE_ENV=production tsx server.ts"`)
+  - `/src/core/workspaceStore.ts` (added `chats` state + `SET_CHATS`, `SET_TASKS`, `UPDATE_TASK` actions)
+  - `/src/App.tsx` (hydrated chats & tasks from Express API on mount; synced task add/cycle with API)
+- **Scope Lock Check:** `/src/components/ui/*`, `/src/index.css`, `/src/data/mockChats.ts` untouched. Main Messenger UI (`1440x900`) pixel-identical to Baseline.
+- **Verification Proof:** `tsx --test` `8/8` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `curl /api/health` returned `200`, `playwright-cli` verified `/api/chats` (`200`), `/api/workspace/tasks` (`200`/`201`) + reload persistence with `0` console errors.
+- **Next Up -> Phase 04:** Fix `Groups`/`Communities` filters, null-safe `getActiveChat` (`ChatItem | null`), and replace shared `CALL_HISTORY` with per-chat timelines (keeping Ahmed's 6 calls intact).
+
+### Phase 02 — Compact Layout (`layout/`, `sections/`, `pages/`, `core/`) (2026-12-01)
+- **Files Created (15):**
+  - `/src/core/config.ts`, `/src/core/keyboard.ts`, `/src/core/workspaceStore.ts`, `/src/core/workspaceStore.test.ts`
+  - `/src/components/layout/TopNav.tsx`, `/src/components/layout/MainLayout.tsx`, `/src/components/layout/index.ts`
+  - `/src/components/sections/ChatListItem.tsx`, `/src/components/sections/ChatSidebar.tsx`, `/src/components/sections/ChatComposer.tsx`, `/src/components/sections/ChatArea.tsx`, `/src/components/sections/ChatInfoPanel.tsx`, `/src/components/sections/index.ts`
+  - `/src/pages/ChatsPage.tsx`, `/src/pages/WorkspacePage.tsx`
+- **Files Modified / Cleaned Up:**
+  - Modified `/src/App.tsx` (wired `workspaceReducer`, global `Escape` shortcut, and view switching between `ChatsPage` and `WorkspacePage`)
+  - Removed flat duplicates `/src/components/{TopNav,ChatSidebar,ChatArea,ChatInfoPanel}.tsx`
+- **Scope Lock Check:** `/src/components/ui/*`, `/src/data/mockChats.ts`, `/src/index.css`, `/package.json` untouched. Zero Settings modal added; Task/Workspace lives in `src/core/` + `WorkspacePage`. Main Messenger view (`1440x900`) pixel-identical to Baseline.
+- **Verification Proof:** `tsx --test` `5/5` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `playwright-cli` verified both `ChatsPage` (`r1-p2-desktop.png`) and `WorkspacePage` (`r1-p2-workspace.png`) with `0` console errors.
+- **Next Up -> Phase 03:** Create `/server.ts` (Express `/api/health`, `/api/chats`, `/api/chats/:id/messages`, `/api/workspace/tasks`, `vite.middlewares` in dev, `dist/` static in prod), `/src/core/apiClient.ts`, and update `/package.json` (`"dev": "tsx server.ts"`, `"start": "tsx server.ts"`).
+
+### Phase 01 — Global CSS Tokens & `src/components/ui/` Kit (2026-12-01)
+- **Files Created (7):**
+  - `/src/components/ui/IconButton.tsx`
+  - `/src/components/ui/SearchInput.tsx`
+  - `/src/components/ui/PillTab.tsx`
+  - `/src/components/ui/Avatar.tsx` (with `getAvatarInitials` + `onError` image fallback)
+  - `/src/components/ui/Card.tsx`
+  - `/src/components/ui/Accordion.tsx`
+  - `/src/components/ui/index.ts`
+- **Files Modified (5):**
+  - `/src/index.css` (added `@theme` tokens: `--color-fb-bg`, `--color-fb-active`, `--color-call-accent`)
+  - `/src/components/TopNav.tsx`, `/src/components/ChatSidebar.tsx`, `/src/components/ChatArea.tsx`, `/src/components/ChatInfoPanel.tsx`
+- **Scope Lock Check:** `/src/data/mockChats.ts`, `/src/App.tsx`, `/package.json`, `/vite.config.ts`, `/index.html`, `/metadata.json` untouched. Zero UI or layout changes (`1440x900` screenshot pixel-identical to Baseline).
+- **Verification Proof:** `tsx --test` `2/2` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `playwright-cli` `0` console errors.
+- **Next Up -> Phase 02:** Reorganize components into `components/layout/`, `components/sections/`, `pages/` (`ChatsPage`, `WorkspacePage`), and `src/core/` (`config.ts`, `keyboard.ts`, `workspaceStore.ts`) without any Settings modal.
+
+### Baseline — Initial HTML Import (2026-12-01)
+- **What Was Added / Loaded:**
+  - Imported `/public/assets/aistudio/msg_9769a4b7.html` into `/src/App.tsx`, `/src/data/mockChats.ts`, and `/src/components/{TopNav,ChatSidebar,ChatArea,ChatInfoPanel}.tsx`.
+  - Added `/src/data/mockChats.test.ts` (`2/2` passing).
+  - Synced `/metadata.json` and `/index.html` (`Messenger Clone`).
+- **Remaining:** Phases `01`–`06` (Global UI kit, compact folder architecture, Node.js `server.ts` backend, filter/timeline bugfixes, interactive controls & Task/Workspace management, error handling).
+- **Next Up -> Phase 01:** Extract shared CSS into `/src/index.css` `@theme` tokens and `/src/components/ui/*` without touching `/src/data/*`, `/package.json`, or visual appearance.
+
+---
+
+*(After completing each phase, append a new record below with: Completed Date, Files Touched, Features Added/Updated, Scope Lock Check, Verification Output, and Next Phase.)*

@@ -10,6 +10,7 @@ export interface ChatInfoPanelProps {
   onToggleInChatSearch?: () => void;
   onToggleAccordion?: (title: string) => void;
   onOpenWorkspace?: () => void;
+  onOpenSupportPopup?: (sourceTrigger?: string) => void;
 }
 
 export function ChatInfoPanel({
@@ -20,6 +21,7 @@ export function ChatInfoPanel({
   onToggleInChatSearch,
   onToggleAccordion,
   onOpenWorkspace,
+  onOpenSupportPopup,
 }: ChatInfoPanelProps) {
   if (!activeChat) return null;
 
@@ -69,15 +71,26 @@ export function ChatInfoPanel({
         );
       case 'Privacy & support':
         return (
-          <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex items-center justify-between">
-            <span>{isMuted ? 'Notifications muted' : 'Notifications on'}</span>
-            {onToggleMute && (
+          <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span>{isMuted ? 'Notifications muted' : 'Notifications on'}</span>
+              {onToggleMute && (
+                <button
+                  type="button"
+                  onClick={() => onToggleMute(activeChat.id)}
+                  className="text-blue-600 font-semibold hover:underline cursor-pointer"
+                >
+                  {isMuted ? 'Unmute' : 'Mute'}
+                </button>
+              )}
+            </div>
+            {onOpenSupportPopup && (
               <button
                 type="button"
-                onClick={() => onToggleMute(activeChat.id)}
-                className="text-blue-600 font-semibold hover:underline cursor-pointer"
+                onClick={() => onOpenSupportPopup('privacy-support')}
+                className="w-full py-1.5 rounded-md bg-white border border-gray-200 text-blue-600 font-semibold hover:bg-gray-50 cursor-pointer transition-colors"
               >
-                {isMuted ? 'Unmute' : 'Mute'}
+                Open Support Center
               </button>
             )}
           </div>

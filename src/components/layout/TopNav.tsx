@@ -22,6 +22,7 @@ export interface TopNavProps {
   onSearchChange?: (query: string) => void;
   onSelectTopTab?: (tab: TopNavTabId) => void;
   onToggleWorkspace?: () => void;
+  onAccountProfileClick?: () => void;
 }
 
 export function TopNav({
@@ -31,6 +32,7 @@ export function TopNav({
   onSearchChange,
   onSelectTopTab,
   onToggleWorkspace,
+  onAccountProfileClick,
 }: TopNavProps) {
   return (
     <nav
@@ -106,6 +108,7 @@ export function TopNav({
         <button
           type="button"
           aria-label="Account profile"
+          onClick={onAccountProfileClick}
           className="ml-1 rounded-full cursor-pointer hidden sm:block"
         >
           <Avatar

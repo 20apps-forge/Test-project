@@ -1,6 +1,8 @@
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
 import { ChatArea, ChatInfoPanel, ChatSidebar } from '../components/sections';
 
+export const CHATS_ENTRY_PAGE_ID = 'facebook-messenger' as const;
+
 export interface ChatsPageProps {
   chats: ChatItem[];
   activeChat: ChatItem | null;
@@ -27,6 +29,7 @@ export interface ChatsPageProps {
   onInChatSearchChange: (query: string) => void;
   onDismissError: () => void;
   onOpenWorkspace: () => void;
+  onOpenEntryPopup?: (sourceTrigger?: string) => void;
 }
 
 export function ChatsPage({
@@ -55,6 +58,7 @@ export function ChatsPage({
   onInChatSearchChange,
   onDismissError,
   onOpenWorkspace,
+  onOpenEntryPopup,
 }: ChatsPageProps) {
   return (
     <>
@@ -94,6 +98,7 @@ export function ChatsPage({
         onToggleInChatSearch={onToggleInChatSearch}
         onToggleAccordion={onToggleAccordion}
         onOpenWorkspace={onOpenWorkspace}
+        onOpenSupportPopup={onOpenEntryPopup}
       />
     </>
   );

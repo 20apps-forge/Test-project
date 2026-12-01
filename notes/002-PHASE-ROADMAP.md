@@ -1,6 +1,8 @@
 # 002 — A–Z Phased Update & Migration Roadmap
 
-Each phase is strictly **Scope Locked** so no existing working UI or feature is broken while migrating to a compact Node.js full-stack structure with global UI components and Task/Workspace controls.
+> **Status:** All 6 phases (`Phase 01`–`Phase 06`) are **completed** (and `/src/pages/` was subsequently migrated to `/src/entryPages/` during the Entry/Runner/Target refactor).
+
+Each phase was executed under a strict **Scope Lock** so existing UI and features stayed stable while migrating to a compact Node.js full-stack structure with global UI components and Task/Workspace controls.
 
 ---
 
@@ -22,7 +24,7 @@ Each phase is strictly **Scope Locked** so no existing working UI or feature is 
   - Create: `/src/components/ui/IconButton.tsx`, `/src/components/ui/SearchInput.tsx`, `/src/components/ui/PillTab.tsx`, `/src/components/ui/Avatar.tsx`, `/src/components/ui/Card.tsx`, `/src/components/ui/Accordion.tsx`, `/src/components/ui/index.ts`
   - Modify: `/src/index.css` (add `@theme` tokens for `--color-fb-bg: #f0f2f5`, `--color-fb-active: #ebf5ff`, `--color-call-accent: #8b5cf6` while keeping scrollbar intact)
   - Modify: `/src/components/TopNav.tsx`, `/src/components/ChatSidebar.tsx`, `/src/components/ChatArea.tsx`, `/src/components/ChatInfoPanel.tsx` (swap repeated class strings to `ui/` primitives with identical rendered classes)
-- **Scope Lock — Forbidden:** Do NOT modify `/src/data/mockChats.ts`, `/package.json`, or add `server.ts` yet.
+- **Scope Lock — Out of Scope (Unchanged):** Do NOT modify `/src/data/mockChats.ts`, `/package.json`, or add `server.ts` yet.
 - **Exact Patch Targets:**
   - Replace `/src/components/TopNav.tsx` lines 26–36 & 66–82 with `<SearchInput />` and `<IconButton />`.
   - Replace `/src/components/ChatSidebar.tsx` lines 34–47, 51–63, 69–83, 100–109 with `<IconButton />`, `<SearchInput />`, `<PillTab />`, `<Avatar />`.
@@ -39,7 +41,7 @@ Each phase is strictly **Scope Locked** so no existing working UI or feature is 
   - Create: `/src/components/sections/` (move `ChatSidebar.tsx`, `ChatArea.tsx`, `ChatInfoPanel.tsx` + split `ChatListItem.tsx`, `ChatComposer.tsx`)
   - Create: `/src/pages/ChatsPage.tsx`, `/src/pages/WorkspacePage.tsx`
   - Modify: `/src/App.tsx` (render `<ChatsPage />` or `<WorkspacePage />` via `core/workspaceStore.ts` — no Settings modal)
-- **Scope Lock — Forbidden:** Do NOT modify `/src/components/ui/*` behavior or `/package.json`.
+- **Scope Lock — Out of Scope (Unchanged):** Do NOT modify `/src/components/ui/*` behavior or `/package.json`.
 - **Acceptance Criteria:** All imports clean, `workspaceStore.test.ts` passes, `ChatsPage` renders identically to Baseline.
 
 ---
@@ -50,7 +52,7 @@ Each phase is strictly **Scope Locked** so no existing working UI or feature is 
   - Create: `/src/core/apiClient.ts` (typed fetch wrapper with AbortController + structured error return)
   - Modify: `/package.json` (update `"dev": "tsx server.ts"` and add `"start": "tsx server.ts"`, without removing `"build"` or `"lint"`)
   - Modify: `/src/core/workspaceStore.ts` (hydrate initial state from `/api/chats` with deterministic fallback)
-- **Scope Lock — Forbidden:** Do NOT alter UI component styling in `/src/components/ui/*`.
+- **Scope Lock — Out of Scope (Unchanged):** Do NOT alter UI component styling in `/src/components/ui/*`.
 - **Acceptance Criteria:** Server starts on port `3000`, `GET /api/health` returns `{ ok: true }`, `GET /api/chats` returns all 9 chats, frontend loads cleanly via `server.ts`.
 
 ---
@@ -75,7 +77,7 @@ Each phase is strictly **Scope Locked** so no existing working UI or feature is 
   - Modify: `/src/components/sections/ChatInfoPanel.tsx` (interactive accordion toggle + mute toggle + in-chat search)
   - Modify: `/src/components/layout/TopNav.tsx` & `/src/pages/WorkspacePage.tsx` (tab switching + Workspace/Task management panel — no Settings modal)
   - Create: `/src/components/ui/ErrorBoundary.tsx`
-- **Scope Lock — Forbidden:** Do NOT alter default Messenger initial view when Home/Chats is active.
+- **Scope Lock — Out of Scope (Unchanged):** Do NOT alter default Messenger initial view when Home/Chats is active.
 - **Acceptance Criteria:** Sending a message persists across reload via Express backend; accordions expand/collapse; empty filter shows clear UI; `ErrorBoundary` catches render errors.
 
 ---

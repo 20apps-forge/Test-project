@@ -94,3 +94,41 @@ test('resolveEscapeAction and HANDLE_ESCAPE clear search before returning from w
   state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
   assert.equal(state.activeView, 'chats');
 });
+
+test('workspaceReducer manages entry provider routing, popup continue, and support escape', () => {
+  let state = createInitialWorkspaceState();
+  assert.equal(state.activeEntryPageId, 'facebook-messenger');
+  assert.equal(state.entryPopup.isOpen, false);
+
+  state = workspaceReducer(state, {
+    type: 'SET_ENTRY_PAGE',
+    entryPageId: 'instagram-direct',
+  });
+  assert.equal(state.activeEntryPageId, 'instagram-direct');
+
+  state = workspaceReducer(state, {
+    type: 'OPEN_ENTRY_POPUP',
+    sourceTrigger: 'privacy-support',
+  });
+  assert.equal(state.entryPopup.isOpen, true);
+  assert.equal(state.entryPopup.targetPageId, 'support-privacy');
+
+  state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
+  assert.equal(state.entryPopup.isOpen, false);
+
+  state = workspaceReducer(state, {
+    type: 'OPEN_ENTRY_POPUP',
+    sourceTrigger: 'account-help',
+  });
+  state = workspaceReducer(state, {
+    type: 'CONTINUE_FROM_POPUP',
+    trgPageId: 'support-account',
+  });
+  assert.equal(state.entryPopup.isOpen, false);
+  assert.equal(state.activeTrgPageId, 'support-account');
+  assert.equal(state.activeView, 'support');
+
+  state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
+  assert.equal(state.activeView, 'chats');
+});
+

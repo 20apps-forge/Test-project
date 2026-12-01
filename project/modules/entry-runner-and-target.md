@@ -1,0 +1,29 @@
+# Entry Pages, Runner, Target Controller & Target Support Pages
+
+## 1. Provider Entry Pages (`src/entryPages/`)
+Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
+- `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, and `ChatInfoPanel` as the default Facebook Messenger 3-column interface.
+- `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
+- `WorkspacePage.tsx` (`WorkspacePage`): Non-modal **Task & Workspace Control** hub managing:
+  - **Entry & Target Support Runner:** Select `activeEntryPageId` (`runner/entryRouting`) and `activeTrgPageId` (`trgCore/trgRouting`), trigger `EntryPopup`, or jump directly to `SupportPage`.
+  - **Follow-Up Tasks:** Add tasks (with optional linked conversation), filter (`All Tasks`, `Pending`, `In Progress`, `Done`), cycle status (`PATCH /api/workspace/tasks/:id`), and jump to linked chats (`Open Chat`).
+
+---
+
+## 2. Entry Runner & Popup (`src/runner/`)
+- `entryRouting.tsx`:
+  - Exports `ACTIVE_ENTRY_PAGE_ID = 'facebook-messenger'` (single config switch to change default entry UI).
+  - Exports `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `resolveEntryPageId(requestedId)`, `getEntryPageMeta(entryPageId)`, and `<EntryPageRenderer />`.
+- `entryPopup.tsx`:
+  - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId })`: Computes dialog copy, default target `TrgPageId`, and enabled footer actions (`showTargetSelector`, `showWorkspaceShortcut`).
+  - `<EntryPopup />`: Renders `role="dialog"` overlay with Destination Support Page dropdown, `"Cancel"`, `"Workspace"` shortcut, and `"Continue"` button invoking `onContinue(selectedTrgId)` -> opens `trgpages/SupportPage`.
+
+---
+
+## 3. Target Controller (`src/trgCore/`) & Support Pages (`src/trgpages/`)
+- `src/trgCore/trgRouting.ts`:
+  - Exports `ACTIVE_TRG_PAGE_ID = 'support-help'` and `TRG_PAGE_REGISTRY` for `'support-help'`, `'support-privacy'`, and `'support-account'`.
+  - `resolveTargetPage(requestedId)`: Returns `TrgPageConfig` with safe fallback to `ACTIVE_TRG_PAGE_ID`.
+  - `resolveTargetByTrigger(sourceTrigger)`: Routes `'privacy-support'` -> `'support-privacy'`, `'account-help'` -> `'support-account'`, others -> `'support-help'`.
+- `src/trgpages/SupportPage.tsx`:
+  - Displays Support Center header (`Back to Entry`, `Workspace Tasks`), target variant switcher (`General Support`, `Privacy & Safety`, `Account Diagnostics`), 3 context-aware help topic cards, and a **Submit a Support Request** form whose tickets save to Workspace Tasks via `onSubmitTicket` -> `POST /api/workspace/tasks`.

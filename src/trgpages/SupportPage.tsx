@@ -1,0 +1,223 @@
+import { FormEvent, useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileText,
+  LifeBuoy,
+  Send,
+  ShieldCheck,
+  Wrench,
+} from 'lucide-react';
+import { ChatItem } from '../data/mockChats';
+import {
+  resolveTargetPage,
+  TRG_PAGE_LIST,
+  TrgPageId,
+} from '../trgCore/trgRouting';
+import { Card, PillTab } from '../components/ui';
+
+export interface SupportPageProps {
+  activeTrgPageId: TrgPageId;
+  activeChat: ChatItem | null;
+  entryProviderLabel: string;
+  onSelectTrgPage: (id: TrgPageId) => void;
+  onSubmitTicket: (title: string, linkedChatId?: number) => void;
+  onBackToEntry: () => void;
+  onOpenWorkspace: () => void;
+}
+
+const PAGE_ICON: Record<TrgPageId, typeof LifeBuoy> = {
+  'support-help': LifeBuoy,
+  'support-privacy': ShieldCheck,
+  'support-account': Wrench,
+};
+
+export function SupportPage({
+  activeTrgPageId,
+  activeChat,
+  entryProviderLabel,
+  onSelectTrgPage,
+  onSubmitTicket,
+  onBackToEntry,
+  onOpenWorkspace,
+}: SupportPageProps) {
+  const pageConfig = resolveTargetPage(activeTrgPageId);
+  const Icon = PAGE_ICON[pageConfig.id];
+
+  const [subject, setSubject] = useState('');
+  const [details, setDetails] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = subject.trim();
+    if (!trimmed) {
+      setErrorMsg('Please enter a support subject before submitting.');
+      return;
+    }
+    setErrorMsg('');
+    const ticketTitle = `[Support: ${pageConfig.category}] ${trimmed}`;
+    onSubmitTicket(ticketTitle, activeChat?.id);
+    setSubmittedTitle(ticketTitle);
+    setSubject('');
+    setDetails('');
+  };
+
+  return (
+    <main className="flex-1 overflow-y-auto bg-fb-bg p-4 md:p-6">
+      <div className="max-w-4xl mx-auto flex flex-col gap-5">
+        {/* Top Action Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-gray-500">
+              Support Center · {entryProviderLabel} · {pageConfig.category}
+            </p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
+              {pageConfig.title}
+            </h1>
+            <p className="text-sm text-gray-600 mt-1">{pageConfig.subtitle}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700 cursor-pointer whitespace-nowrap transition-colors"
+            >
+              Workspace Tasks
+            </button>
+            <button
+              type="button"
+              onClick={onBackToEntry}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-sm font-semibold text-white cursor-pointer whitespace-nowrap transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Entry
+            </button>
+          </div>
+        </div>
+
+        {/* Target Support Variant Switcher (Controlled by trgCore) */}
+        <div
+          className="flex items-center gap-2 overflow-x-auto pb-1"
+          role="tablist"
+          aria-label="Support target pages"
+        >
+          {TRG_PAGE_LIST.map((variant) => (
+            <PillTab
+              key={variant.id}
+              active={variant.id === pageConfig.id}
+              onClick={() => {
+                onSelectTrgPage(variant.id);
+                setSubmittedTitle(null);
+              }}
+            >
+              {variant.category}
+            </PillTab>
+          ))}
+        </div>
+
+        {/* Primary Support Overview Card */}
+        <Card variant="surface" className="flex flex-col gap-4">
+          <div className="flex items-start gap-3 pb-3 border-b border-gray-100">
+            <div className="w-10 h-10 rounded-full bg-fb-active text-blue-600 flex items-center justify-center flex-shrink-0">
+              <Icon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-semibold text-gray-900">
+                Recommended Help Topics
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {pageConfig.responseEta}
+                {activeChat ? ` · Active conversation: ${activeChat.name}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {pageConfig.topics.map((topic) => (
+              <div
+                key={topic.id}
+                className="p-3 rounded-lg bg-fb-bg flex flex-col gap-1.5"
+              >
+                <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <FileText className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                  <span>{topic.heading}</span>
+                </div>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  {topic.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Submit Support Ticket Form (Persists via Express Workspace API) */}
+        <Card variant="surface" className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">
+              Submit a Support Request
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Logged requests appear automatically inside Task & Workspace Control.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <input
+              type="text"
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              placeholder="Summarize your issue (e.g. Missed call notifications)"
+              aria-label="Support request subject"
+              className="w-full bg-fb-bg rounded-xl px-4 py-2.5 text-sm focus:outline-none placeholder-gray-500"
+            />
+            <textarea
+              rows={3}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Optional context or steps to reproduce..."
+              aria-label="Support request details"
+              className="w-full bg-fb-bg rounded-xl px-4 py-2.5 text-sm focus:outline-none placeholder-gray-500 resize-none"
+            />
+            {errorMsg && (
+              <p role="alert" className="text-xs font-medium text-red-600">
+                {errorMsg}
+              </p>
+            )}
+            {submittedTitle && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 bg-green-50 border border-green-200 text-green-800 px-3 py-2 rounded-lg text-xs font-medium"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  Ticket logged: {submittedTitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenWorkspace}
+                  className="text-green-700 font-semibold underline cursor-pointer flex-shrink-0"
+                >
+                  View in Workspace
+                </button>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <Send className="w-4 h-4" />
+                Submit Support Ticket
+              </button>
+            </div>
+          </form>
+        </Card>
+      </div>
+    </main>
+  );
+}

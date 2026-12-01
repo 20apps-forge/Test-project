@@ -1,16 +1,33 @@
 import { FormEvent, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Circle, Clock, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Clock,
+  ExternalLink,
+  Layers,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
 import { WorkspaceTask, WorkspaceTaskStatus } from '../core/config';
 import { ChatItem } from '../data/mockChats';
+import { ENTRY_PAGE_LIST, EntryPageId } from '../runner/entryRouting';
+import { TRG_PAGE_LIST, TrgPageId } from '../trgCore/trgRouting';
 import { Card, PillTab } from '../components/ui';
 
 export interface WorkspacePageProps {
   tasks: WorkspaceTask[];
   chats: ChatItem[];
+  activeEntryPageId: EntryPageId;
+  activeTrgPageId: TrgPageId;
   onAddTask: (title: string, linkedChatId?: number) => void;
   onCycleTaskStatus: (taskId: number) => void;
   onOpenChat: (chatId: number) => void;
   onBackToChats: () => void;
+  onSelectEntryPage: (entryPageId: EntryPageId) => void;
+  onSelectTrgPage: (trgPageId: TrgPageId) => void;
+  onTriggerEntryPopup: () => void;
+  onOpenSupportDirect: () => void;
 }
 
 const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
@@ -22,14 +39,22 @@ const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
 export function WorkspacePage({
   tasks,
   chats,
+  activeEntryPageId,
+  activeTrgPageId,
   onAddTask,
   onCycleTaskStatus,
   onOpenChat,
   onBackToChats,
+  onSelectEntryPage,
+  onSelectTrgPage,
+  onTriggerEntryPopup,
+  onOpenSupportDirect,
 }: WorkspacePageProps) {
   const [newTitle, setNewTitle] = useState('');
   const [linkedChatId, setLinkedChatId] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | WorkspaceTaskStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | WorkspaceTaskStatus>(
+    'all'
+  );
   const [errorMsg, setErrorMsg] = useState('');
 
   const visibleTasks =
@@ -58,7 +83,7 @@ export function WorkspacePage({
               Task & Workspace Control
             </h1>
             <p className="text-sm text-gray-600">
-              Manage conversation follow-ups and workspace actions directly without modals.
+              Manage conversation follow-ups, entry providers, and target pages without modals.
             </p>
           </div>
           <button
@@ -70,6 +95,80 @@ export function WorkspacePage({
             Back to Chats
           </button>
         </div>
+
+        {/* Runner & Target Page Control (Entry Routing + trgCore) */}
+        <Card variant="surface" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-blue-600" />
+              <h2 className="text-sm font-semibold text-gray-900">
+                Entry Provider & Target Support Runner
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onTriggerEntryPopup}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fb-active text-blue-600 text-xs font-semibold hover:bg-blue-100 cursor-pointer transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Trigger Entry Popup
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSupportDirect}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 text-gray-800 text-xs font-semibold hover:bg-gray-200 cursor-pointer transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open Support Page
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="runner-entry-select"
+                className="text-xs font-medium text-gray-600"
+              >
+                Active Entry Page (runner/entryRouting)
+              </label>
+              <select
+                id="runner-entry-select"
+                value={activeEntryPageId}
+                onChange={(e) => onSelectEntryPage(e.target.value as EntryPageId)}
+                className="bg-fb-bg rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none"
+              >
+                {ENTRY_PAGE_LIST.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.providerName} ({entry.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="runner-trg-select"
+                className="text-xs font-medium text-gray-600"
+              >
+                Active Target Page (trgCore/trgRouting)
+              </label>
+              <select
+                id="runner-trg-select"
+                value={activeTrgPageId}
+                onChange={(e) => onSelectTrgPage(e.target.value as TrgPageId)}
+                className="bg-fb-bg rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none"
+              >
+                {TRG_PAGE_LIST.map((trg) => (
+                  <option key={trg.id} value={trg.id}>
+                    {trg.title} ({trg.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </Card>
 
         <Card variant="surface">
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -130,7 +229,11 @@ export function WorkspacePage({
           {visibleTasks.map((task) => {
             const linkedChat = chats.find((c) => c.id === task.linkedChatId);
             return (
-              <Card key={task.id} variant="surface" className="flex items-center justify-between gap-4">
+              <Card
+                key={task.id}
+                variant="surface"
+                className="flex items-center justify-between gap-4"
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"

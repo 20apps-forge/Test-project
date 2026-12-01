@@ -1,6 +1,8 @@
-# 001 — Forensic Source Code Audit Report
+# 001 — Pre-Phase 01 Forensic Source Code Audit Report
 
-Every finding below is verified directly from the workspace files and `/public/assets/aistudio/msg_9769a4b7.html`. No assumptions or unverified claims are included.
+> **Archive Status:** Historical pre-refactor baseline audit (2026-12-01). All 7 findings below were resolved across Phases 01–06 (`src/components/TopNav.tsx` moved to `src/components/layout/`, flat section components moved to `src/components/sections/`, and views organized into `src/entryPages/`).
+
+Every finding below reflects the baseline state at initial capture alongside `/public/assets/aistudio/msg_9769a4b7.html`.
 
 ---
 
@@ -79,7 +81,7 @@ export function filterChats(
 
 ---
 
-## Finding 4 — Empty Array Crash Risk in `getActiveChat` & Missing Empty List State
+## Finding 4 — Empty Array Null-Safety Edge Case in `getActiveChat` & Missing Empty List State
 - **Severity:** High (Runtime Edge-Case Bug)
 - **Evidence Paths:**
   - `/src/data/mockChats.ts` (lines 139–145)
@@ -116,7 +118,7 @@ export function getActiveChat(chats: ChatItem[], activeChatId: number): ChatItem
 
 ---
 
-## Finding 6 — Dead Interactive Controls (Composer Submit, TopNav Tabs, InfoPanel Accordions & Quick Actions)
+## Finding 6 — Unwired Toolbar Controls (Composer Submit, TopNav Tabs, InfoPanel Accordions & Quick Actions)
 - **Severity:** Medium (Incomplete Interactivity)
 - **Evidence Paths:**
   - `/src/components/ChatArea.tsx` (lines 156–189): `input` has no `onKeyDown` / `<form onSubmit>` and `ThumbsUp` button has no `onClick`.

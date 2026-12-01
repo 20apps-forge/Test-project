@@ -1,4 +1,4 @@
-export type AppView = 'chats' | 'workspace';
+export type AppView = 'chats' | 'workspace' | 'support';
 export type TopNavTabId = 'home' | 'tv' | 'users' | 'store' | 'gaming';
 
 export type WorkspaceTaskStatus = 'pending' | 'in_progress' | 'done';

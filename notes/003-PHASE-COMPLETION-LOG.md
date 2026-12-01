@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Phase 06 Completed (All Phases Complete — Production Ready)`  
-**Completed Phases:** `6 / 6` (`Baseline + Phase 01 + Phase 02 + Phase 03 + Phase 04 + Phase 05 + Phase 06`)  
+**Current Active Stage:** `Production Ready + Documentation & Open-Source Audit Complete`  
+**Completed Phases:** `6 / 6 + Entry/Runner/Target Architecture + Open-Source Docs Audit`  
 **Remaining Phases:** `0`  
-**Next Scheduled Phase:** `None (All 6 Phases Completed)`
+**Next Scheduled Phase:** `None`
 
 ---
 
@@ -22,6 +22,21 @@
 ---
 
 ## Detailed Execution Records
+
+### Open-Source Documentation, MIT License & Markdown Forensic Audit (2026-12-01)
+- **Created:** `/README.md` (GitHub & SEO-friendly project overview), `/LICENSE` (MIT License), `/AGENTS.md`, `/project/*`, `/docs/*`.
+- **Audited & Fixed:** Corrected stale file paths and line references in `/notes/004-ERROR-HANDLING.md`, `/notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `/project/architecture/folder-structure-and-setup.md`; standardized neutral open-source terminology across all markdown files.
+- **Verified:** All directories in `notes/`, `project/`, and `docs/` contain `README.md` and `MANIFEST.md`; `17/17` tests, `npm run lint`, and `npm run build` pass.
+
+### Follow-Up Update — `entryPages/`, `trgpages/`, `trgCore/` & `runner/` Architecture (2026-12-01)
+- **Renamed / Migrated:** Replaced `/src/pages/` with `/src/entryPages/` (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`); deleted `/src/pages/`.
+- **Created:**
+  - `/src/trgpages/{SupportPage.tsx,index.ts}` (`support-help`, `support-privacy`, `support-account` Support views + Workspace ticket logging)
+  - `/src/trgCore/{trgRouting.ts,trgRouting.test.ts}` (`ACTIVE_TRG_PAGE_ID`, `resolveTargetPage`, `resolveTargetByTrigger`)
+  - `/src/runner/{entryRouting.tsx,entryPopup.tsx,entryRouting.test.ts,index.ts}` (`ACTIVE_ENTRY_PAGE_ID`, `EntryPageRenderer`, `buildEntryPopupConfig`, `EntryPopup` with Continue -> target page)
+- **Modified:** `/src/core/{config.ts,keyboard.ts,workspaceStore.ts,workspaceStore.test.ts}`, `/src/components/layout/TopNav.tsx`, `/src/components/sections/ChatInfoPanel.tsx`, `/src/App.tsx`.
+- **Verification Proof:** `tsx --test` `17/17` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, `playwright-cli` verified Messenger layout (`r1-ep-desktop.png`), `EntryPopup` (`r1-ep-popup.png`), `SupportPage` ticket submission (`r1-ep-support.png`), and Instagram Direct entry UI (`r1-ep-instagram.png`) with `0` console errors.
+
 
 ### Phase 06 — Production Hardening & End-to-End Browser Verification (2026-12-01)
 - **Files Modified:** Only `/notes/003-PHASE-COMPLETION-LOG.md` and `/notes/005-ACTUAL-IMPLEMENTATION-STATUS.md` (zero application source files touched).

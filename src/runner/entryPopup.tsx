@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, Layers, LifeBuoy, X } from 'lucide-react';
+import {
+  resolveTargetByTrigger,
+  resolveTargetPage,
+  TRG_PAGE_LIST,
+  TrgPageId,
+} from '../trgCore/trgRouting';
+import { EntryPageId, getEntryPageMeta } from './entryRouting';
+
+export interface EntryPopupFeatureConfig {
+  title: string;
+  description: string;
+  continueLabel: string;
+  showTargetSelector: boolean;
+  showWorkspaceShortcut: boolean;
+  defaultTargetPageId: TrgPageId;
+}
+
+/**
+ * Compact configuration builder controlling popup copy, enabled features,
+ * and which `trgpages/` Support destination is opened on Continue.
+ */
+export function buildEntryPopupConfig(params: {
+  entryPageId: EntryPageId;
+  sourceTrigger?: string | null;
+  requestedTrgPageId?: TrgPageId | null;
+}): EntryPopupFeatureConfig {
+  const providerMeta = getEntryPageMeta(params.entryPageId);
+  const resolvedTrgId =
+    params.requestedTrgPageId ?? resolveTargetByTrigger(params.sourceTrigger);
+  const trgMeta = resolveTargetPage(resolvedTrgId);
+
+  return {
+    title: `Continue to ${trgMeta.title}`,
+    description: `Triggered from ${providerMeta.providerName}. Review help topics or log a follow-up ticket in ${trgMeta.category}.`,
+    continueLabel: 'Continue',
+    showTargetSelector: true,
+    showWorkspaceShortcut: true,
+    defaultTargetPageId: trgMeta.id,
+  };
+}
+
+export interface EntryPopupProps {
+  isOpen: boolean;
+  entryPageId: EntryPageId;
+  targetPageId: TrgPageId;
+  sourceTrigger: string | null;
+  onContinue: (trgPageId: TrgPageId) => void;
+  onClose: () => void;
+  onOpenWorkspace: () => void;
+}
+
+export function EntryPopup({
+  isOpen,
+  entryPageId,
+  targetPageId,
+  sourceTrigger,
+  onContinue,
+  onClose,
+  onOpenWorkspace,
+}: EntryPopupProps) {
+  const config = buildEntryPopupConfig({
+    entryPageId,
+    sourceTrigger,
+    requestedTrgPageId: targetPageId,
+  });
+
+  const [selectedTrgId, setSelectedTrgId] = useState<TrgPageId>(
+    config.defaultTargetPageId
+  );
+
+  useEffect(() => {
+    setSelectedTrgId(config.defaultTargetPageId);
+  }, [config.defaultTargetPageId, isOpen]);
+
+  if (!isOpen) return null;
+
+  const providerMeta = getEntryPageMeta(entryPageId);
+  const selectedTarget = resolveTargetPage(selectedTrgId);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="entry-popup-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 p-5 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-fb-active text-blue-600 flex items-center justify-center flex-shrink-0">
+              <LifeBuoy className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-gray-500">
+                {providerMeta.providerName} · {selectedTarget.category}
+              </p>
+              <h2
+                id="entry-popup-title"
+                className="text-base font-bold text-gray-900"
+              >
+                {config.title}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close popup"
+            className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 cursor-pointer transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-5 flex flex-col gap-4">
+          <p className="text-sm text-gray-600 leading-relaxed">
+            {config.description}
+          </p>
+
+          {config.showTargetSelector && (
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="popup-target-select"
+                className="text-xs font-medium text-gray-600"
+              >
+                Destination Support Page
+              </label>
+              <select
+                id="popup-target-select"
+                value={selectedTrgId}
+                onChange={(e) => setSelectedTrgId(e.target.value as TrgPageId)}
+                className="bg-fb-bg rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none"
+              >
+                {TRG_PAGE_LIST.map((trg) => (
+                  <option key={trg.id} value={trg.id}>
+                    {trg.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+          {config.showWorkspaceShortcut ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenWorkspace();
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Workspace
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => onContinue(selectedTrgId)}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer transition-colors"
+            >
+              {config.continueLabel}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -14,6 +14,17 @@ import {
   WorkspaceTaskStatus,
 } from './config';
 import { resolveEscapeAction } from './keyboard';
+import {
+  ACTIVE_ENTRY_PAGE_ID,
+  EntryPageId,
+  resolveEntryPageId,
+} from '../runner/entryRouting';
+import {
+  ACTIVE_TRG_PAGE_ID,
+  resolveTargetByTrigger,
+  resolveTargetPage,
+  TrgPageId,
+} from '../trgCore/trgRouting';
 
 export interface WorkspaceState {
   activeView: AppView;
@@ -30,11 +41,27 @@ export interface WorkspaceState {
   inChatSearchQuery: string;
   mobileShowThread: boolean;
   errorBanner: string | null;
+  activeEntryPageId: EntryPageId;
+  activeTrgPageId: TrgPageId;
+  entryPopup: {
+    isOpen: boolean;
+    sourceTrigger: string | null;
+    targetPageId: TrgPageId;
+  };
 }
 
 export type WorkspaceAction =
   | { type: 'SET_VIEW'; view: AppView }
   | { type: 'SET_TOP_TAB'; tab: TopNavTabId }
+  | { type: 'SET_ENTRY_PAGE'; entryPageId: EntryPageId }
+  | { type: 'SET_TRG_PAGE'; trgPageId: TrgPageId }
+  | {
+      type: 'OPEN_ENTRY_POPUP';
+      sourceTrigger?: string;
+      trgPageId?: TrgPageId;
+    }
+  | { type: 'CLOSE_ENTRY_POPUP' }
+  | { type: 'CONTINUE_FROM_POPUP'; trgPageId?: TrgPageId }
   | { type: 'SELECT_CHAT'; chatId: number }
   | { type: 'SET_MOBILE_THREAD'; show: boolean }
   | { type: 'SET_SEARCH_QUERY'; query: string }
@@ -78,6 +105,13 @@ export function createInitialWorkspaceState(): WorkspaceState {
     inChatSearchQuery: '',
     mobileShowThread: false,
     errorBanner: null,
+    activeEntryPageId: ACTIVE_ENTRY_PAGE_ID,
+    activeTrgPageId: ACTIVE_TRG_PAGE_ID,
+    entryPopup: {
+      isOpen: false,
+      sourceTrigger: null,
+      targetPageId: ACTIVE_TRG_PAGE_ID,
+    },
   };
 }
 
@@ -100,6 +134,51 @@ export function workspaceReducer(
         activeTopTab: action.tab,
         activeView: 'chats',
       };
+    case 'SET_ENTRY_PAGE':
+      return {
+        ...state,
+        activeEntryPageId: resolveEntryPageId(action.entryPageId),
+      };
+    case 'SET_TRG_PAGE':
+      return {
+        ...state,
+        activeTrgPageId: resolveTargetPage(action.trgPageId).id,
+      };
+    case 'OPEN_ENTRY_POPUP': {
+      const targetPageId =
+        action.trgPageId ??
+        (action.sourceTrigger
+          ? resolveTargetByTrigger(action.sourceTrigger)
+          : state.activeTrgPageId);
+      return {
+        ...state,
+        entryPopup: {
+          isOpen: true,
+          sourceTrigger: action.sourceTrigger ?? null,
+          targetPageId,
+        },
+      };
+    }
+    case 'CLOSE_ENTRY_POPUP':
+      return {
+        ...state,
+        entryPopup: { ...state.entryPopup, isOpen: false },
+      };
+    case 'CONTINUE_FROM_POPUP': {
+      const nextTargetId = resolveTargetPage(
+        action.trgPageId ?? state.entryPopup.targetPageId
+      ).id;
+      return {
+        ...state,
+        activeTrgPageId: nextTargetId,
+        activeView: 'support',
+        entryPopup: {
+          isOpen: false,
+          sourceTrigger: null,
+          targetPageId: nextTargetId,
+        },
+      };
+    }
     case 'SELECT_CHAT':
       return {
         ...state,
@@ -222,6 +301,12 @@ export function workspaceReducer(
         ),
       };
     case 'HANDLE_ESCAPE': {
+      if (state.entryPopup.isOpen) {
+        return {
+          ...state,
+          entryPopup: { ...state.entryPopup, isOpen: false },
+        };
+      }
       if (state.isInChatSearchOpen) {
         return { ...state, isInChatSearchOpen: false, inChatSearchQuery: '' };
       }

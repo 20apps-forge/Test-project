@@ -18,8 +18,13 @@ import {
   getActiveChat,
   getThreadItems,
 } from './data/mockChats';
-import { ChatsPage } from './pages/ChatsPage';
-import { WorkspacePage } from './pages/WorkspacePage';
+import { WorkspacePage } from './entryPages/WorkspacePage';
+import {
+  EntryPageRenderer,
+  EntryPopup,
+  getEntryPageMeta,
+} from './runner';
+import { SupportPage } from './trgpages';
 
 export default function App() {
   const [state, dispatch] = useReducer(
@@ -75,6 +80,7 @@ export default function App() {
     activeChat?.id,
     state.threadsByChatId
   );
+  const entryMeta = getEntryPageMeta(state.activeEntryPageId);
 
   const handleSelectChat = async (chatId: number) => {
     dispatch({ type: 'SELECT_CHAT', chatId });
@@ -145,6 +151,9 @@ export default function App() {
               view: state.activeView === 'chats' ? 'workspace' : 'chats',
             })
           }
+          onAccountProfileClick={() =>
+            dispatch({ type: 'OPEN_ENTRY_POPUP', sourceTrigger: 'account-help' })
+          }
         />
       }
     >
@@ -152,13 +161,46 @@ export default function App() {
         <WorkspacePage
           tasks={state.tasks}
           chats={state.chats}
+          activeEntryPageId={state.activeEntryPageId}
+          activeTrgPageId={state.activeTrgPageId}
           onAddTask={handleAddTask}
           onCycleTaskStatus={handleCycleTaskStatus}
           onOpenChat={handleSelectChat}
           onBackToChats={() => dispatch({ type: 'SET_VIEW', view: 'chats' })}
+          onSelectEntryPage={(entryPageId) =>
+            dispatch({ type: 'SET_ENTRY_PAGE', entryPageId })
+          }
+          onSelectTrgPage={(trgPageId) =>
+            dispatch({ type: 'SET_TRG_PAGE', trgPageId })
+          }
+          onTriggerEntryPopup={() =>
+            dispatch({
+              type: 'OPEN_ENTRY_POPUP',
+              sourceTrigger: 'manual',
+              trgPageId: state.activeTrgPageId,
+            })
+          }
+          onOpenSupportDirect={() =>
+            dispatch({ type: 'SET_VIEW', view: 'support' })
+          }
+        />
+      ) : state.activeView === 'support' ? (
+        <SupportPage
+          activeTrgPageId={state.activeTrgPageId}
+          activeChat={activeChat}
+          entryProviderLabel={entryMeta.providerName}
+          onSelectTrgPage={(trgPageId) =>
+            dispatch({ type: 'SET_TRG_PAGE', trgPageId })
+          }
+          onSubmitTicket={handleAddTask}
+          onBackToEntry={() => dispatch({ type: 'SET_VIEW', view: 'chats' })}
+          onOpenWorkspace={() =>
+            dispatch({ type: 'SET_VIEW', view: 'workspace' })
+          }
         />
       ) : (
-        <ChatsPage
+        <EntryPageRenderer
+          activeEntryPageId={state.activeEntryPageId}
           chats={filteredChats}
           activeChat={activeChat}
           threadItems={activeThreadItems}
@@ -200,8 +242,25 @@ export default function App() {
           onOpenWorkspace={() =>
             dispatch({ type: 'SET_VIEW', view: 'workspace' })
           }
+          onOpenEntryPopup={(sourceTrigger) =>
+            dispatch({ type: 'OPEN_ENTRY_POPUP', sourceTrigger })
+          }
         />
       )}
+
+      <EntryPopup
+        isOpen={state.entryPopup.isOpen}
+        entryPageId={state.activeEntryPageId}
+        targetPageId={state.entryPopup.targetPageId}
+        sourceTrigger={state.entryPopup.sourceTrigger}
+        onContinue={(trgPageId) =>
+          dispatch({ type: 'CONTINUE_FROM_POPUP', trgPageId })
+        }
+        onClose={() => dispatch({ type: 'CLOSE_ENTRY_POPUP' })}
+        onOpenWorkspace={() =>
+          dispatch({ type: 'SET_VIEW', view: 'workspace' })
+        }
+      />
     </MainLayout>
   );
 }

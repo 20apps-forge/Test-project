@@ -1,0 +1,45 @@
+# Phase & Update History Log
+
+Chronological log of all verified phases and architectural updates.
+
+---
+
+## 1. Open-Source Documentation, MIT License & Markdown Audit (2026-12-01)
+- **Added:** Root `/README.md` (GitHub & SEO-friendly project overview), `/LICENSE` (MIT License), `/AGENTS.md`, `/project/*`, and `/docs/*` user manual tree.
+- **Fixed:** Reconciled stale line numbers and historical pre-refactor paths in `notes/004-ERROR-HANDLING.md`, `notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `project/architecture/folder-structure-and-setup.md`; standardized clean open-source terminology across all markdown files.
+
+## 2. Entry/Runner/Target Architecture Update (2026-12-01)
+- **Changed:** Renamed `/src/pages/` -> `/src/entryPages/` (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`) and removed `/src/pages/`.
+- **Added:**
+  - `src/trgpages/SupportPage.tsx` (`support-help`, `support-privacy`, `support-account` Support views + ticket submission to Workspace API).
+  - `src/trgCore/trgRouting.ts` + `trgRouting.test.ts` (`ACTIVE_TRG_PAGE_ID`, `resolveTargetPage`, `resolveTargetByTrigger`).
+  - `src/runner/entryRouting.tsx` + `entryPopup.tsx` + `entryRouting.test.ts` (`ACTIVE_ENTRY_PAGE_ID`, `EntryPageRenderer`, `buildEntryPopupConfig`, `EntryPopup`).
+- **Updated:** `src/core/{config.ts,keyboard.ts,workspaceStore.ts,workspaceStore.test.ts}`, `src/components/layout/TopNav.tsx`, `src/components/sections/ChatInfoPanel.tsx`, `src/App.tsx`.
+- **Verified:** `17/17` tests passing, `tsc --noEmit` 0 errors, `vite build` ok, desktop/popup/Support/Instagram flows verified in Playwright.
+
+## 2. Phase 06 — Production Hardening & End-to-End Verification (2026-12-01)
+- Verified `npm run build` -> `dist/` bundle and `NODE_ENV=production` `startServer` serving `dist/index.html` + `/api/health` + JSON 404.
+- Executed full Desktop (`1440x900`) and Mobile (`390x844`) Playwright sweep with 0 errors.
+
+## 3. Phase 05 — Interactive Controls, Workspace & Error Resilience (2026-12-01)
+- Added `src/components/ui/ErrorBoundary.tsx` and wrapped `<App />` in `src/main.tsx`.
+- Added `PATCH /api/chats/:id/read` and `PATCH /api/chats/:id/mute` in `server.ts` and `apiClient.ts`.
+- Wired `ChatComposer` message send/quick-like (`POST /api/chats/:id/messages`), `ChatInfoPanel` accordions/mute/in-chat search, `TopNav` tabs (`aria-current="page"`), `ChatSidebar` empty filter reset, inline `errorBanner`, and mobile thread/list toggle.
+
+## 4. Phase 04 — Data & Filter BugFixes + Per-Chat Timelines (2026-12-01)
+- Added `chatCategory` (`'direct' | 'group' | 'community'`) to `ChatItem`, fixed `Groups` (`id: 5`) and `Communities` (`id: 8`) in `filterChats`.
+- Changed `getActiveChat` to return `ChatItem | null` safely.
+- Added `THREAD_ITEMS_BY_CHAT_ID` & `getThreadItems` preserving Ahmed's (`id: 4`) 6 missed audio calls.
+
+## 5. Phase 03 — Node.js Full-Stack Server (`server.ts` + Express API) (2026-12-01)
+- Created `server.ts` (`createApiApp`, `startServer`), `server.test.ts`, and `src/core/apiClient.ts` (`8000ms` timeout).
+- Updated `package.json` scripts (`"dev": "tsx server.ts"`, `"start": "NODE_ENV=production tsx server.ts"`).
+
+## 6. Phase 02 — Modular Layout & Workspace Control (`src/core/`) (2026-12-01)
+- Organized `components/layout/`, `components/sections/`, `pages/`, and `core/` (`config.ts`, `keyboard.ts`, `workspaceStore.ts`) without any Settings modal.
+
+## 7. Phase 01 — Global CSS Tokens & `src/components/ui/` Kit (2026-12-01)
+- Added `@theme` tokens (`--color-fb-bg`, `--color-fb-active`, `--color-call-accent`) in `src/index.css` and built reusable UI primitives (`IconButton`, `SearchInput`, `PillTab`, `Avatar`, `Card`, `Accordion`).
+
+## 8. Baseline — Initial HTML Import (2026-12-01)
+- Imported `/public/assets/aistudio/msg_9769a4b7.html` into React + Vite with 9 chats and synced `index.html` + `metadata.json` (`Messenger Clone`).

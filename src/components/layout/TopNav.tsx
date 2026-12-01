@@ -1,6 +1,7 @@
 import { Bell, Gamepad2, Grid, Home, Store, Tv, Users } from 'lucide-react';
 import { AppView, TopNavTabId } from '../../core/config';
 import { CURRENT_USER_AVATAR } from '../../data/mockChats';
+import facebookLogo from '../../globalAsset/entryPages/ChatsPage/photos/logo.webp';
 import { Avatar, IconButton, SearchInput } from '../ui';
 
 const NAV_TABS: ReadonlyArray<{
@@ -41,12 +42,11 @@ export function TopNav({
     >
       {/* Left: Logo & Search */}
       <div className="flex items-center gap-2 md:w-1/4">
-        <div
-          className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xl flex-shrink-0"
-          aria-label="Facebook logo"
-        >
-          f
-        </div>
+        <img
+          src={facebookLogo}
+          alt="Facebook logo"
+          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+        />
         <SearchInput
           wrapperClassName="flex-1 max-w-[240px] hidden md:block"
           value={searchQuery}

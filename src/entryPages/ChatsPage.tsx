@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
 import { ChatArea, ChatInfoPanel, ChatSidebar } from '../components/sections';
+import { GLOBAL_ASSET_REGISTRY } from '../globalAsset';
 
 export const CHATS_ENTRY_PAGE_ID = 'facebook-messenger' as const;
 
@@ -60,6 +62,18 @@ export function ChatsPage({
   onOpenWorkspace,
   onOpenEntryPopup,
 }: ChatsPageProps) {
+  useEffect(() => {
+    const logoUrl = GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.logo;
+    let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!iconLink) {
+      iconLink = document.createElement('link');
+      iconLink.rel = 'icon';
+      document.head.appendChild(iconLink);
+    }
+    iconLink.type = 'image/webp';
+    iconLink.href = logoUrl;
+  }, []);
+
   return (
     <>
       <ChatSidebar

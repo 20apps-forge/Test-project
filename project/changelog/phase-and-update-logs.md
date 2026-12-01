@@ -4,7 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Centralized Media Asset Directory — `src/globalAsset/` (2026-12-01)
+## 1. `ChatsPage` Exact Logo & Favicon Integration (2026-12-01)
+- **Copied:** `/public/assets/aistudio/2023_Facebook_icon.svg_91faf55b.webp` -> `/src/globalAsset/entryPages/ChatsPage/photos/logo.webp`.
+- **Updated:** Registered `logo.webp` in `/src/globalAsset/index.ts` + `globalAsset.test.ts`, rendered it in `TopNav.tsx`, synced favicon in `ChatsPage.tsx` and `/index.html`, and included `src/globalAsset` in `vite.config.ts` production asset copying.
+
+## 2. Centralized Media Asset Directory — `src/globalAsset/` (2026-12-01)
 - **Added:** `/src/globalAsset/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}/.gitkeep` and `/src/globalAsset/trgpages/SupportPage/{photos,videos,audio}/.gitkeep`.
 - **Added:** `/src/globalAsset/index.ts` (`GLOBAL_ASSET_REGISTRY`, `getPageAssets`, `getPageAssetMediaPath`) and `/src/globalAsset/globalAsset.test.ts`.
 - **Updated:** `/AGENTS.md`, `/README.md`, `/notes/`, and `/project/` docs (`19/19` tests passing).

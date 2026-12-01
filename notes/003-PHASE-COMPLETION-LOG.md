@@ -23,6 +23,12 @@
 
 ## Detailed Execution Records
 
+### `ChatsPage` Exact Logo & Favicon (`src/globalAsset/entryPages/ChatsPage/photos/logo.webp`) (2026-12-01)
+- **Scope Lock Verified:** All existing chat filtering, API routes, Workspace tasks, `EntryPopup`, and `SupportPage` unchanged.
+- **Added / Copied:** `/src/globalAsset/entryPages/ChatsPage/photos/logo.webp` (from `/public/assets/aistudio/2023_Facebook_icon.svg_91faf55b.webp`).
+- **Updated:** `/src/globalAsset/{index.ts,globalAsset.test.ts}`, `/src/components/layout/TopNav.tsx`, `/src/entryPages/ChatsPage.tsx`, `/index.html`, `/vite.config.ts`.
+- **Verification Proof:** `tsx --test` `19/19` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, Playwright (`r1-logo-desktop.png`) confirmed `img[alt="Facebook logo"]` (`naturalWidth: 3840`, `complete: true`) and `<link rel="icon" href="/src/globalAsset/entryPages/ChatsPage/photos/logo.webp">` with `0` console errors.
+
 ### Centralized Media Asset Structure — `src/globalAsset/` (2026-12-01)
 - **Scope Lock Verified:** All existing UI components, styles, API endpoints, and seeded data unchanged.
 - **Created:**

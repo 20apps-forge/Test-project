@@ -17,7 +17,7 @@ Exported cleanly via `/src/components/ui/index.ts`. Theme tokens (`--color-fb-bg
 
 ## 2. Layout Shell (`src/components/layout/`)
 - `MainLayout.tsx` (`MainLayout`): Full-viewport `h-screen flex-col` shell placing `topNav` above the flexible page region.
-- `TopNav.tsx` (`TopNav`): Renders left Facebook logo (`f`) + `Search Facebook` input, 5 center navigation tabs (`Home`, `Video`, `Friends`, `Marketplace`, `Gaming`) with `aria-current="page"`, and right `Menu` (`Grid` toggle for Workspace), `Notifications` (`13` badge), and `Account profile` avatar button (wired to `onAccountProfileClick`).
+- `TopNav.tsx` (`TopNav`): Renders left Facebook logo image (`src/globalAsset/entryPages/ChatsPage/photos/logo.webp`) + `Search Facebook` input, 5 center navigation tabs (`Home`, `Video`, `Friends`, `Marketplace`, `Gaming`) with `aria-current="page"`, and right `Menu` (`Grid` toggle for Workspace), `Notifications` (`13` badge), and `Account profile` avatar button (wired to `onAccountProfileClick`).
 
 ---
 

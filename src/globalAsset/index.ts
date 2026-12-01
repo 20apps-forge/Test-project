@@ -29,7 +29,9 @@ export const GLOBAL_ASSET_REGISTRY = {
       scope: 'entryPages',
       pageName: 'ChatsPage',
       basePath: 'src/globalAsset/entryPages/ChatsPage',
-      photos: {},
+      photos: {
+        logo: '/src/globalAsset/entryPages/ChatsPage/photos/logo.webp',
+      },
       videos: {},
       audio: {},
     },

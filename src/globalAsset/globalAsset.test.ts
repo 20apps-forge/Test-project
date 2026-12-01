@@ -11,6 +11,16 @@ import {
 test('GLOBAL_ASSET_REGISTRY maps all entryPages and trgpages bundles cleanly', () => {
   const chats = getPageAssets('entryPages', 'ChatsPage');
   assert.equal(chats.basePath, 'src/globalAsset/entryPages/ChatsPage');
+  assert.equal(
+    chats.photos.logo,
+    '/src/globalAsset/entryPages/ChatsPage/photos/logo.webp'
+  );
+  assert.equal(
+    fs.existsSync(
+      path.resolve(process.cwd(), 'src/globalAsset/entryPages/ChatsPage/photos/logo.webp')
+    ),
+    true
+  );
 
   const instagram = getPageAssets('entryPages', 'InstagramEntryPage');
   assert.equal(

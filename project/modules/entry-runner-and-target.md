@@ -2,7 +2,7 @@
 
 ## 1. Provider Entry Pages (`src/entryPages/`)
 Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
-- `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, and `ChatInfoPanel` as the default Facebook Messenger 3-column interface.
+- `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, and `ChatInfoPanel` as the default Facebook Messenger 3-column interface, and syncs `<link rel="icon">` to `src/globalAsset/entryPages/ChatsPage/photos/logo.webp` on mount.
 - `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
 - `WorkspacePage.tsx` (`WorkspacePage`): Non-modal **Task & Workspace Control** hub managing:
   - **Entry & Target Support Runner:** Select `activeEntryPageId` (`runner/entryRouting`) and `activeTrgPageId` (`trgCore/trgRouting`), trigger `EntryPopup`, or jump directly to `SupportPage`.
@@ -32,7 +32,7 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
 
 ## 4. Centralized Page Media Assets (`src/globalAsset/`)
 - Structure maps each view cleanly by page name and media type (`photos/`, `videos/`, `audio/`):
-  - `src/globalAsset/entryPages/ChatsPage/{photos,videos,audio}`
+  - `src/globalAsset/entryPages/ChatsPage/{photos,videos,audio}` (includes `photos/logo.webp`)
   - `src/globalAsset/entryPages/InstagramEntryPage/{photos,videos,audio}`
   - `src/globalAsset/entryPages/WorkspacePage/{photos,videos,audio}`
   - `src/globalAsset/trgpages/SupportPage/{photos,videos,audio}`

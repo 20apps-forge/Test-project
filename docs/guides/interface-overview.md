@@ -6,7 +6,7 @@
 
 ## 1. Global Top Navigation (`TopNav`)
 - **Left zone:**
-  - `Facebook logo` (`f` blue circle).
+  - `Facebook logo` (`src/globalAsset/entryPages/ChatsPage/photos/logo.webp`).
   - `Search Facebook` input (`hidden md:block`): live-filters conversations in the active entry page via `searchQuery`.
 - **Center tabs:**
   - `Home`, `Video`, `Friends`, `Marketplace`, `Gaming`. Clicking any tab sets `activeTopTab` and returns `activeView` to `'chats'`.

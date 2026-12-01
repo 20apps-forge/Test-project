@@ -20,10 +20,15 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          for (const folder of ['assets', 'globalAsset']) {
+            const srcFolder = path.resolve(__dirname, 'src', folder);
+            const distFolder = path.resolve(distDir, 'src', folder);
+            if (fs.existsSync(distDir) && fs.existsSync(srcFolder)) {
+              fs.cpSync(srcFolder, distFolder, {
+                recursive: true,
+                force: true,
+              });
+            }
           }
         },
       },

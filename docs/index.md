@@ -1,31 +1,29 @@
-# Messaging Workspace & Support Desk — User & Operator Documentation
+# Developer Documentation — `messenger-clone`
 
-Welcome to the official documentation hub for **Messaging Workspace** (`Messenger Clone` in `metadata.json`), an open-source **React 19 + TypeScript + Tailwind CSS v4 + Express** web application featuring switchable inbox views (`Facebook Messenger` and `Instagram Direct`), a confirmation dialog runner (`EntryPopup` in `src/runner/`), an integrated **Support Center** (`src/trgpages/` + `src/trgCore/`), and a **Task & Workspace Control** dashboard (`src/entryPages/WorkspacePage.tsx`).
+Technical reference, API discovery, architecture, configuration schema, integration patterns, and deployment engineering for **`messenger-clone`** (`1.0.0`, `"private": true`).
+
+This codebase is a dual-runtime **React 19 + TypeScript + Tailwind CSS v4** web application backed by a shared **Web Standard API engine (`src/core/apiEngine.ts`)** that runs identically on:
+- **Local / Node.js Express (`server.ts`)** — single-origin full-stack runtime serving `/api/*` and Vite dev middleware (or static `dist/` in production).
+- **Cloudflare Pages & Cloudflare Pages Functions (`functions/api/[[path]].ts`)** — edge Workers deployment built via Vite (`dist/`) and Wrangler.
 
 ---
 
-## Documentation Sections
+## Documentation Map
 
-### 1. [Getting Started](./getting-started/index.md)
-- [System Requirements](./getting-started/system-requirements.md) — Verified Node.js, TypeScript, Vite, and Express versions.
-- [Installation](./getting-started/installation.md) — Installing npm dependencies cleanly.
-- [First-Time Setup](./getting-started/first-time-setup.md) — Environment variables (`.env.example`), port `3000`, and seed state behavior.
-- [Activation & Startup Verification](./getting-started/activation.md) — Starting dev/production servers and verifying `GET /api/health`.
+| Section | Focus | Entry Link |
+| :--- | :--- | :--- |
+| **Getting Started** | Verified runtime requirements, Bun/npm installation, environment setup, and tested quickstarts | [`getting-started/index.md`](./getting-started/index.md) |
+| **Developer Guides** | Entry/Target routing, timed popups, hybrid profile generation, `App.Config` patches, and Cloudflare/Node integration | [`guides/index.md`](./guides/index.md) |
+| **API Reference** | Public TypeScript modules, exported functions/hooks/components, TypeScript interfaces/unions, and `/api/*` HTTP contracts | [`api/index.md`](./api/index.md) |
+| **Architecture** | System topology, Mermaid execution flows, reducer state machine, and page-isolated component design | [`architecture/overview.md`](./architecture/overview.md) |
+| **Technical Reference** | Complete `App.Config` schema, URL overrides, exact dependency matrix, runtime compatibility, and glossary | [`reference/index.md`](./reference/index.md) |
+| **Development** | Local dev workflows, automated test runner (`41/41` tests), debugging, contribution rules, and Cloudflare release builds | [`development/local-setup.md`](./development/local-setup.md) |
+| **Help** | Verified error codes, troubleshooting playbooks, and technical FAQ | [`help/troubleshooting.md`](./help/troubleshooting.md) |
+| **QA & Audit Report** | Full forensic module-to-doc coverage matrix, executed example verification, and unverified/open items | [`coverage-and-qa-report.md`](./coverage-and-qa-report.md) |
 
-### 2. [Interface & Navigation Guides](./guides/index.md)
-- [Interface Overview](./guides/interface-overview.md) — Every view (`chats`, `workspace`, `support`), responsive breakpoints, and layout zones.
-- [Navigation](./guides/navigation.md) — TopNav tabs, Messenger/Direct switching, mobile back button, and `Escape` key hierarchy.
-- [Task & Workspace Control Dashboard](./guides/dashboard.md) — Provider/Target runner controls, task creation, status cycling, and chat jump links.
+---
 
-### 3. [Step-by-Step Workflows](./workflows/index.md)
-- [Messaging, Search & Filters](./workflows/messaging-and-filters.md) — Selecting chats, searching, filtering (`All`, `Unread`, `Groups`, `Communities`), sending text/likes, and muting.
-- [Entry Popup & Support Center](./workflows/entry-popup-and-support.md) — Triggering `EntryPopup`, switching destination support categories, and submitting support tickets.
-- [Workspace Tasks](./workflows/workspace-tasks.md) — Creating linked tasks, cycling `Pending -> In Progress -> Done`, and navigating back to threads.
+## Governance & Inventory
 
-### 4. [Application Settings & Configuration](./settings/index.md)
-- [Application Settings](./settings/application-settings.md) — Why there is no Settings modal, live Workspace provider/target selectors, and source-level defaults (`ACTIVE_ENTRY_PAGE_ID`, `ACTIVE_TRG_PAGE_ID`, `buildEntryPopupConfig`, `APP_CONFIG`).
-
-### 5. [Help & Reference](./help/index.md)
-- [Troubleshooting](./help/troubleshooting.md) — Resolving API errors, port `3000` conflicts, build issues, and ErrorBoundary fallbacks.
-- [FAQ](./help/faq.md) — Common questions about persistence, providers, support routing, and tests.
-- [Current Limitations](./help/limitations.md) — Exact list of in-memory storage boundaries and visual-only placeholder buttons.
+- [`README.md`](./README.md) — Folder purpose, accuracy rules, and maintenance workflow.
+- [`MANIFEST.md`](./MANIFEST.md) — Complete directory and file inventory for `docs/`.

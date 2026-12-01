@@ -1,0 +1,58 @@
+# HTTP & Cloudflare Edge API Reference
+
+All 11 API routes are implemented once inside `src/core/apiEngine.ts` using Web Standard `Request`/`Response` primitives and exposed identically through:
+- **Local / Node.js Adapter:** `server.ts` (`app.use('/api', express.raw({ type: '*/*', limit: '100kb' }))`)
+- **Cloudflare Pages Functions Adapter:** `functions/api/[[path]].ts` (`export const onRequest`)
+
+---
+
+## Common Behavior & Limits
+
+- **Payload Cap:** `100 KB` (`102,400` bytes). Exceeding this returns HTTP `413` `{ error: 'Request payload exceeds 100kb limit', code: 'PAYLOAD_TOO_LARGE' }`.
+- **JSON Parsing:** Malformed JSON bodies return HTTP `400` `{ error: 'Invalid JSON payload', code: 'INVALID_JSON' }`.
+- **Response Headers:** Every API JSON response sets `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`.
+- **Error Envelope (`ApiErrorBody`):** `{ "error": "<human-readable message>", "code": "<MACHINE_CODE>" }`.
+- **Persistence:** State is stored **in memory** per Node process or Cloudflare Worker isolate (no database binding configured yet).
+
+---
+
+## Endpoint Catalog
+
+| Method & Path | Request Body | Success Status & Shape | Error Codes |
+| :--- | :--- | :--- | :--- |
+| `GET /api/health` | — | `200` `{ ok: true, service: 'messenger-clone-api', runtime, timestamp }` | `500 INTERNAL_ERROR` |
+| `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` | `500 INTERNAL_ERROR` |
+| `PATCH /api/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` |
+| `GET /api/chats` | — | `200` `{ chats: ChatItem[], threadsByChatId: Record<number, ThreadItem[]>, profileConfig: ProfileConfig }` | `500 INTERNAL_ERROR` |
+| `POST /api/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` |
+| `GET /api/chats/:id/messages` | — | `200` `{ chatId: number, items: ThreadItem[] }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
+| `POST /api/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `404 CHAT_NOT_FOUND` |
+| `PATCH /api/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
+| `PATCH /api/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
+| `GET /api/workspace/tasks` | — | `200` `{ tasks: WorkspaceTask[] }` | `500 INTERNAL_ERROR` |
+| `POST /api/workspace/tasks` | `{ title: string, linkedChatId?: number }` (`title` `1..200` chars) | `201` `{ task: WorkspaceTask }` | `400 INVALID_TASK_TITLE`, `400 INVALID_LINKED_CHAT_ID` |
+| `PATCH /api/workspace/tasks/:id` | — | `200` `{ task: WorkspaceTask }` | `400 INVALID_TASK_ID`, `404 TASK_NOT_FOUND` |
+
+Unhandled routes matching `/api/*` return `404` `{ error: 'API route not found', code: 'NOT_FOUND' }`.
+
+---
+
+## Profile Endpoint (`POST /api/chats/profiles`) Notes
+
+1. `mode: 'default'` restores baseline `CHAT_LIST` names and avatars (`sourceUsed: 'baseline-default'`) while keeping user-sent non-missed-call message previews.
+2. `mode: 'builtin'` generates deterministic local USA Girls names and local `/src/globalAsset/.../avatars/girl-*.jpg` portraits (`sourceUsed: 'builtin-local'`).
+3. `mode: 'auto'` attempts an upstream fetch to `https://randomuser.me/api/?results=${neededCount}&gender=female&nat=us&inc=name,picture` bounded by `appConfig.profiles.apiTimeoutMs` (`3000ms` default), pads partial counts with `mergeIdentitiesWithBuiltinFallback()`, and transparently returns HTTP `200` with `sourceUsed: 'builtin-fallback'` if upstream fails or times out.
+
+---
+
+## Cloudflare Edge Function Routing (`public/_routes.json` & `public/_headers`)
+
+`public/_routes.json` restricts Worker execution strictly to `/api/*`:
+```json
+{
+  "version": 1,
+  "include": ["/api/*"],
+  "exclude": []
+}
+```
+Static SPA HTML, `/assets/*`, and `/src/globalAsset/*` are served directly from Cloudflare Pages CDN with `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and asset-specific `Cache-Control` rules defined in `public/_headers`.

@@ -1,17 +1,19 @@
-# `docs/` — End-User & Operator Documentation
+# `docs/` — Developer Documentation Suite
 
 ## Purpose
-`docs/` is the permanent, Git-tracked A–Z manual for running, navigating, configuring, and troubleshooting the **Messaging Workspace** application.
+`docs/` is the authoritative, Git-tracked **Developer Documentation Suite** for **`messenger-clone`**. It documents verified public TypeScript APIs, HTTP/Edge endpoints, configuration schemas, internal architecture, testing infrastructure, and dual-runtime deployment (Node.js Express + Cloudflare Pages & Functions).
 
-## Accuracy & Maintenance Rules (from `/AGENTS.md`)
-1. **Zero Guesswork:** Every screen, button label, keyboard shortcut, endpoint, script command, configuration file, and limitation documented here must directly reflect verified repository source files.
-2. **No Invented Features:** If a control is a visual toolbar placeholder (for example, TopNav media tabs or chat call icons), state its exact current behavior honestly rather than claiming unimplemented behavior.
-3. **Sync on UI/Feature Changes:** Whenever any route, page, button, keyboard action, server endpoint, or workspace control changes, update the affected guide(s), `README.md`, and `MANIFEST.md` immediately.
-4. **Folder Convention:** Every folder and subfolder inside `docs/` includes both `README.md` (why the folder exists and how to maintain it) and `MANIFEST.md` (exact inventory table of every subfolder and file).
+## Accuracy & Maintenance Rules (`/AGENTS.md` + Zero-Hallucination Contract)
+1. **Source Code Is Truth:** Every exported symbol, function signature, interface, HTTP status code, error `code`, CLI script, dependency version, and file path must match live source files (`src/`, `functions/`, `server.ts`, `package.json`, `vite.config.ts`, `wrangler.toml`).
+2. **Public vs. Internal Separation:** Clearly distinguish supported public module exports and HTTP contracts from internal reducer state or UI layout helpers.
+3. **No Fabricated Capabilities:** Document partially implemented or static placeholder controls honestly, and mark any unverified environment/deployment step explicitly.
+4. **Directory Governance:** Every directory and subdirectory under `docs/` must contain both `README.md` and `MANIFEST.md` synchronized whenever files are added, renamed, or removed.
 
-## Folder Map
-- **`docs/getting-started/`** — Runtime prerequisites, dependency installation, environment setup, server startup, and health checks.
-- **`docs/guides/`** — Interface layout overview, navigation paths, views, buttons, and the Workspace dashboard.
-- **`docs/workflows/`** — Step-by-step usage instructions for messaging/filtering, the Entry Popup -> Support Page flow, and Workspace task tracking.
-- **`docs/settings/`** — Source-level and in-app configuration controls (`runner/entryRouting.tsx`, `trgCore/trgRouting.ts`, `runner/entryPopup.tsx`, `src/core/config.ts`, `src/index.css`) under the No-Settings-Modal architecture.
-- **`docs/help/`** — Diagnostics, API/UI error troubleshooting, frequently asked questions, and verified current limitations.
+## Directory Map
+- [`getting-started/`](./getting-started/index.md) — Prerequisites, installation, and executable quickstart examples.
+- [`guides/`](./guides/index.md) — Usage patterns, dynamic routing/popup extension, configuration overrides, and Edge/Express integration.
+- [`api/`](./api/index.md) — Complete public TypeScript module, function, type, and HTTP/Cloudflare Function API reference.
+- [`architecture/`](./architecture/overview.md) — System architecture, module graph, Mermaid lifecycles, and internal systems.
+- [`reference/`](./reference/index.md) — Configuration keys, exact dependencies, runtime compatibility, and technical glossary.
+- [`development/`](./development/local-setup.md) — Local development, test suite (`node:test` + `tsx`), debugging, contributing, and Cloudflare release workflow.
+- [`help/`](./help/troubleshooting.md) — Error codes, diagnostics, and technical FAQ.

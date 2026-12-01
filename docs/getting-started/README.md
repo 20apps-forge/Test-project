@@ -1,8 +1,7 @@
-# `docs/getting-started/` — Onboarding & Setup Guides
+# Getting Started (`docs/getting-started/`)
 
 ## Purpose
-Contains exact prerequisites, dependency installation steps, environment configuration, and startup verification procedures for running **Messaging Workspace** locally or in production mode.
+Contains verified prerequisites, installation instructions, environment variables, and executable quickstart guides for developers building on `messenger-clone`.
 
-## Maintenance Rules
-- Update this folder whenever `package.json` scripts/dependencies, `.env.example`, `server.ts` startup options, or `/api/health` responses change.
-- Verify every command and package version against `/package.json` and `/server.ts` before committing changes.
+## Update Instructions
+Update these files whenever Node/TypeScript engine constraints, `package.json` scripts, `.env.example`, or boot configuration interfaces change.

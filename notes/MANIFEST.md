@@ -14,3 +14,4 @@
 | File | `005-ACTUAL-IMPLEMENTATION-STATUS.md` | Ongoing (`Phase 01–06`+) | Ground-truth tracker of actually working features vs static/pending items. |
 | File | `006-ARCHITECTURE-AND-UI-SPEC.md` | Pre-Phase 01 | Express + Vite full-stack architecture and `src/components/ui/` design contract. |
 | File | `006-CLOUDFLARE-PAGES-SETUP.md` | Cloudflare Setup | Scope Lock, artifact inventory, and forensic audit proof for Cloudflare Pages & Functions readiness. |
+| File | `007-DEVELOPER-DOCS-AUDIT.md` | Developer Docs Engine | Forensic developer documentation audit & `docs/` restructuring scope log. |

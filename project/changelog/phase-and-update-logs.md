@@ -4,6 +4,10 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 1. Universal Developer Documentation Engine (`docs/`) (2026-12-01)
+- **Scope Lock (Docs-Only):** Zero source code, config, test, or `package.json` modifications. Audited all TypeScript exports, `apiEngine` routes, `App.Config` schemas, and runtime builds; retired obsolete end-user pages; generated full Developer Documentation across `docs/` (`getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`, `coverage-and-qa-report.md`) with `README.md` + `MANIFEST.md` in every folder; and logged `/notes/007-DEVELOPER-DOCS-AUDIT.md`.
+- **Verified:** All relative Markdown links resolved on disk, `AGENTS.md` manifest parity verified across all `8` `docs/` folders, live `tsx` SDK/engine/config examples passed, `npm run lint` (`0` errors), `npm test` (`41/41`), and `npm run build` succeeded.
+
 ## 1. Cloudflare Pages & Functions Build-Ready Setup + Forensic Audit (2026-12-01)
 - **Created:** `/src/core/apiEngine.ts` (shared zero-Node Web Standard API engine), `/functions/api/[[path]].ts` (catch-all Cloudflare Pages Function), `/functions/tsconfig.json`, `/functions/api/cloudflareApi.test.ts`, `/wrangler.toml`, `/public/_routes.json`, `/public/_headers`, `/.nvmrc`, `/.node-version`, `/.env.example`, and `/notes/006-CLOUDFLARE-PAGES-SETUP.md`.
 - **Updated:** `/server.ts` (delegating `/api/*` to shared `createApiEngine`), `/vite.config.ts` (ESM `fileURLToPath`, deployable-asset filter, `dist/assets/aistudio` cleanup, vendor chunking), `/tsconfig.json`, `/.gitignore`, and `/package.json` + `/bun.lock` (`engines.node: >=22.12.0`, `@cloudflare/workers-types`, `wrangler`, `ws >=8.23.0` override, Cloudflare scripts, unused packages removed).

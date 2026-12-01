@@ -1,8 +1,15 @@
-# `docs/guides/` — Interface & Navigation Guides
+# `docs/guides/` — Developer Usage & Integration Guides
 
-## Purpose
-Explains every visible screen, layout zone, navigation bar, button, and dashboard panel in **Messaging Workspace**, based strictly on the rendered components under `src/components/`, `src/entryPages/`, `src/runner/`, and `src/trgpages/`.
+## 1. Why This Directory Exists
+`docs/guides/` provides practical engineering guides for calling the client SDK, dispatching reducer actions, extending `entryPages/` and `trgpages/`, configuring `src/App.Config.ts`, and embedding or deploying the dual Express / Cloudflare Pages runtime.
 
-## Maintenance Rules
-- Update the matching guide whenever any button label, `aria-label`, TopNav tab, responsive breakpoint (`md:`, `lg:`), or view (`chats`, `workspace`, `support`) changes.
-- Keep `README.md` and `MANIFEST.md` synchronized if files are added or renamed.
+## 2. When to Use This Directory
+- Learning standard usage patterns (`apiClient.ts`, `workspaceReducer`, chat filtering, profile switching).
+- Extending the application with new Entry Pages, Target Pages, popups, or notice models while preserving page isolation.
+- Updating runtime configuration via `src/App.Config.ts`, URL query parameters, or `PATCH /api/config`.
+- Embedding `createApiEngine()` into custom HTTP runtimes or customizing `globalAsset` media overrides.
+
+## 3. Update Instructions
+1. Keep code examples strictly aligned with verified module exports and behavior in `src/`, `server.ts`, and `functions/`.
+2. Do not describe planned database or auth integrations as implemented.
+3. Update `MANIFEST.md` whenever guides are added, renamed, or removed.

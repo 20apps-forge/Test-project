@@ -1,10 +1,11 @@
-# `docs/guides/` Manifest
+# `docs/guides/` — Directory Manifest
 
-| Item | Type | Role | Summary |
+| Type | Name | Origin | Description |
 | :--- | :--- | :--- | :--- |
-| `README.md` | File | Governance | Purpose and maintenance rules for `docs/guides/` |
-| `MANIFEST.md` | File | Inventory | Exact file inventory for `docs/guides/` |
-| `index.md` | File | Section Index | Overview of interface, navigation, and dashboard guides |
-| `interface-overview.md` | File | Screens & Zones | Full breakdown of `TopNav`, `ChatsPage`, `InstagramEntryPage`, `EntryPopup`, `SupportPage`, and `WorkspacePage` |
-| `navigation.md` | File | Routing & Controls | View switching, TopNav tabs, mobile thread toggle, and `Escape` key behavior |
-| `dashboard.md` | File | Workspace UI | Detailed guide to `Task & Workspace Control` (`WorkspacePage.tsx`) |
+| File | `README.md` | Developer Docs Suite | Purpose, usage timing, and update instructions for `docs/guides/`. |
+| File | `MANIFEST.md` | Developer Docs Suite | Inventory of all files inside `docs/guides/`. |
+| File | `index.md` | Developer Docs Suite | Developer guide index and task-oriented navigation. |
+| File | `basic-usage.md` | Developer Docs Suite | Calling `apiClient.ts`, dispatching `workspaceReducer`, filtering chats, and switching profiles. |
+| File | `advanced-usage.md` | Developer Docs Suite | Extending `entryPages/`, `trgpages/`, trigger mappings, and `windowsLight` / `SupportPage` popups. |
+| File | `configuration.md` | Developer Docs Suite | Configuring `src/App.Config.ts`, URL overrides, timed `autoTrgRouting`, and `/api/config` patches. |
+| File | `integration.md` | Developer Docs Suite | Integrating `createApiEngine()` across Express, Cloudflare Pages Functions, and `globalAsset` overrides. |

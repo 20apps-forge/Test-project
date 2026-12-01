@@ -1,23 +1,16 @@
-# Frequently Asked Questions (FAQ)
+# Technical FAQ
 
-### Q: Why do messages or tasks reset when I restart the server?
-Because `server.ts` stores chats, threads, and workspace tasks in process memory seeded from `src/data/mockChats.ts` and `src/core/config.ts`. Reloading the browser keeps changes while the server process stays running, whereas restarting `server.ts` resets state to the baseline seed.
+**Q: Why is there both `server.ts` and `functions/api/[[path]].ts`?**  
+A: `server.ts` hosts local Express development (`vite.middlewares`) and optional standalone Node production serving (`npm start`), while `functions/api/[[path]].ts` deploys the identical `/api/*` logic edge-side on Cloudflare Pages Functions. Both delegate to `createApiEngine()` in `src/core/apiEngine.ts`.
 
-### Q: Where is the Settings modal?
-There is intentionally no Settings modal. Provider/target switching and task management live inside **`Task & Workspace Control`** (`WorkspacePage.tsx`), and defaults live in `src/runner/entryRouting.tsx`, `src/trgCore/trgRouting.ts`, `src/runner/entryPopup.tsx`, and `src/core/config.ts`.
+**Q: Where is application state persisted right now?**  
+A: In memory inside the active `createApiEngine()` instance. Restarting the Node server or cold-starting a Cloudflare Worker isolate restores initial fixture state from `src/data/mockChats.ts`, `src/core/config.ts`, and `src/App.Config.ts`.
 
-### Q: How do I switch between Facebook Messenger and Instagram Direct?
-1. Open Workspace (click the **Menu** grid icon in TopNav or `...` in the Chats sidebar).
-2. Change **Active Entry Page (runner/entryRouting)** to `Instagram Direct (instagram-direct)` or `Facebook Messenger (facebook-messenger)`.
-3. Click **Back to Chats**. Both entry pages share the same live conversations, threads, and API routes.
+**Q: Why do `vite`, `@vitejs/plugin-react`, and `tailwindcss` live under `dependencies` instead of `devDependencies`?**  
+A: So build environments (including Cloudflare Pages build images or container builders running `npm run build`) always retain Vite and Tailwind CSS even if devDependencies are pruned earlier.
 
-### Q: What happens when I submit a ticket on `SupportPage`?
-`SupportPage` validates a non-empty subject and posts a new task titled `[Support: <Category>] <Subject>` (linked to `activeChat?.id`) via `POST /api/workspace/tasks`. It immediately appears in `WorkspacePage`.
+**Q: Does `autoTrgRouting: true` trap users when they click `Back` from a target page?**  
+A: No. `src/App.tsx` tracks auto-routing with `hasAutoRoutedRef` (`useRef(false)`), firing only once per browser session load. Returning via **Back** or `Escape` stays on Chats.
 
-### Q: How do I see the right-hand `Chat info` panel?
-`ChatInfoPanel` uses `hidden lg:flex` (`>= 1024px` viewport width). Widen your browser window to at least `1024px` while using the `facebook-messenger` entry page.
-
-### Q: How do I run the automated tests?
-```bash
-npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts server.test.ts
-```
+**Q: How do I override the `windowsLight` background without modifying TypeScript code?**  
+A: Place `bg.webp`, `bg.avif`, `bg.png`, `bg.jpg`, `bg.jpeg`, `bg.gif`, or `bg.svg` inside `src/globalAsset/trgpages/windowsLight/` or `src/globalAsset/trgpages/windowsLight/photos/`, then rebuild (`npm run build`). Vite copies it into `dist/src/globalAsset/...` and `resolveWindowsLightBackground()` prioritizes it automatically over the remote fallback URL.

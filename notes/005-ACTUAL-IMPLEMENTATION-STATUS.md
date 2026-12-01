@@ -38,6 +38,7 @@ Tracks **only verified, actually working behavior** from the current source file
 | Page-Isolated Navigation & Timed `autoTrgRouting` | Facebook `<TopNav />` renders strictly on `ChatsPage`; `App.Config.ts` supports one-shot `routing.autoTrgRouting` (`false` default) + `autoTrgRoutingDelayMs` (`5000` default) | `/src/App.tsx`, `/src/App.Config.ts`, `/src/components/entryPages/ChatsPage/layout/MainLayout.tsx` |
 | GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` (including `04_FULL_FORENSIC_BASELINE_FREEZE.md` & `006-CLOUDFLARE-PAGES-SETUP.md`) synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
 | Cloudflare Pages & Functions Deployment Readiness | Shared Web Standard API engine (`src/core/apiEngine.ts`), catch-all `functions/api/[[path]].ts`, `functions/tsconfig.json`, `wrangler.toml`, `public/_routes.json`, `public/_headers`, `.nvmrc`/`.node-version` (`22`), clean `package.json`/`bun.lock` (`0` audit findings), and warning-free Vite `dist/` | `/src/core/apiEngine.ts`, `/functions/*`, `/wrangler.toml`, `/public/{_routes.json,_headers}`, `/package.json`, `/vite.config.ts` |
+| Developer Documentation Suite (`docs/`) | Complete source-verified Developer Documentation across `8` governed folders (`getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`) with exact TypeScript/HTTP APIs, tested examples, and QA coverage matrix | `/docs/*`, `/notes/007-DEVELOPER-DOCS-AUDIT.md` |
 
 ---
 

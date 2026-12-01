@@ -1,8 +1,12 @@
-# `docs/help/` — Troubleshooting, FAQ & Limitations
+# `docs/help/` — Troubleshooting & Technical FAQ
 
-## Purpose
-Contains verified diagnostics, answers to common operator questions, and an honest record of current system boundaries and visual-only UI placeholder controls.
+## 1. Why This Directory Exists
+`docs/help/` lists verified API/SDK error codes, diagnostic resolutions for common build or runtime issues, and engineering FAQ answers.
 
-## Maintenance Rules
-- Whenever new error handling, persistence layers, or interactive features replace placeholder controls, update `troubleshooting.md`, `faq.md`, and `limitations.md` immediately.
-- Never promise unimplemented capabilities or omit known constraints.
+## 2. When to Use This Directory
+- Interpreting `ApiErrorBody` error codes (`INVALID_APP_CONFIG`, `PAYLOAD_TOO_LARGE`, `TIMEOUT`, etc.).
+- Resolving Node version mismatches, `cf:build` errors, or missing static assets in `dist/`.
+
+## 3. Update Instructions
+1. Only list error codes, error strings, and fixes directly observed in `src/core/apiEngine.ts`, `src/core/apiClient.ts`, `server.ts`, or `vite.config.ts`.
+2. Keep `MANIFEST.md` synchronized with all files inside `docs/help/`.

@@ -1,8 +1,7 @@
 # Getting Started
 
-Follow these four guides in order to install, configure, start, and verify **Messaging Workspace**:
+This section covers the verified system requirements, dependency installation, and tested quickstarts for developing, testing, and deploying **`messenger-clone`**.
 
-1. **[System Requirements](./system-requirements.md)** — Supported Node.js runtime, core framework packages, and port requirements.
-2. **[Installation](./installation.md)** — Installing dependencies and verifying TypeScript compilation and Vite bundling.
-3. **[First-Time Setup](./first-time-setup.md)** — Reviewing `.env.example`, server defaults, and seeded initial chats/tasks.
-4. **[Activation & Startup Verification](./activation.md)** — Starting `npm run dev` or `npm start` and confirming `GET /api/health`.
+- **[System Requirements](./requirements.md)** — Verified Node.js (`>=22.12.0`), TypeScript (`7.0.2`), Vite (`8.4.0`), and Cloudflare compatibility constraints.
+- **[Installation & Scripts](./installation.md)** — Exact `bun` / `npm` installation commands, scripts in `package.json`, and lockfile hygiene.
+- **[Quickstart Examples](./quickstart.md)** — Working commands and verified TypeScript snippets for local dev, Cloudflare Pages, and `createApiEngine`.

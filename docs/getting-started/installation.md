@@ -1,35 +1,51 @@
-# Installation
+# Installation & Package Scripts
 
-Install all application and development dependencies from `/package.json`:
+The repository is configured with `"type": "module"`, `"private": true`, and tracks exact dependency resolution in `/bun.lock`.
 
+## 1. Install Dependencies
+
+### Using Bun (matches `/bun.lock`)
+```bash
+bun install --frozen-lockfile
+```
+
+### Using npm
 ```bash
 npm install
 ```
 
-## Optional Verification Commands
+> **Note on `package.json` overrides:** `"overrides": { "ws": ">=8.23.0" }` resolves a transitive advisory inside `wrangler > miniflare > ws`. Keep this override intact if regenerating lockfiles.
 
-After installing dependencies, verify TypeScript types, unit/API tests, and the Vite production bundle:
+## 2. Optional `.env` Setup (Node.js Local Server Only)
 
-1. **Type-check (`npm run lint`):**
-   ```bash
-   npm run lint
-   ```
-   Runs `tsc --noEmit` across the codebase.
+```bash
+cp .env.example .env
+```
 
-2. **Run test suite:**
-   ```bash
-   npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts server.test.ts
-   ```
-   Exercises pure filtering/chat helpers, `workspaceReducer`, `trgCore` target routing, `runner` entry/popup helpers, and Express `/api/*` endpoints.
+`.env.example` contains only `PORT=3000`. Cloudflare Pages Functions require no environment variables by default.
 
-3. **Build production assets (`npm run build`):**
-   ```bash
-   npm run build
-   ```
-   Outputs compiled static assets into `dist/` and copies `src/assets` into `dist/src/assets` (if present) via `vite.config.ts`.
+## 3. Verified `package.json` Scripts
 
-4. **Clean build artifacts (`npm run clean`):**
-   ```bash
-   npm run clean
-   ```
-   Removes `dist/` and `server.js`.
+| Script | Exact Command | Purpose |
+| :--- | :--- | :--- |
+| `npm run dev` | `tsx server.ts` | Starts Express + Vite middleware dev server on `http://0.0.0.0:3000`. |
+| `npm start` | `NODE_ENV=production tsx server.ts` | Serves prebuilt `dist/` assets + `/api/*` via Express on port `3000`. |
+| `npm run build` | `vite build` | Builds client bundle (`dist/`), copies filtered assets from `src/globalAsset/`, strips `dist/assets/aistudio/`. |
+| `npm run preview` | `vite preview` | Previews static `dist/` locally (without `/api/*` backend routes). |
+| `npm run lint:app` | `tsc --noEmit` | Type-checks `src/` and `server.ts` (excludes `functions/` and `.wrangler/`). |
+| `npm run lint:functions` | `tsc -p functions/tsconfig.json --noEmit` | Type-checks `functions/` against `@cloudflare/workers-types`. |
+| `npm run lint` | `npm run lint:app && npm run lint:functions` | Runs both browser/Node and Cloudflare Workers type checks. |
+| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts'` | Runs all **41** unit & integration tests across **11** test files. |
+| `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | Verifies full Cloudflare Pages static + Functions Worker compilation. |
+| `npm run cf:dev` | `wrangler pages dev dist` | Runs local Cloudflare Pages + Functions emulator against `dist/`. |
+| `npm run cf:deploy` | `npm run build && wrangler pages deploy dist` | Builds `dist/` and deploys Pages + `functions/` to Cloudflare (requires Cloudflare auth). |
+| `npm run clean` | `rm -rf dist .wrangler server.js` | Removes generated build artifacts. |
+
+## 4. Security & Lockfile Audit
+
+Verified clean with:
+```bash
+bun install --frozen-lockfile --dry-run
+bun audit
+```
+Last verified output: `No vulnerabilities found (checked 291 packages)`.

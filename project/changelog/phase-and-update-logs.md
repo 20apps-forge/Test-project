@@ -4,7 +4,49 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Follow-Up Update — `ChatsPage` Visual Audit & Messenger UI Polish (2026-12-01)
+## 1. Per-Target-Page `trgPopup.tsx` (`src/components/trgpages/SupportPage/trgPopup.tsx`) (2026-12-01)
+- **Created:** `/src/components/trgpages/SupportPage/trgPopup.tsx` (multi-popup page-scoped `SUPPORT_TRG_POPUPS` registry, `resolveSupportTrgPopup()`, and responsive `SupportTrgPopup` modal) and `/src/components/trgpages/SupportPage/trgPopup.test.ts`.
+- **Modified:** `/src/components/trgpages/SupportPage/index.ts` (re-exported `./trgPopup`).
+- **Verified:** `35/35` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. `ChatsEntryPopup` Clean & Responsive UI/UX Refinement (2026-12-01)
+- **Modified (1 File Scope Lock):** `/src/components/entryPages/ChatsPage/entryPopup.tsx` — refined to a compact `max-w-[396px]` clean card over a subtle `bg-black/40 backdrop-blur-[2px]` overlay, clean `#1877f2` `facebook.` header, smooth native sans-serif copy, accessible `Close popup` (`X`) button + backdrop dismiss, balanced equal-width `Accept` (`#1877f2`) & `Ignore` (`#e4e6eb`) buttons (`h-[40px]`), and container focus management.
+- **Verified:** `34/34` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, Playwright `1440x900` & `390x844` verified with `overflowX: 0` and `0` console errors.
+
+## 2. Per-Entry-Page `entryPopup.tsx` & Timed `ChatsEntryPopup` (2026-12-01)
+- **Created:**
+  - `/src/components/entryPages/ChatsPage/entryPopup.tsx` (`ChatsEntryPopup` matching the `facebook.` white `520px` rounded card, serif body text, `#7da5ff` `Accept` and `#f2f2f2` `Ignore` buttons, and `Escape` dismiss).
+  - `/src/components/entryPages/InstagramEntryPage/entryPopup.tsx` (`InstagramEntryPopup`).
+  - `/src/components/entryPages/WorkspacePage/entryPopup.tsx` (`WorkspaceEntryPopup`).
+- **Modified:**
+  - `/src/components/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/index.ts`: Exported `./entryPopup`.
+  - `/src/App.Config.ts` & `/src/App.Config.test.ts`: Added `autoShowOnEntry` (`true`) and `autoShowDelayMs` (`2500`, validated `0..120000`) to `PopupConfig` / `POPUP_CONFIG`, `resolveGlobalAppConfig()`, and `validateAppConfigPatch()`.
+  - `/src/entryPages/ChatsPage.tsx`, `/src/runner/entryRouting.tsx`, `/src/runner/entryRouting.test.ts`, and `/src/App.tsx`: Wired timed `<ChatsEntryPopup />` over unchanged `ChatsPage` (`Accept` routes to `appConfig.routing.activeTrgPageId` via `<TrgPageRenderer />`; `Ignore`/`Escape` dismisses for the session).
+- **Verified:** `34/34` unit/integration tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright checks (`1440x900` & `390x844`) verified delay timing, visual match, `Ignore` dismiss, `Accept` routing, `overflowX: 0`, `0` broken images, and `0` console errors.
+
+## 2. Global App Config Update — Phase 04: Live E2E Verification & Docs Sync (2026-12-01)
+- **Scope Lock Verified:** `0` application code edits needed; updated `/notes/**`, `/project/changelog/phase-and-update-logs.md`, and `/docs/guides/dashboard.md`.
+- **Verified:** `34/34` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright E2E across `1440x900`, `900x760`, and `390x844` verified `GET/PATCH /api/config`, default `App.Config.ts` boot, `/?entry=instagram-direct&trg=support-privacy` override, `EntryPopup` -> `<TrgPageRenderer />`, reload persistence, `20/20` images loaded (`brokenCount: 0`), `overflowX: 0`, and `0` runtime console errors.
+
+## 2. Global App Config Update — Phase 03: Database-Ready `/api/config` & `App.tsx` Hydration (2026-12-01)
+- **Modified (Strict 4-File Phase-03 Scope Lock):**
+  - `/server.ts`: Added Database-ready `GET /api/config` & `PATCH /api/config` (`validateAppConfigPatch` + `400 INVALID_APP_CONFIG`), `initialAppConfig` boot hook, and dynamic `appConfig.profiles.apiTimeoutMs`.
+  - `/src/core/apiClient.ts`: Exported `fetchAppConfig()` and `updateAppConfig()`.
+  - `/src/App.tsx`: Swapped hardcoded `<SupportPage />` to `<TrgPageRenderer />`, added `readUrlRoutingOverrides()` (`?entry=...&trg=...&view=...`), wired `/api/config` mount hydration with early-click race guard, and respected `popup.enabled` & `profiles` config defaults.
+  - `/server.test.ts`: Added integration test covering `GET /api/config`, `PATCH /api/config` persistence, and `400` validation.
+- **Verified:** `34/34` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. Global App Config Update — Phase 02: Single-Source Routing Wiring & `TrgPageRenderer` (2026-12-01)
+- **Created:** `/src/trgCore/TrgPageRenderer.tsx` (dynamic target renderer switching on `TrgPageConfig.componentPageId`).
+- **Modified (Strict Phase-02 Scope Lock):** Wired `/src/core/config.ts`, `/src/runner/{entryRouting.tsx,entryPopup.tsx,index.ts,entryRouting.test.ts}`, and `/src/trgCore/{trgRouting.ts,trgRouting.test.ts}` directly to `GLOBAL_APP_CONFIG` with `hasOwnProperty` ID guards and optional runtime DB config overrides.
+- **Verified:** `33/33` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. Global App Config Update — Phase 01: Unique Page IDs & `src/App.Config.ts` (2026-12-01)
+- **Created:** `/src/App.Config.ts` (zero-dependency, 100% JSON-serializable Single Source of Truth with `ENTRY_PAGE_IDS`, `PROVIDER_ENTRY_PAGE_IDS`, `TRG_PAGE_IDS`, `TRG_ROUTE_IDS`, `SITE_CONFIG`, `ROUTING_CONFIG`, `POPUP_CONFIG`, `PROFILE_CONFIG_DEFAULTS`, `GLOBAL_APP_CONFIG`, `resolveGlobalAppConfig`, `validateAppConfigPatch` + unknown-section & prototype-key guards) and `/src/App.Config.test.ts` (`4` tests).
+- **Modified (Strict Phase-01 Scope Lock):** Exported `WORKSPACE_ENTRY_PAGE_ID` from `/src/entryPages/WorkspacePage.tsx`, `SUPPORT_TRG_PAGE_ID` from `/src/trgpages/SupportPage.tsx`, and re-exported both from `/src/entryPages/index.ts` and `/src/trgpages/index.ts`.
+- **Verified:** `33/33` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. Follow-Up Update — `ChatsPage` Visual Audit & Messenger UI Polish (2026-12-01)
 - **Modified (Strict `ChatsPage` UI/CSS Scope Lock):**
   - `/src/index.css`: Native `Segoe UI` fallback font stack with antialiasing, refined `--color-call-accent: #9333ea`, and inset pill Messenger scrollbars (`::-webkit-scrollbar` with `@supports (-moz-appearance: none)` Firefox fallback).
   - `/src/components/entryPages/ChatsPage/sections/ChatComposer.tsx`: Replaced broken clock SVG inside `Aa` textbox with solid Messenger blue smiley SVG, unified `Mic`/`Image`/`Sticker`/`GIF` left glyphs to solid `#0084ff` with circular hover, fixed `Mic` `aria-label`, and polished `Aa` pill input & `ThumbsUp`/`Send` hover states.

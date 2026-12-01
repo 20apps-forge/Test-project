@@ -1,4 +1,6 @@
-export type AppView = 'chats' | 'workspace' | 'support';
+import { AppConfigView, GLOBAL_APP_CONFIG } from '../App.Config';
+
+export type AppView = AppConfigView;
 export type TopNavTabId = 'home' | 'tv' | 'users' | 'store' | 'gaming';
 
 export type WorkspaceTaskStatus = 'pending' | 'in_progress' | 'done';
@@ -12,9 +14,9 @@ export interface WorkspaceTask {
 }
 
 export const APP_CONFIG = {
-  appName: 'Messenger Clone',
-  defaultChatId: 4,
-  defaultView: 'chats' as AppView,
+  appName: GLOBAL_APP_CONFIG.site.appName,
+  defaultChatId: GLOBAL_APP_CONFIG.site.defaultChatId,
+  defaultView: GLOBAL_APP_CONFIG.routing.defaultView,
 } as const;
 
 export const INITIAL_WORKSPACE_TASKS: WorkspaceTask[] = [

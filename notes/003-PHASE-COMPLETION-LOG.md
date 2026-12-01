@@ -23,6 +23,35 @@
 
 ## Detailed Execution Records
 
+### Follow-Up Update — Per-Target-Page `trgPopup.tsx` (`src/components/trgpages/SupportPage/trgPopup.tsx`) (Completed) (2026-12-01T10:57:00-08:00)
+- **Strict Scope Lock Verified:** Created `/src/components/trgpages/SupportPage/trgPopup.tsx` (multi-popup page-scoped registry `SUPPORT_TRG_POPUPS` with `support-notice` & `ticket-confirm`, `resolveSupportTrgPopup()`, and clean responsive `SupportTrgPopup` component) + `/src/components/trgpages/SupportPage/trgPopup.test.ts`, and re-exported `./trgPopup` in `/src/components/trgpages/SupportPage/index.ts`. Zero unrelated pages or UI changed.
+- **Verification Proof:** `tsx --test` `35/35` passed, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+### Follow-Up Update — `ChatsEntryPopup` Clean & Responsive UI/UX Refinement (Completed) (2026-12-01T10:52:00-08:00)
+- **Strict Scope Lock Verified:** Modified only `/src/components/entryPages/ChatsPage/entryPopup.tsx` (compact `max-w-[396px]` card, subtle `#e4e6eb` border & `backdrop-blur-[2px]` overlay, clean `#1877f2` `facebook.` wordmark without nested box-in-box, readable native sans-serif copy, accessible `X` close button, backdrop-click dismiss, modal-container focus without stray button outline, and balanced 2-column high-contrast `Accept`/`Ignore` touch targets).
+- **Verification Proof:** `tsx --test` `34/34` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright check across `1440x900` (`396x252`) and `390x844` (`358x239`) confirmed `overflowX: 0`, `X`/backdrop/button dismiss, and `0` console errors.
+
+### Follow-Up Update — Per-Entry-Page `entryPopup.tsx` & Timed `ChatsEntryPopup` (Completed) (2026-12-01T10:45:00-08:00)
+- **Strict Scope Lock Verified:** Created `/src/components/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/entryPopup.tsx` (re-exported via each folder's `index.ts`), added `autoShowOnEntry` (`true`) & `autoShowDelayMs` (`2500`) to `/src/App.Config.ts` (`POPUP_CONFIG`, `resolveGlobalAppConfig`, `validateAppConfigPatch`), and wired timed `<ChatsEntryPopup />` over unchanged `ChatsPage` via `/src/entryPages/ChatsPage.tsx`, `/src/runner/entryRouting.tsx`, and `/src/App.tsx`. Zero edits to `ChatSidebar`, `ChatArea`, `ChatInfoPanel`, `TopNav`, `server.ts`, or `src/data/*`.
+- **Verification Proof:** `tsx --test` `34/34` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright verification (`r1-chats-popup-1440.png`, `r1-chats-popup-390.png`) confirmed `dialogCount: 0` before delay, auto-show after `2500ms` over live `ChatsPage` matching the `facebook.` reference card (`Accept` -> `TrgPageRenderer`, `Ignore` -> dismiss without reopen), `overflowX: 0`, `0` broken images, and `0` console errors/warnings.
+
+### Global App Config Update — Phase 04: Full Verification, Live Playwright E2E & Docs Sync (Completed) (2026-12-01T10:28:00-08:00)
+- **Strict Scope Lock Verified:** `0` application code edits needed; synced `/notes/**`, `/project/**`, and `/docs/guides/dashboard.md`.
+- **Verification Proof:** `tsx --test` `34/34` passed, `tsc --noEmit` `0` errors, `vite build` succeeded, and live Playwright E2E (`cfg-default-1440.png`, `cfg-url-ig-1440.png`, `cfg-trg-support-1440.png`) verified default `App.Config` boot (`20/20` images, `brokenCount: 0`), `/?entry=instagram-direct&trg=support-privacy` URL override, `EntryPopup` -> `<TrgPageRenderer />`, `PATCH /api/config` reload hydration + clean reset, `overflowX: 0` across `1440x900`/`900x760`/`390x844`, and `0` console errors/warnings.
+
+### Global App Config Update — Phase 03: Database-Ready `/api/config` & `App.tsx` Runtime Hydration (Completed) (2026-12-01T10:25:00-08:00)
+- **Strict Scope Lock Verified:** Modified only `/server.ts` (`GET/PATCH /api/config` + `400 INVALID_APP_CONFIG` + `apiTimeoutMs`), `/src/core/apiClient.ts` (`fetchAppConfig`, `updateAppConfig`), `/src/App.tsx` (`<TrgPageRenderer />`, runtime `/api/config` hydration with early-click race guard, optional `?entry=...&trg=...&view=...` URL override, and `popup.enabled` fallback), and `/server.test.ts` (`+1` integration test). Zero UI/CSS/`ChatsPage`/`WorkspacePage`/`SupportPage` edits.
+- **Verification Proof:** `tsx --test` `34/34` passed, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+### Global App Config Update — Phase 02: Single-Source Routing Wiring & `TrgPageRenderer` (Completed) (2026-12-01T10:19:00-08:00)
+- **Strict Scope Lock Verified:** Wired `/src/core/config.ts`, `/src/runner/{entryRouting,entryPopup,index}.ts(x)`, and `/src/trgCore/trgRouting.ts` to `GLOBAL_APP_CONFIG` (with safe `hasOwnProperty` lookup & runtime override hooks), created dynamic `/src/trgCore/TrgPageRenderer.tsx`, and expanded `entryRouting.test.ts` + `trgRouting.test.ts`. Zero UI/CSS/`App.tsx`/`server.ts` edits.
+- **Verification Proof:** `tsx --test` `33/33` passed, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+### Global App Config Update — Phase 01: Unique Page IDs & Database-Ready `src/App.Config.ts` (Completed) (2026-12-01T10:15:00-08:00)
+- **Strict Scope Lock Verified:** Created `/src/App.Config.ts` & `/src/App.Config.test.ts`; exported `WORKSPACE_ENTRY_PAGE_ID` (`'workspace-control'`) from `WorkspacePage.tsx` and `SUPPORT_TRG_PAGE_ID` (`'support-center'`) from `SupportPage.tsx` + re-exported via barrel indexes. Zero UI/CSS/`App.tsx`/`server.ts`/`runner/`/`trgCore/`/`core/` edits.
+- **Post-Audit Hardening:** Added unknown top-level config section rejection and prototype-pollution key guard (`__proto__`, `constructor`, `prototype`) on `triggerTargetMap`.
+- **Verification Proof:** `tsx --test` `33/33` passed, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
 ### Follow-Up Update — `ChatsPage` Human-Like Visual Audit & Messenger UI Polish (Completed) (2026-12-01T09:42:00-08:00)
 - **Strict Scope Lock Verified:** Modified only `/src/index.css` and `/src/components/entryPages/ChatsPage/` (`layout/TopNav.tsx`, `sections/{ChatArea,ChatComposer,ChatInfoPanel,ChatSidebar,ChatListItem}.tsx`, `ui/{IconButton,SearchInput,Accordion}.tsx`); zero logic/API/store/WorkspacePage/SupportPage/InstagramEntryPage changes.
 - **Visual Audit Fixes & Polish:**

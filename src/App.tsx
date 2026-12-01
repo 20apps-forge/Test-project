@@ -1,9 +1,21 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import {
+  AppConfigView,
+  GLOBAL_APP_CONFIG,
+  GlobalAppConfig,
+  isAppConfigView,
+  isProviderEntryPageId,
+  isTrgRouteId,
+  ProviderEntryPageId,
+  resolveGlobalAppConfig,
+  TrgRouteId,
+} from './App.Config';
 import { MainLayout, TopNav } from './components/entryPages/ChatsPage/layout';
 import {
   applyChatProfiles,
   createWorkspaceTask,
   cycleWorkspaceTask,
+  fetchAppConfig,
   fetchChats,
   fetchWorkspaceTasks,
   markChatRead,
@@ -35,7 +47,8 @@ import {
   EntryPopup,
   getEntryPageMeta,
 } from './runner';
-import { SupportPage } from './trgpages';
+import { TrgPageRenderer } from './trgCore/TrgPageRenderer';
+import { resolveTargetByTrigger } from './trgCore/trgRouting';
 
 function createRandomSeed(previousSeed?: number): number {
   const entropy = Date.now() ^ Math.floor(Math.random() * 0x7fffffff);
@@ -46,16 +59,76 @@ function createRandomSeed(previousSeed?: number): number {
   return candidate;
 }
 
+interface UrlRoutingOverrides {
+  entry?: ProviderEntryPageId;
+  trg?: TrgRouteId;
+  view?: AppConfigView;
+}
+
+function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides {
+  if (!allowUrlOverride || typeof window === 'undefined') {
+    return {};
+  }
+  const params = new URLSearchParams(window.location.search);
+  const overrides: UrlRoutingOverrides = {};
+  const rawEntry = params.get('entry');
+  const rawTrg = params.get('trg');
+  const rawView = params.get('view');
+
+  if (isProviderEntryPageId(rawEntry)) {
+    overrides.entry = rawEntry;
+  }
+  if (isTrgRouteId(rawTrg)) {
+    overrides.trg = rawTrg;
+  }
+  if (isAppConfigView(rawView)) {
+    overrides.view = rawView;
+  }
+  return overrides;
+}
+
 function createBootWorkspaceState() {
   const base = createInitialWorkspaceState();
+  const urlOverrides = readUrlRoutingOverrides(
+    GLOBAL_APP_CONFIG.routing.allowUrlOverride
+  );
+  const bootEntryPageId =
+    urlOverrides.entry ?? GLOBAL_APP_CONFIG.routing.activeEntryPageId;
+  const bootTrgPageId =
+    urlOverrides.trg ?? GLOBAL_APP_CONFIG.routing.activeTrgPageId;
+  const bootView = urlOverrides.view ?? GLOBAL_APP_CONFIG.routing.defaultView;
+
+  const { defaultMode, defaultScope, randomizeOnReload } =
+    GLOBAL_APP_CONFIG.profiles;
+
+  if (!randomizeOnReload || defaultMode === 'default') {
+    return {
+      ...base,
+      activeView: bootView,
+      activeEntryPageId: bootEntryPageId,
+      activeTrgPageId: bootTrgPageId,
+      entryPopup: {
+        ...base.entryPopup,
+        targetPageId: bootTrgPageId,
+      },
+    };
+  }
+
   const seed = createRandomSeed();
   const identities = generateUsaGirlIdentities(base.chats.length, seed);
   return {
     ...base,
-    chats: applyProfilesToChats(base.chats, identities, 'all', CHAT_LIST),
+    activeView: bootView,
+    activeEntryPageId: bootEntryPageId,
+    activeTrgPageId: bootTrgPageId,
+    entryPopup: {
+      ...base.entryPopup,
+      targetPageId: bootTrgPageId,
+    },
+    chats: applyProfilesToChats(base.chats, identities, defaultScope, CHAT_LIST),
     profileConfig: {
-      mode: 'auto' as ProfileMode,
-      scope: 'all' as ProfileScope,
+      mode: defaultMode as ProfileMode,
+      scope: defaultScope as ProfileScope,
       sourceUsed: 'builtin-local' as const,
       seed,
       updatedAt: new Date().toISOString(),
@@ -69,6 +142,9 @@ export default function App() {
     undefined,
     createBootWorkspaceState
   );
+  const [appConfig, setAppConfig] = useState<GlobalAppConfig>(() =>
+    resolveGlobalAppConfig(GLOBAL_APP_CONFIG)
+  );
   const [isUpdatingProfiles, setIsUpdatingProfiles] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const profileReqIdRef = useRef(0);
@@ -77,11 +153,53 @@ export default function App() {
     let cancelled = false;
 
     async function hydrateFromApi() {
-      const [chatsRes, tasksRes] = await Promise.all([
+      const [chatsRes, tasksRes, configRes] = await Promise.all([
         fetchChats(),
         fetchWorkspaceTasks(),
+        fetchAppConfig(),
       ]);
       if (cancelled) return;
+
+      const hydratedConfig = configRes.ok
+        ? resolveGlobalAppConfig(configRes.data.config, GLOBAL_APP_CONFIG)
+        : resolveGlobalAppConfig(GLOBAL_APP_CONFIG);
+
+      if (configRes.ok) {
+        setAppConfig(hydratedConfig);
+        const urlOverrides = readUrlRoutingOverrides(
+          hydratedConfig.routing.allowUrlOverride
+        );
+        if (
+          !urlOverrides.entry &&
+          hydratedConfig.routing.activeEntryPageId !==
+            GLOBAL_APP_CONFIG.routing.activeEntryPageId
+        ) {
+          dispatch({
+            type: 'SET_ENTRY_PAGE',
+            entryPageId: hydratedConfig.routing.activeEntryPageId,
+          });
+        }
+        if (
+          !urlOverrides.trg &&
+          hydratedConfig.routing.activeTrgPageId !==
+            GLOBAL_APP_CONFIG.routing.activeTrgPageId
+        ) {
+          dispatch({
+            type: 'SET_TRG_PAGE',
+            trgPageId: hydratedConfig.routing.activeTrgPageId,
+          });
+        }
+        if (
+          !urlOverrides.view &&
+          hydratedConfig.routing.defaultView !==
+            GLOBAL_APP_CONFIG.routing.defaultView
+        ) {
+          dispatch({
+            type: 'SET_VIEW',
+            view: hydratedConfig.routing.defaultView,
+          });
+        }
+      }
 
       if (chatsRes.ok) {
         dispatch({
@@ -93,14 +211,28 @@ export default function App() {
         dispatch({ type: 'SET_TASKS', tasks: tasksRes.data.tasks });
       }
 
-      // Every page load/reload automatically generates a fresh random USA Girls batch
       const serverConfig = chatsRes.ok ? chatsRes.data.profileConfig : undefined;
+      if (!hydratedConfig.profiles.randomizeOnReload) {
+        if (chatsRes.ok && chatsRes.data.chats.length > 0) {
+          dispatch({ type: 'SET_CHATS', chats: chatsRes.data.chats });
+        }
+        if (serverConfig) {
+          dispatch({ type: 'SET_PROFILE_CONFIG', profileConfig: serverConfig });
+        }
+        return;
+      }
+
+      // Every page load/reload automatically generates a fresh random USA Girls batch
       const reloadMode: ProfileMode =
-        serverConfig?.mode === 'builtin' ? 'builtin' : 'auto';
+        serverConfig?.mode === 'builtin'
+          ? 'builtin'
+          : hydratedConfig.profiles.defaultMode === 'default'
+            ? 'auto'
+            : hydratedConfig.profiles.defaultMode;
       const reloadScope: ProfileScope =
         serverConfig && serverConfig.mode !== 'default'
           ? serverConfig.scope
-          : 'all';
+          : hydratedConfig.profiles.defaultScope;
       const reqId = ++profileReqIdRef.current;
       const reloadSeed = createRandomSeed(serverConfig?.seed);
 
@@ -297,9 +429,22 @@ export default function App() {
               view: state.activeView === 'chats' ? 'workspace' : 'chats',
             })
           }
-          onAccountProfileClick={() =>
-            dispatch({ type: 'OPEN_ENTRY_POPUP', sourceTrigger: 'account-help' })
-          }
+          onAccountProfileClick={() => {
+            const resolvedTrgId = resolveTargetByTrigger(
+              'account-help',
+              appConfig.routing
+            );
+            if (!appConfig.popup.enabled) {
+              dispatch({ type: 'SET_TRG_PAGE', trgPageId: resolvedTrgId });
+              dispatch({ type: 'SET_VIEW', view: 'support' });
+              return;
+            }
+            dispatch({
+              type: 'OPEN_ENTRY_POPUP',
+              sourceTrigger: 'account-help',
+              trgPageId: resolvedTrgId,
+            });
+          }}
         />
       }
     >
@@ -319,13 +464,17 @@ export default function App() {
           onSelectTrgPage={(trgPageId) =>
             dispatch({ type: 'SET_TRG_PAGE', trgPageId })
           }
-          onTriggerEntryPopup={() =>
+          onTriggerEntryPopup={() => {
+            if (!appConfig.popup.enabled) {
+              dispatch({ type: 'SET_VIEW', view: 'support' });
+              return;
+            }
             dispatch({
               type: 'OPEN_ENTRY_POPUP',
               sourceTrigger: 'manual',
               trgPageId: state.activeTrgPageId,
-            })
-          }
+            });
+          }}
           onOpenSupportDirect={() =>
             dispatch({ type: 'SET_VIEW', view: 'support' })
           }
@@ -335,8 +484,9 @@ export default function App() {
           onApplyProfiles={handleApplyProfiles}
         />
       ) : state.activeView === 'support' ? (
-        <SupportPage
+        <TrgPageRenderer
           activeTrgPageId={state.activeTrgPageId}
+          fallbackTrgPageId={appConfig.routing.activeTrgPageId}
           activeChat={activeChat}
           entryProviderLabel={entryMeta.providerName}
           onSelectTrgPage={(trgPageId) =>
@@ -362,6 +512,7 @@ export default function App() {
           isInChatSearchOpen={state.isInChatSearchOpen}
           inChatSearchQuery={state.inChatSearchQuery}
           errorBanner={state.errorBanner}
+          popupConfig={appConfig.popup}
           onSelectChat={handleSelectChat}
           onBackToList={() =>
             dispatch({ type: 'SET_MOBILE_THREAD', show: false })
@@ -392,9 +543,29 @@ export default function App() {
           onOpenWorkspace={() =>
             dispatch({ type: 'SET_VIEW', view: 'workspace' })
           }
-          onOpenEntryPopup={(sourceTrigger) =>
-            dispatch({ type: 'OPEN_ENTRY_POPUP', sourceTrigger })
-          }
+          onOpenEntryPopup={(sourceTrigger) => {
+            const resolvedTrgId = resolveTargetByTrigger(
+              sourceTrigger,
+              appConfig.routing
+            );
+            if (!appConfig.popup.enabled) {
+              dispatch({ type: 'SET_TRG_PAGE', trgPageId: resolvedTrgId });
+              dispatch({ type: 'SET_VIEW', view: 'support' });
+              return;
+            }
+            dispatch({
+              type: 'OPEN_ENTRY_POPUP',
+              sourceTrigger,
+              trgPageId: resolvedTrgId,
+            });
+          }}
+          onAcceptTimedEntryPopup={() => {
+            dispatch({
+              type: 'SET_TRG_PAGE',
+              trgPageId: appConfig.routing.activeTrgPageId,
+            });
+            dispatch({ type: 'SET_VIEW', view: 'support' });
+          }}
         />
       )}
 
@@ -403,6 +574,8 @@ export default function App() {
         entryPageId={state.activeEntryPageId}
         targetPageId={state.entryPopup.targetPageId}
         sourceTrigger={state.entryPopup.sourceTrigger}
+        popupConfig={appConfig.popup}
+        routingConfig={appConfig.routing}
         onContinue={(trgPageId) =>
           dispatch({ type: 'CONTINUE_FROM_POPUP', trgPageId })
         }

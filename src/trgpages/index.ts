@@ -1,1 +1,5 @@
-export { SupportPage, type SupportPageProps } from './SupportPage';
+export {
+  SUPPORT_TRG_PAGE_ID,
+  SupportPage,
+  type SupportPageProps,
+} from './SupportPage';

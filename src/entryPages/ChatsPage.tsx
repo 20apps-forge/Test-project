@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { GLOBAL_APP_CONFIG, PopupConfig } from '../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
+import { ChatsEntryPopup } from '../components/entryPages/ChatsPage/entryPopup';
 import {
   ChatArea,
   ChatInfoPanel,
@@ -21,6 +23,7 @@ export interface ChatsPageProps {
   isInChatSearchOpen: boolean;
   inChatSearchQuery: string;
   errorBanner: string | null;
+  popupConfig?: PopupConfig;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -36,6 +39,7 @@ export interface ChatsPageProps {
   onDismissError: () => void;
   onOpenWorkspace: () => void;
   onOpenEntryPopup?: (sourceTrigger?: string) => void;
+  onAcceptTimedEntryPopup?: () => void;
 }
 
 export function ChatsPage({
@@ -50,6 +54,7 @@ export function ChatsPage({
   isInChatSearchOpen,
   inChatSearchQuery,
   errorBanner,
+  popupConfig = GLOBAL_APP_CONFIG.popup,
   onSelectChat,
   onBackToList,
   onSearchChange,
@@ -65,7 +70,11 @@ export function ChatsPage({
   onDismissError,
   onOpenWorkspace,
   onOpenEntryPopup,
+  onAcceptTimedEntryPopup,
 }: ChatsPageProps) {
+  const [isTimedPopupOpen, setIsTimedPopupOpen] = useState(false);
+  const hasHandledTimedPopupRef = useRef(false);
+
   useEffect(() => {
     const logoUrl = GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.logo;
     let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
@@ -77,6 +86,47 @@ export function ChatsPage({
     iconLink.type = 'image/webp';
     iconLink.href = logoUrl;
   }, []);
+
+  useEffect(() => {
+    if (!popupConfig.enabled || !popupConfig.autoShowOnEntry) {
+      setIsTimedPopupOpen(false);
+      return;
+    }
+    if (hasHandledTimedPopupRef.current || isTimedPopupOpen) {
+      return;
+    }
+
+    const delayMs = Math.max(0, popupConfig.autoShowDelayMs);
+    const timerId = window.setTimeout(() => {
+      if (!hasHandledTimedPopupRef.current) {
+        setIsTimedPopupOpen(true);
+      }
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [
+    popupConfig.enabled,
+    popupConfig.autoShowOnEntry,
+    popupConfig.autoShowDelayMs,
+    isTimedPopupOpen,
+  ]);
+
+  const handleIgnoreTimedPopup = useCallback(() => {
+    hasHandledTimedPopupRef.current = true;
+    setIsTimedPopupOpen(false);
+  }, []);
+
+  const handleAcceptTimedPopup = useCallback(() => {
+    hasHandledTimedPopupRef.current = true;
+    setIsTimedPopupOpen(false);
+    if (onAcceptTimedEntryPopup) {
+      onAcceptTimedEntryPopup();
+      return;
+    }
+    onOpenEntryPopup?.('manual');
+  }, [onAcceptTimedEntryPopup, onOpenEntryPopup]);
 
   return (
     <>
@@ -117,6 +167,11 @@ export function ChatsPage({
         onToggleAccordion={onToggleAccordion}
         onOpenWorkspace={onOpenWorkspace}
         onOpenSupportPopup={onOpenEntryPopup}
+      />
+      <ChatsEntryPopup
+        isOpen={isTimedPopupOpen}
+        onAccept={handleAcceptTimedPopup}
+        onIgnore={handleIgnoreTimedPopup}
       />
     </>
   );

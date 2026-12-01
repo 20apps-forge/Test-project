@@ -1,3 +1,9 @@
+import {
+  ENTRY_PAGE_IDS,
+  GLOBAL_APP_CONFIG,
+  PopupConfig,
+  ProviderEntryPageId,
+} from '../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
 import { CHATS_ENTRY_PAGE_ID, ChatsPage } from '../entryPages/ChatsPage';
 import {
@@ -5,9 +11,9 @@ import {
   InstagramEntryPage,
 } from '../entryPages/InstagramEntryPage';
 
-export type EntryPageId =
-  | typeof CHATS_ENTRY_PAGE_ID
-  | typeof INSTAGRAM_ENTRY_PAGE_ID;
+export type EntryPageId = ProviderEntryPageId;
+
+export const ALL_ENTRY_PAGE_IDS = ENTRY_PAGE_IDS;
 
 export interface EntryPageMeta {
   id: EntryPageId;
@@ -17,10 +23,10 @@ export interface EntryPageMeta {
 }
 
 /**
- * Configure which provider entry page loads by default.
- * Change this ID to switch between Facebook Messenger and Instagram Direct mockups.
+ * Default provider entry page ID sourced from `src/App.Config.ts`.
  */
-export const ACTIVE_ENTRY_PAGE_ID: EntryPageId = CHATS_ENTRY_PAGE_ID;
+export const ACTIVE_ENTRY_PAGE_ID: EntryPageId =
+  GLOBAL_APP_CONFIG.routing.activeEntryPageId;
 
 export const ENTRY_PAGE_REGISTRY: Record<EntryPageId, EntryPageMeta> = {
   [CHATS_ENTRY_PAGE_ID]: {
@@ -40,15 +46,26 @@ export const ENTRY_PAGE_REGISTRY: Record<EntryPageId, EntryPageMeta> = {
 export const ENTRY_PAGE_LIST: EntryPageMeta[] =
   Object.values(ENTRY_PAGE_REGISTRY);
 
-export function resolveEntryPageId(requestedId?: string | null): EntryPageId {
-  if (requestedId && requestedId in ENTRY_PAGE_REGISTRY) {
+export function resolveEntryPageId(
+  requestedId?: string | null,
+  fallbackId: EntryPageId = ACTIVE_ENTRY_PAGE_ID
+): EntryPageId {
+  if (
+    requestedId &&
+    Object.prototype.hasOwnProperty.call(ENTRY_PAGE_REGISTRY, requestedId)
+  ) {
     return requestedId as EntryPageId;
   }
-  return ACTIVE_ENTRY_PAGE_ID;
+  return Object.prototype.hasOwnProperty.call(ENTRY_PAGE_REGISTRY, fallbackId)
+    ? fallbackId
+    : ACTIVE_ENTRY_PAGE_ID;
 }
 
-export function getEntryPageMeta(entryPageId?: string | null): EntryPageMeta {
-  return ENTRY_PAGE_REGISTRY[resolveEntryPageId(entryPageId)];
+export function getEntryPageMeta(
+  entryPageId?: string | null,
+  fallbackId: EntryPageId = ACTIVE_ENTRY_PAGE_ID
+): EntryPageMeta {
+  return ENTRY_PAGE_REGISTRY[resolveEntryPageId(entryPageId, fallbackId)];
 }
 
 export interface EntryPageRendererProps {
@@ -64,6 +81,7 @@ export interface EntryPageRendererProps {
   isInChatSearchOpen: boolean;
   inChatSearchQuery: string;
   errorBanner: string | null;
+  popupConfig?: PopupConfig;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -79,6 +97,7 @@ export interface EntryPageRendererProps {
   onDismissError: () => void;
   onOpenWorkspace: () => void;
   onOpenEntryPopup: (sourceTrigger?: string) => void;
+  onAcceptTimedEntryPopup?: () => void;
 }
 
 export function EntryPageRenderer(props: EntryPageRendererProps) {
@@ -119,6 +138,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       isInChatSearchOpen={props.isInChatSearchOpen}
       inChatSearchQuery={props.inChatSearchQuery}
       errorBanner={props.errorBanner}
+      popupConfig={props.popupConfig}
       onSelectChat={props.onSelectChat}
       onBackToList={props.onBackToList}
       onSearchChange={props.onSearchChange}
@@ -134,6 +154,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       onDismissError={props.onDismissError}
       onOpenWorkspace={props.onOpenWorkspace}
       onOpenEntryPopup={props.onOpenEntryPopup}
+      onAcceptTimedEntryPopup={props.onAcceptTimedEntryPopup}
     />
   );
 }

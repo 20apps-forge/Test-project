@@ -265,3 +265,71 @@ test('POST /api/chats/profiles validates invalid mode and scope with 400 JSON er
     assert.equal(badScopeJson.code, 'INVALID_PROFILE_SCOPE');
   });
 });
+
+test('GET and PATCH /api/config return defaults, persist valid updates, and reject invalid patches with 400', async () => {
+  await withServer(async (baseUrl) => {
+    const initialRes = await fetch(`${baseUrl}/api/config`);
+    assert.equal(initialRes.status, 200);
+    const initialJson = (await initialRes.json()) as {
+      config: {
+        schemaVersion: number;
+        routing: { activeEntryPageId: string; activeTrgPageId: string };
+        popup: { enabled: boolean; continueLabel: string };
+        profiles: { defaultMode: string; randomizeOnReload: boolean };
+      };
+    };
+    assert.equal(initialJson.config.schemaVersion, 1);
+    assert.equal(initialJson.config.routing.activeEntryPageId, 'facebook-messenger');
+    assert.equal(initialJson.config.routing.activeTrgPageId, 'support-help');
+    assert.equal(initialJson.config.popup.enabled, true);
+
+    const patchRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        routing: {
+          activeEntryPageId: 'instagram-direct',
+          activeTrgPageId: 'support-privacy',
+          triggerTargetMap: { 'promo-cta': 'support-account' },
+        },
+        popup: { continueLabel: 'Open Now' },
+        profiles: { randomizeOnReload: false },
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchJson = (await patchRes.json()) as {
+      config: {
+        routing: {
+          activeEntryPageId: string;
+          activeTrgPageId: string;
+          triggerTargetMap: Record<string, string>;
+        };
+        popup: { continueLabel: string };
+        profiles: { randomizeOnReload: boolean };
+      };
+    };
+    assert.equal(patchJson.config.routing.activeEntryPageId, 'instagram-direct');
+    assert.equal(patchJson.config.routing.activeTrgPageId, 'support-privacy');
+    assert.equal(patchJson.config.routing.triggerTargetMap['promo-cta'], 'support-account');
+    assert.equal(patchJson.config.popup.continueLabel, 'Open Now');
+    assert.equal(patchJson.config.profiles.randomizeOnReload, false);
+
+    // Reload persistence check
+    const reloadedRes = await fetch(`${baseUrl}/api/config`);
+    assert.equal(reloadedRes.status, 200);
+    const reloadedJson = (await reloadedRes.json()) as typeof patchJson;
+    assert.equal(reloadedJson.config.routing.activeEntryPageId, 'instagram-direct');
+
+    // Invalid unregistered Page ID -> 400 INVALID_APP_CONFIG
+    const badRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        routing: { activeEntryPageId: 'unknown-provider' },
+      }),
+    });
+    assert.equal(badRes.status, 400);
+    const badJson = (await badRes.json()) as { code: string };
+    assert.equal(badJson.code, 'INVALID_APP_CONFIG');
+  });
+});

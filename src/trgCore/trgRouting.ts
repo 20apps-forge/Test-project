@@ -1,10 +1,17 @@
-export type TrgPageId =
-  | 'support-help'
-  | 'support-privacy'
-  | 'support-account';
+import {
+  GLOBAL_APP_CONFIG,
+  RoutingConfig,
+  TRG_PAGE_IDS,
+  TRG_ROUTE_IDS,
+  TrgComponentPageId,
+  TrgRouteId,
+} from '../App.Config';
+
+export type TrgPageId = TrgRouteId;
 
 export interface TrgPageConfig {
   id: TrgPageId;
+  componentPageId: TrgComponentPageId;
   title: string;
   subtitle: string;
   category: string;
@@ -17,14 +24,15 @@ export interface TrgPageConfig {
 }
 
 /**
- * Default target page ID served from `src/trgpages/` when triggered.
- * Update this value to change which Support page opens by default.
+ * Default target page ID sourced from `src/App.Config.ts`.
  */
-export const ACTIVE_TRG_PAGE_ID: TrgPageId = 'support-help';
+export const ACTIVE_TRG_PAGE_ID: TrgPageId =
+  GLOBAL_APP_CONFIG.routing.activeTrgPageId;
 
 export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
-  'support-help': {
-    id: 'support-help',
+  [TRG_ROUTE_IDS.supportHelp]: {
+    id: TRG_ROUTE_IDS.supportHelp,
+    componentPageId: TRG_PAGE_IDS.support,
     title: 'Messenger Help Center',
     subtitle:
       'Guidance for messaging, audio calls, unread filters, and conversation recovery.',
@@ -51,8 +59,9 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
       },
     ],
   },
-  'support-privacy': {
-    id: 'support-privacy',
+  [TRG_ROUTE_IDS.supportPrivacy]: {
+    id: TRG_ROUTE_IDS.supportPrivacy,
+    componentPageId: TRG_PAGE_IDS.support,
     title: 'Privacy & Safety Support',
     subtitle:
       'Manage conversation muting, notification visibility, and reporting workflows.',
@@ -79,8 +88,9 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
       },
     ],
   },
-  'support-account': {
-    id: 'support-account',
+  [TRG_ROUTE_IDS.supportAccount]: {
+    id: TRG_ROUTE_IDS.supportAccount,
+    componentPageId: TRG_PAGE_IDS.support,
     title: 'Account & Provider Diagnostics',
     subtitle:
       'Verify connected messaging entry providers and troubleshoot unread badge counts.',
@@ -91,7 +101,7 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
         id: 'acct-providers',
         heading: 'Multi-provider entry routing',
         summary:
-          'Switch active entry surfaces between Facebook Messenger and Instagram Direct via runner/entryRouting.',
+          'Switch active entry surfaces between Facebook Messenger and Instagram Direct via src/App.Config.ts.',
       },
       {
         id: 'acct-read',
@@ -111,22 +121,38 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
 
 export const TRG_PAGE_LIST: TrgPageConfig[] = Object.values(TRG_PAGE_REGISTRY);
 
-export function resolveTargetPage(requestedId?: string | null): TrgPageConfig {
-  if (requestedId && requestedId in TRG_PAGE_REGISTRY) {
+export function resolveTargetPage(
+  requestedId?: string | null,
+  fallbackId: TrgPageId = ACTIVE_TRG_PAGE_ID
+): TrgPageConfig {
+  if (
+    requestedId &&
+    Object.prototype.hasOwnProperty.call(TRG_PAGE_REGISTRY, requestedId)
+  ) {
     return TRG_PAGE_REGISTRY[requestedId as TrgPageId];
   }
-  return TRG_PAGE_REGISTRY[ACTIVE_TRG_PAGE_ID];
+  const safeFallback = Object.prototype.hasOwnProperty.call(
+    TRG_PAGE_REGISTRY,
+    fallbackId
+  )
+    ? fallbackId
+    : ACTIVE_TRG_PAGE_ID;
+  return TRG_PAGE_REGISTRY[safeFallback];
 }
 
-export function resolveTargetByTrigger(sourceTrigger?: string | null): TrgPageId {
-  switch (sourceTrigger) {
-    case 'privacy-support':
-      return 'support-privacy';
-    case 'account-help':
-      return 'support-account';
-    case 'instagram-support':
-    case 'manual':
-    default:
-      return ACTIVE_TRG_PAGE_ID;
+export function resolveTargetByTrigger(
+  sourceTrigger?: string | null,
+  routingConfig: Pick<RoutingConfig, 'activeTrgPageId' | 'triggerTargetMap'> = GLOBAL_APP_CONFIG.routing
+): TrgPageId {
+  const trigger = sourceTrigger?.trim();
+  if (
+    trigger &&
+    Object.prototype.hasOwnProperty.call(routingConfig.triggerTargetMap, trigger)
+  ) {
+    const mapped = routingConfig.triggerTargetMap[trigger];
+    if (Object.prototype.hasOwnProperty.call(TRG_PAGE_REGISTRY, mapped)) {
+      return mapped;
+    }
   }
+  return resolveTargetPage(routingConfig.activeTrgPageId).id;
 }

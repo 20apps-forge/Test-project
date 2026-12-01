@@ -1,3 +1,4 @@
+import { GlobalAppConfig, PartialGlobalAppConfig } from '../App.Config';
 import { ChatItem, ThreadItem } from '../data/mockChats';
 import {
   ProfileConfig,
@@ -61,6 +62,17 @@ async function requestJson<T>(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function fetchAppConfig() {
+  return requestJson<{ config: GlobalAppConfig }>('/api/config');
+}
+
+export function updateAppConfig(patch: PartialGlobalAppConfig) {
+  return requestJson<{ config: GlobalAppConfig }>('/api/config', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
 }
 
 export function fetchChats() {

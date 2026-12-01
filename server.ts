@@ -27,6 +27,13 @@ import {
   WorkspaceTask,
   WorkspaceTaskStatus,
 } from './src/core/config';
+import {
+  GLOBAL_APP_CONFIG,
+  GlobalAppConfig,
+  PartialGlobalAppConfig,
+  resolveGlobalAppConfig,
+  validateAppConfigPatch,
+} from './src/App.Config';
 
 export type ServerThreadItem = ThreadItem;
 
@@ -38,11 +45,11 @@ export interface ApiErrorBody {
 export interface CreateApiAppOptions {
   fetchRandomUsers?: (count: number) => Promise<unknown>;
   randomUserTimeoutMs?: number;
+  initialAppConfig?: PartialGlobalAppConfig;
 }
 
 const VALID_PROFILE_MODES = new Set<ProfileMode>(['default', 'auto', 'builtin']);
 const VALID_PROFILE_SCOPES = new Set<ProfileScope>(['direct', 'all']);
-const DEFAULT_RANDOMUSER_TIMEOUT_MS = 3000;
 
 async function fetchRandomUserApi(
   count: number,
@@ -75,13 +82,20 @@ function parsePositiveId(raw: string | string[] | undefined): number | null {
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
-  const randomUserTimeoutMs =
-    options.randomUserTimeoutMs ?? DEFAULT_RANDOMUSER_TIMEOUT_MS;
+
+  // In-memory state seeded deterministically from App.Config & baseline data
+  let appConfig: GlobalAppConfig = resolveGlobalAppConfig(
+    options.initialAppConfig,
+    GLOBAL_APP_CONFIG
+  );
   const fetchRandomUsers =
     options.fetchRandomUsers ??
-    ((count: number) => fetchRandomUserApi(count, randomUserTimeoutMs));
+    ((count: number) =>
+      fetchRandomUserApi(
+        count,
+        options.randomUserTimeoutMs ?? appConfig.profiles.apiTimeoutMs
+      ));
 
-  // In-memory state seeded deterministically from baseline data
   let chats: ChatItem[] = CHAT_LIST.map((chat) => ({ ...chat }));
   let profileConfig: ProfileConfig = createDefaultProfileConfig();
   const tasks: WorkspaceTask[] = INITIAL_WORKSPACE_TASKS.map((task) => ({
@@ -104,6 +118,23 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       service: 'messenger-clone-api',
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/config', (_req: Request, res: Response) => {
+    res.json({ config: appConfig });
+  });
+
+  app.patch('/api/config', (req: Request, res: Response) => {
+    const validation = validateAppConfigPatch(req.body);
+    if (!validation.ok) {
+      res.status(400).json({
+        error: validation.error,
+        code: 'INVALID_APP_CONFIG',
+      } satisfies ApiErrorBody);
+      return;
+    }
+    appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+    res.json({ config: appConfig });
   });
 
   app.get('/api/chats', (_req: Request, res: Response) => {

@@ -22,7 +22,10 @@ import {
 } from '../data/profileGenerator';
 import { ENTRY_PAGE_LIST, EntryPageId } from '../runner/entryRouting';
 import { TRG_PAGE_LIST, TrgPageId } from '../trgCore/trgRouting';
+import { ENTRY_PAGE_IDS } from '../App.Config';
 import { Card, PillTab } from '../components/entryPages/WorkspacePage/ui';
+
+export const WORKSPACE_ENTRY_PAGE_ID = ENTRY_PAGE_IDS.workspace;
 
 export interface WorkspacePageProps {
   tasks: WorkspaceTask[];

@@ -18,9 +18,11 @@
 - **`Back to Chats` button:** Returns `activeView` to `'chats'`.
 
 ### 2. Entry Provider & Target Support Runner Card
-Controls live routing across `src/runner/` and `src/trgCore/`:
-- **`Trigger Entry Popup` button:** Opens `EntryPopup` immediately using `activeTrgPageId`.
-- **`Open Support Page` button:** Navigates straight to `SupportPage` (`activeView: 'support'`) without showing the popup first.
+Controls live routing across `src/App.Config.ts`, `src/runner/`, and `src/trgCore/`:
+- **Central Global Config (`src/App.Config.ts` & `/api/config`):** Default entry page (`facebook-messenger` / `instagram-direct`), default target page (`support-help` / `support-privacy` / `support-account`), popup flags (`enabled`, `continueLabel`, `showTargetSelector`, `showWorkspaceShortcut`), and `triggerTargetMap` are configured centrally in `src/App.Config.ts` (and can also be read/updated via `GET /api/config` and `PATCH /api/config`, ready for future Database storage).
+- **Optional URL Query Override:** When `ROUTING_CONFIG.allowUrlOverride` is `true`, opening `/?entry=instagram-direct&trg=support-privacy&view=chats` overrides initial entry/target routing cleanly using registered unique Page IDs.
+- **`Trigger Entry Popup` button:** Opens `EntryPopup` immediately using `activeTrgPageId` (or jumps directly to `<TrgPageRenderer />` if `POPUP_CONFIG.enabled` is `false`).
+- **`Open Support Page` button:** Navigates straight to `<TrgPageRenderer />` (`SupportPage`, `SUPPORT_TRG_PAGE_ID = 'support-center'`) without showing the popup first.
 - **`Active Entry Page (runner/entryRouting)` dropdown:** Switches `activeEntryPageId` between `Facebook Messenger (facebook-messenger)` and `Instagram Direct (instagram-direct)`.
 - **`Active Target Page (trgCore/trgRouting)` dropdown:** Sets `activeTrgPageId` to `Messenger Help Center (support-help)`, `Privacy & Safety Support (support-privacy)`, or `Account & Provider Diagnostics (support-account)`.
 

@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Layers, LifeBuoy, X } from 'lucide-react';
 import {
+  GLOBAL_APP_CONFIG,
+  PopupConfig,
+  RoutingConfig,
+} from '../App.Config';
+import {
   resolveTargetByTrigger,
   resolveTargetPage,
   TRG_PAGE_LIST,
@@ -9,6 +14,7 @@ import {
 import { EntryPageId, getEntryPageMeta } from './entryRouting';
 
 export interface EntryPopupFeatureConfig {
+  enabled: boolean;
   title: string;
   description: string;
   continueLabel: string;
@@ -19,24 +25,33 @@ export interface EntryPopupFeatureConfig {
 
 /**
  * Compact configuration builder controlling popup copy, enabled features,
- * and which `trgpages/` Support destination is opened on Continue.
+ * and which `trgpages/` destination is opened on Continue.
  */
 export function buildEntryPopupConfig(params: {
   entryPageId: EntryPageId;
   sourceTrigger?: string | null;
   requestedTrgPageId?: TrgPageId | null;
+  popupConfig?: PopupConfig;
+  routingConfig?: Pick<RoutingConfig, 'activeTrgPageId' | 'triggerTargetMap'>;
 }): EntryPopupFeatureConfig {
+  const popupSettings = params.popupConfig ?? GLOBAL_APP_CONFIG.popup;
+  const routingSettings = params.routingConfig ?? GLOBAL_APP_CONFIG.routing;
   const providerMeta = getEntryPageMeta(params.entryPageId);
   const resolvedTrgId =
-    params.requestedTrgPageId ?? resolveTargetByTrigger(params.sourceTrigger);
-  const trgMeta = resolveTargetPage(resolvedTrgId);
+    params.requestedTrgPageId ??
+    resolveTargetByTrigger(params.sourceTrigger, routingSettings);
+  const trgMeta = resolveTargetPage(
+    resolvedTrgId,
+    routingSettings.activeTrgPageId
+  );
 
   return {
+    enabled: popupSettings.enabled,
     title: `Continue to ${trgMeta.title}`,
     description: `Triggered from ${providerMeta.providerName}. Review help topics or log a follow-up ticket in ${trgMeta.category}.`,
-    continueLabel: 'Continue',
-    showTargetSelector: true,
-    showWorkspaceShortcut: true,
+    continueLabel: popupSettings.continueLabel,
+    showTargetSelector: popupSettings.showTargetSelector,
+    showWorkspaceShortcut: popupSettings.showWorkspaceShortcut,
     defaultTargetPageId: trgMeta.id,
   };
 }
@@ -46,6 +61,8 @@ export interface EntryPopupProps {
   entryPageId: EntryPageId;
   targetPageId: TrgPageId;
   sourceTrigger: string | null;
+  popupConfig?: PopupConfig;
+  routingConfig?: Pick<RoutingConfig, 'activeTrgPageId' | 'triggerTargetMap'>;
   onContinue: (trgPageId: TrgPageId) => void;
   onClose: () => void;
   onOpenWorkspace: () => void;
@@ -56,6 +73,8 @@ export function EntryPopup({
   entryPageId,
   targetPageId,
   sourceTrigger,
+  popupConfig,
+  routingConfig,
   onContinue,
   onClose,
   onOpenWorkspace,
@@ -64,6 +83,8 @@ export function EntryPopup({
     entryPageId,
     sourceTrigger,
     requestedTrgPageId: targetPageId,
+    popupConfig,
+    routingConfig,
   });
 
   const [selectedTrgId, setSelectedTrgId] = useState<TrgPageId>(
@@ -74,7 +95,7 @@ export function EntryPopup({
     setSelectedTrgId(config.defaultTargetPageId);
   }, [config.defaultTargetPageId, isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !config.enabled) return null;
 
   const providerMeta = getEntryPageMeta(entryPageId);
   const selectedTarget = resolveTargetPage(selectedTrgId);

@@ -28,9 +28,11 @@ Tracks **only verified, actually working behavior** from the current source file
 | InfoPanel Accordions & In-Chat Search | Expand/collapse 4 `Accordion` sections (`Chat info`, `Customize chat`, `Media, files and links`, `Privacy & support`) & filter thread via `"Search"` | `/src/components/entryPages/ChatsPage/sections/ChatInfoPanel.tsx`, `/src/components/entryPages/ChatsPage/sections/ChatArea.tsx` lines 143–161 |
 | TopNav Tabs & Global `Search Facebook` | TopNav tab switching (`aria-current="page"`) and global search input bound to `searchQuery` | `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/core/workspaceStore.ts` |
 | `ErrorBoundary`, Empty Filter UI & Mobile Toggle | `<ErrorBoundary>`, `"No conversations match your filter."` + `"Reset filters"`, and `390x844` list/thread toggle | `/src/components/shared/ErrorBoundary.tsx`, `/src/components/entryPages/ChatsPage/sections/{ChatSidebar,ChatArea}.tsx` |
-| Multi-Provider `entryPages/` & `runner/entryRouting` | `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`), and `WorkspacePage`, controlled via `ACTIVE_ENTRY_PAGE_ID` | `/src/entryPages/*`, `/src/runner/entryRouting.tsx` |
-| `runner/entryPopup` -> `trgCore` -> `trgpages/SupportPage` | Confirmation dialog `Continue` opens configured Support view (`support-help`, `support-privacy`, `support-account`) via `trgCore/trgRouting.ts` | `/src/runner/entryPopup.tsx`, `/src/trgCore/trgRouting.ts`, `/src/trgpages/SupportPage.tsx` |
-| Centralized Media Assets (`src/globalAsset/`) | Dedicated `photos/`, `videos/`, `audio/` directories per `entryPages/*` and `trgpages/*` + `ChatsPage` `logo.webp` rendered in `TopNav` and document favicon | `/src/globalAsset/index.ts`, `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/entryPages/ChatsPage.tsx`, `/index.html` |
+| Multi-Provider `entryPages/` & `runner/entryRouting` | `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`), and `WorkspacePage` (`workspace-control`), all controlled via `src/App.Config.ts` | `/src/App.Config.ts`, `/src/entryPages/*`, `/src/runner/entryRouting.tsx` |
+| `runner/entryPopup` -> `trgCore/TrgPageRenderer` -> `trgpages/SupportPage` | Confirmation dialog `Continue` (or direct route when `popup.enabled === false`) opens configured target page (`support-help`, `support-privacy`, `support-account` via `SUPPORT_TRG_PAGE_ID = 'support-center'`) | `/src/runner/entryPopup.tsx`, `/src/trgCore/{trgRouting.ts,TrgPageRenderer.tsx}`, `/src/trgpages/SupportPage.tsx` |
+| Global Database-Ready Config (`src/App.Config.ts` + `/api/config`) | Single JSON-serializable config (`schemaVersion: 1`) driving entry/target routing, popup flags, profile defaults, optional `?entry=...&trg=...&view=...` URL overrides, and `GET/PATCH /api/config` runtime hydration | `/src/App.Config.ts`, `/server.ts`, `/src/core/apiClient.ts`, `/src/App.tsx` |
+| Hybrid USA Girls Profile Engine & Reload Auto-Randomize | Instant local USA Girls boot (`10,000` names + `12` unique `globalAsset` portraits) + `POST /api/chats/profiles` (`randomuser.me` + `3000ms` timeout + automatic `builtin-fallback`) + 3-stage `<Avatar>` cascade | `/src/data/profileGenerator.ts`, `/src/globalAsset/index.ts`, `/server.ts`, `/src/entryPages/WorkspacePage.tsx`, `/src/App.tsx` |
+| Centralized Media Assets (`src/globalAsset/`) | Dedicated `photos/`, `videos/`, `audio/` directories per `entryPages/*` and `trgpages/*` + `ChatsPage` `logo.webp` + `girl-{01..12}.jpg` | `/src/globalAsset/index.ts`, `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/entryPages/ChatsPage.tsx`, `/index.html` |
 | GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
 
 ---
@@ -39,8 +41,8 @@ Tracks **only verified, actually working behavior** from the current source file
 
 | Feature / Check | Current Verified State | Verification Gate |
 | :--- | :--- | :--- |
-| Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` + `startServer` serving `dist/`, `/api/health`, JSON 404, Desktop & Mobile E2E) | Phase 06 |
-| Automated Test Suite (`tsx --test`) | **19 / 19 Passing** across 6 test files (`mockChats`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `server`) | Continuous |
+| Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` + `startServer` serving `dist/`, `/api/health`, `/api/config`, `/api/chats/profiles`, JSON 404, Desktop/Compact/Mobile E2E) | Phase 04 (Global Config) |
+| Automated Test Suite (`tsx --test`) | **34 / 34 Passing** across 8 test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `server`) | Continuous |
 | TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit`) | Continuous |
 
 ---

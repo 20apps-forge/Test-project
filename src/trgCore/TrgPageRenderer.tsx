@@ -1,0 +1,41 @@
+import { ChatItem } from '../data/mockChats';
+import { SUPPORT_TRG_PAGE_ID, SupportPage } from '../trgpages';
+import { resolveTargetPage, TrgPageId } from './trgRouting';
+
+export interface TrgPageRendererProps {
+  activeTrgPageId: TrgPageId;
+  fallbackTrgPageId?: TrgPageId;
+  activeChat: ChatItem | null;
+  entryProviderLabel: string;
+  onSelectTrgPage: (id: TrgPageId) => void;
+  onSubmitTicket: (title: string, linkedChatId?: number) => void;
+  onBackToEntry: () => void;
+  onOpenWorkspace: () => void;
+}
+
+/**
+ * Dynamic target page renderer switching on each target route's registered
+ * `componentPageId` (matching `EntryPageRenderer` symmetry).
+ */
+export function TrgPageRenderer(props: TrgPageRendererProps) {
+  const trgConfig = resolveTargetPage(
+    props.activeTrgPageId,
+    props.fallbackTrgPageId
+  );
+
+  switch (trgConfig.componentPageId) {
+    case SUPPORT_TRG_PAGE_ID:
+    default:
+      return (
+        <SupportPage
+          activeTrgPageId={trgConfig.id}
+          activeChat={props.activeChat}
+          entryProviderLabel={props.entryProviderLabel}
+          onSelectTrgPage={props.onSelectTrgPage}
+          onSubmitTicket={props.onSubmitTicket}
+          onBackToEntry={props.onBackToEntry}
+          onOpenWorkspace={props.onOpenWorkspace}
+        />
+      );
+  }
+}

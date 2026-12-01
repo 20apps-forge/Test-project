@@ -1,0 +1,506 @@
+/**
+ * Global Application Configuration (Single Source of Truth)
+ *
+ * - Edit the top-level variables below to control website boot, entry/target
+ *   page routing, popup behavior, and default chat profile generation.
+ * - 100% JSON-serializable (no functions, no JSX) so the exact same schema
+ *   can be stored in and hydrated from a Database (SQL/NoSQL) without
+ *   changing any page or router code.
+ */
+
+export const APP_CONFIG_SCHEMA_VERSION = 1 as const;
+
+/**
+ * Unique Page IDs for all files under `src/entryPages/`.
+ */
+export const ENTRY_PAGE_IDS = {
+  chats: 'facebook-messenger',
+  instagram: 'instagram-direct',
+  workspace: 'workspace-control',
+} as const;
+
+/**
+ * Provider entry surfaces selectable as the main landing entry page.
+ */
+export const PROVIDER_ENTRY_PAGE_IDS = [
+  ENTRY_PAGE_IDS.chats,
+  ENTRY_PAGE_IDS.instagram,
+] as const;
+
+/**
+ * Unique Page IDs for all page components under `src/trgpages/`.
+ */
+export const TRG_PAGE_IDS = {
+  support: 'support-center',
+} as const;
+
+/**
+ * Unique Target Route IDs served by `src/trgpages/` (e.g. from popups).
+ */
+export const TRG_ROUTE_IDS = {
+  supportHelp: 'support-help',
+  supportPrivacy: 'support-privacy',
+  supportAccount: 'support-account',
+} as const;
+
+export type AppConfigView = 'chats' | 'workspace' | 'support';
+export type ProviderEntryPageId = (typeof PROVIDER_ENTRY_PAGE_IDS)[number];
+export type AnyEntryPageId = (typeof ENTRY_PAGE_IDS)[keyof typeof ENTRY_PAGE_IDS];
+export type TrgComponentPageId = (typeof TRG_PAGE_IDS)[keyof typeof TRG_PAGE_IDS];
+export type TrgRouteId = (typeof TRG_ROUTE_IDS)[keyof typeof TRG_ROUTE_IDS];
+export type AppProfileMode = 'default' | 'auto' | 'builtin';
+export type AppProfileScope = 'direct' | 'all';
+
+export interface SiteConfig {
+  appName: string;
+  defaultChatId: number;
+}
+
+export interface RoutingConfig {
+  defaultView: AppConfigView;
+  activeEntryPageId: ProviderEntryPageId;
+  activeTrgPageId: TrgRouteId;
+  triggerTargetMap: Record<string, TrgRouteId>;
+  allowUrlOverride: boolean;
+}
+
+export interface PopupConfig {
+  enabled: boolean;
+  autoShowOnEntry: boolean;
+  autoShowDelayMs: number;
+  continueLabel: string;
+  showTargetSelector: boolean;
+  showWorkspaceShortcut: boolean;
+}
+
+export interface ProfileDefaultsConfig {
+  defaultMode: AppProfileMode;
+  defaultScope: AppProfileScope;
+  randomizeOnReload: boolean;
+  apiTimeoutMs: number;
+}
+
+export interface GlobalAppConfig {
+  schemaVersion: number;
+  site: SiteConfig;
+  routing: RoutingConfig;
+  popup: PopupConfig;
+  profiles: ProfileDefaultsConfig;
+}
+
+export interface PartialGlobalAppConfig {
+  schemaVersion?: number;
+  site?: Partial<SiteConfig>;
+  routing?: Partial<Omit<RoutingConfig, 'triggerTargetMap'>> & {
+    triggerTargetMap?: Record<string, TrgRouteId>;
+  };
+  popup?: Partial<PopupConfig>;
+  profiles?: Partial<ProfileDefaultsConfig>;
+}
+
+// ============================================================================
+// EDITABLE GLOBAL CONFIG VARIABLES (Change here to configure the entire site)
+// ============================================================================
+
+export const SITE_CONFIG: SiteConfig = {
+  appName: 'Messenger Clone',
+  defaultChatId: 4,
+};
+
+export const ROUTING_CONFIG: RoutingConfig = {
+  defaultView: 'chats',
+  activeEntryPageId: ENTRY_PAGE_IDS.chats,
+  activeTrgPageId: TRG_ROUTE_IDS.supportHelp,
+  triggerTargetMap: {
+    'privacy-support': TRG_ROUTE_IDS.supportPrivacy,
+    'account-help': TRG_ROUTE_IDS.supportAccount,
+    'instagram-support': TRG_ROUTE_IDS.supportHelp,
+    manual: TRG_ROUTE_IDS.supportHelp,
+  },
+  allowUrlOverride: true,
+};
+
+export const POPUP_CONFIG: PopupConfig = {
+  enabled: true,
+  autoShowOnEntry: true,
+  autoShowDelayMs: 2500,
+  continueLabel: 'Continue',
+  showTargetSelector: true,
+  showWorkspaceShortcut: true,
+};
+
+export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
+  defaultMode: 'auto',
+  defaultScope: 'all',
+  randomizeOnReload: true,
+  apiTimeoutMs: 3000,
+};
+
+export const GLOBAL_APP_CONFIG: GlobalAppConfig = {
+  schemaVersion: APP_CONFIG_SCHEMA_VERSION,
+  site: SITE_CONFIG,
+  routing: ROUTING_CONFIG,
+  popup: POPUP_CONFIG,
+  profiles: PROFILE_CONFIG_DEFAULTS,
+};
+
+// ============================================================================
+// DATABASE-READY VALIDATION & SAFE OVERRIDE MERGER
+// ============================================================================
+
+const VALID_VIEWS = new Set<AppConfigView>(['chats', 'workspace', 'support']);
+const VALID_PROVIDER_ENTRY_IDS = new Set<string>(PROVIDER_ENTRY_PAGE_IDS);
+const VALID_TRG_ROUTE_IDS = new Set<string>(Object.values(TRG_ROUTE_IDS));
+const VALID_PROFILE_MODES = new Set<AppProfileMode>(['default', 'auto', 'builtin']);
+const VALID_PROFILE_SCOPES = new Set<AppProfileScope>(['direct', 'all']);
+
+export function isProviderEntryPageId(value: unknown): value is ProviderEntryPageId {
+  return typeof value === 'string' && VALID_PROVIDER_ENTRY_IDS.has(value);
+}
+
+export function isTrgRouteId(value: unknown): value is TrgRouteId {
+  return typeof value === 'string' && VALID_TRG_ROUTE_IDS.has(value);
+}
+
+export function isAppConfigView(value: unknown): value is AppConfigView {
+  return typeof value === 'string' && VALID_VIEWS.has(value as AppConfigView);
+}
+
+const FORBIDDEN_MAP_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const ALLOWED_TOP_LEVEL_KEYS = new Set(['site', 'routing', 'popup', 'profiles']);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Safely merges a partial override (e.g. from a Database row, API response,
+ * or environment override) onto a base `GlobalAppConfig`. Invalid or unknown
+ * values fall back to the base config without crashing.
+ */
+export function resolveGlobalAppConfig(
+  override?: PartialGlobalAppConfig | null,
+  base: GlobalAppConfig = GLOBAL_APP_CONFIG
+): GlobalAppConfig {
+  const safeBase: GlobalAppConfig = {
+    schemaVersion: base.schemaVersion,
+    site: { ...base.site },
+    routing: {
+      ...base.routing,
+      triggerTargetMap: { ...base.routing.triggerTargetMap },
+    },
+    popup: { ...base.popup },
+    profiles: { ...base.profiles },
+  };
+
+  if (!isPlainObject(override)) {
+    return safeBase;
+  }
+
+  if (isPlainObject(override.site)) {
+    if (typeof override.site.appName === 'string' && override.site.appName.trim()) {
+      safeBase.site.appName = override.site.appName.trim();
+    }
+    if (
+      typeof override.site.defaultChatId === 'number' &&
+      Number.isSafeInteger(override.site.defaultChatId) &&
+      override.site.defaultChatId > 0
+    ) {
+      safeBase.site.defaultChatId = override.site.defaultChatId;
+    }
+  }
+
+  if (isPlainObject(override.routing)) {
+    if (isAppConfigView(override.routing.defaultView)) {
+      safeBase.routing.defaultView = override.routing.defaultView;
+    }
+    if (isProviderEntryPageId(override.routing.activeEntryPageId)) {
+      safeBase.routing.activeEntryPageId = override.routing.activeEntryPageId;
+    }
+    if (isTrgRouteId(override.routing.activeTrgPageId)) {
+      safeBase.routing.activeTrgPageId = override.routing.activeTrgPageId;
+    }
+    if (typeof override.routing.allowUrlOverride === 'boolean') {
+      safeBase.routing.allowUrlOverride = override.routing.allowUrlOverride;
+    }
+    if (isPlainObject(override.routing.triggerTargetMap)) {
+      for (const [trigger, targetId] of Object.entries(
+        override.routing.triggerTargetMap
+      )) {
+        const cleanTrigger = trigger.trim();
+        if (
+          cleanTrigger &&
+          !FORBIDDEN_MAP_KEYS.has(cleanTrigger) &&
+          isTrgRouteId(targetId)
+        ) {
+          safeBase.routing.triggerTargetMap[cleanTrigger] = targetId;
+        }
+      }
+    }
+  }
+
+  if (isPlainObject(override.popup)) {
+    if (typeof override.popup.enabled === 'boolean') {
+      safeBase.popup.enabled = override.popup.enabled;
+    }
+    if (typeof override.popup.autoShowOnEntry === 'boolean') {
+      safeBase.popup.autoShowOnEntry = override.popup.autoShowOnEntry;
+    }
+    if (
+      typeof override.popup.autoShowDelayMs === 'number' &&
+      Number.isFinite(override.popup.autoShowDelayMs) &&
+      override.popup.autoShowDelayMs >= 0 &&
+      override.popup.autoShowDelayMs <= 120000
+    ) {
+      safeBase.popup.autoShowDelayMs = Math.trunc(override.popup.autoShowDelayMs);
+    }
+    if (
+      typeof override.popup.continueLabel === 'string' &&
+      override.popup.continueLabel.trim()
+    ) {
+      safeBase.popup.continueLabel = override.popup.continueLabel.trim();
+    }
+    if (typeof override.popup.showTargetSelector === 'boolean') {
+      safeBase.popup.showTargetSelector = override.popup.showTargetSelector;
+    }
+    if (typeof override.popup.showWorkspaceShortcut === 'boolean') {
+      safeBase.popup.showWorkspaceShortcut = override.popup.showWorkspaceShortcut;
+    }
+  }
+
+  if (isPlainObject(override.profiles)) {
+    if (
+      typeof override.profiles.defaultMode === 'string' &&
+      VALID_PROFILE_MODES.has(override.profiles.defaultMode as AppProfileMode)
+    ) {
+      safeBase.profiles.defaultMode = override.profiles.defaultMode as AppProfileMode;
+    }
+    if (
+      typeof override.profiles.defaultScope === 'string' &&
+      VALID_PROFILE_SCOPES.has(override.profiles.defaultScope as AppProfileScope)
+    ) {
+      safeBase.profiles.defaultScope = override.profiles.defaultScope as AppProfileScope;
+    }
+    if (typeof override.profiles.randomizeOnReload === 'boolean') {
+      safeBase.profiles.randomizeOnReload = override.profiles.randomizeOnReload;
+    }
+    if (
+      typeof override.profiles.apiTimeoutMs === 'number' &&
+      Number.isFinite(override.profiles.apiTimeoutMs) &&
+      override.profiles.apiTimeoutMs >= 500 &&
+      override.profiles.apiTimeoutMs <= 15000
+    ) {
+      safeBase.profiles.apiTimeoutMs = Math.trunc(override.profiles.apiTimeoutMs);
+    }
+  }
+
+  return safeBase;
+}
+
+export type AppConfigValidationResult =
+  | { ok: true; patch: PartialGlobalAppConfig }
+  | { ok: false; error: string };
+
+/**
+ * Strict validator for incoming API / Database config patches.
+ * Rejects malformed types or unregistered Page IDs with a clear reason.
+ */
+export function validateAppConfigPatch(input: unknown): AppConfigValidationResult {
+  if (!isPlainObject(input)) {
+    return { ok: false, error: 'Config payload must be a JSON object.' };
+  }
+
+  for (const key of Object.keys(input)) {
+    if (!ALLOWED_TOP_LEVEL_KEYS.has(key)) {
+      return { ok: false, error: `Unknown config section "${key}".` };
+    }
+  }
+
+  const patch: PartialGlobalAppConfig = {};
+
+  if (input.site !== undefined) {
+    if (!isPlainObject(input.site)) {
+      return { ok: false, error: 'site must be an object.' };
+    }
+    const sitePatch: Partial<SiteConfig> = {};
+    if (input.site.appName !== undefined) {
+      if (typeof input.site.appName !== 'string' || !input.site.appName.trim()) {
+        return { ok: false, error: 'site.appName must be a non-empty string.' };
+      }
+      sitePatch.appName = input.site.appName.trim();
+    }
+    if (input.site.defaultChatId !== undefined) {
+      if (
+        typeof input.site.defaultChatId !== 'number' ||
+        !Number.isSafeInteger(input.site.defaultChatId) ||
+        input.site.defaultChatId <= 0
+      ) {
+        return { ok: false, error: 'site.defaultChatId must be a positive integer.' };
+      }
+      sitePatch.defaultChatId = input.site.defaultChatId;
+    }
+    patch.site = sitePatch;
+  }
+
+  if (input.routing !== undefined) {
+    if (!isPlainObject(input.routing)) {
+      return { ok: false, error: 'routing must be an object.' };
+    }
+    const routingPatch: PartialGlobalAppConfig['routing'] = {};
+    if (input.routing.defaultView !== undefined) {
+      if (!isAppConfigView(input.routing.defaultView)) {
+        return { ok: false, error: 'routing.defaultView is invalid.' };
+      }
+      routingPatch.defaultView = input.routing.defaultView;
+    }
+    if (input.routing.activeEntryPageId !== undefined) {
+      if (!isProviderEntryPageId(input.routing.activeEntryPageId)) {
+        return {
+          ok: false,
+          error: `routing.activeEntryPageId must be one of: ${PROVIDER_ENTRY_PAGE_IDS.join(', ')}.`,
+        };
+      }
+      routingPatch.activeEntryPageId = input.routing.activeEntryPageId;
+    }
+    if (input.routing.activeTrgPageId !== undefined) {
+      if (!isTrgRouteId(input.routing.activeTrgPageId)) {
+        return {
+          ok: false,
+          error: `routing.activeTrgPageId must be one of: ${Object.values(TRG_ROUTE_IDS).join(', ')}.`,
+        };
+      }
+      routingPatch.activeTrgPageId = input.routing.activeTrgPageId;
+    }
+    if (input.routing.allowUrlOverride !== undefined) {
+      if (typeof input.routing.allowUrlOverride !== 'boolean') {
+        return { ok: false, error: 'routing.allowUrlOverride must be a boolean.' };
+      }
+      routingPatch.allowUrlOverride = input.routing.allowUrlOverride;
+    }
+    if (input.routing.triggerTargetMap !== undefined) {
+      if (!isPlainObject(input.routing.triggerTargetMap)) {
+        return { ok: false, error: 'routing.triggerTargetMap must be an object.' };
+      }
+      const mapped: Record<string, TrgRouteId> = {};
+      for (const [trigger, targetId] of Object.entries(input.routing.triggerTargetMap)) {
+        const cleanTrigger = trigger.trim();
+        if (
+          !cleanTrigger ||
+          FORBIDDEN_MAP_KEYS.has(cleanTrigger) ||
+          !isTrgRouteId(targetId)
+        ) {
+          return {
+            ok: false,
+            error: `routing.triggerTargetMap contains invalid entry for trigger "${trigger}".`,
+          };
+        }
+        mapped[cleanTrigger] = targetId;
+      }
+      routingPatch.triggerTargetMap = mapped;
+    }
+    patch.routing = routingPatch;
+  }
+
+  if (input.popup !== undefined) {
+    if (!isPlainObject(input.popup)) {
+      return { ok: false, error: 'popup must be an object.' };
+    }
+    const popupPatch: Partial<PopupConfig> = {};
+    if (input.popup.enabled !== undefined) {
+      if (typeof input.popup.enabled !== 'boolean') {
+        return { ok: false, error: 'popup.enabled must be a boolean.' };
+      }
+      popupPatch.enabled = input.popup.enabled;
+    }
+    if (input.popup.autoShowOnEntry !== undefined) {
+      if (typeof input.popup.autoShowOnEntry !== 'boolean') {
+        return { ok: false, error: 'popup.autoShowOnEntry must be a boolean.' };
+      }
+      popupPatch.autoShowOnEntry = input.popup.autoShowOnEntry;
+    }
+    if (input.popup.autoShowDelayMs !== undefined) {
+      if (
+        typeof input.popup.autoShowDelayMs !== 'number' ||
+        !Number.isFinite(input.popup.autoShowDelayMs) ||
+        input.popup.autoShowDelayMs < 0 ||
+        input.popup.autoShowDelayMs > 120000
+      ) {
+        return {
+          ok: false,
+          error: 'popup.autoShowDelayMs must be a number between 0 and 120000.',
+        };
+      }
+      popupPatch.autoShowDelayMs = Math.trunc(input.popup.autoShowDelayMs);
+    }
+    if (input.popup.continueLabel !== undefined) {
+      if (
+        typeof input.popup.continueLabel !== 'string' ||
+        !input.popup.continueLabel.trim()
+      ) {
+        return { ok: false, error: 'popup.continueLabel must be a non-empty string.' };
+      }
+      popupPatch.continueLabel = input.popup.continueLabel.trim();
+    }
+    if (input.popup.showTargetSelector !== undefined) {
+      if (typeof input.popup.showTargetSelector !== 'boolean') {
+        return { ok: false, error: 'popup.showTargetSelector must be a boolean.' };
+      }
+      popupPatch.showTargetSelector = input.popup.showTargetSelector;
+    }
+    if (input.popup.showWorkspaceShortcut !== undefined) {
+      if (typeof input.popup.showWorkspaceShortcut !== 'boolean') {
+        return { ok: false, error: 'popup.showWorkspaceShortcut must be a boolean.' };
+      }
+      popupPatch.showWorkspaceShortcut = input.popup.showWorkspaceShortcut;
+    }
+    patch.popup = popupPatch;
+  }
+
+  if (input.profiles !== undefined) {
+    if (!isPlainObject(input.profiles)) {
+      return { ok: false, error: 'profiles must be an object.' };
+    }
+    const profilesPatch: Partial<ProfileDefaultsConfig> = {};
+    if (input.profiles.defaultMode !== undefined) {
+      if (
+        typeof input.profiles.defaultMode !== 'string' ||
+        !VALID_PROFILE_MODES.has(input.profiles.defaultMode as AppProfileMode)
+      ) {
+        return { ok: false, error: 'profiles.defaultMode must be default, auto, or builtin.' };
+      }
+      profilesPatch.defaultMode = input.profiles.defaultMode as AppProfileMode;
+    }
+    if (input.profiles.defaultScope !== undefined) {
+      if (
+        typeof input.profiles.defaultScope !== 'string' ||
+        !VALID_PROFILE_SCOPES.has(input.profiles.defaultScope as AppProfileScope)
+      ) {
+        return { ok: false, error: 'profiles.defaultScope must be direct or all.' };
+      }
+      profilesPatch.defaultScope = input.profiles.defaultScope as AppProfileScope;
+    }
+    if (input.profiles.randomizeOnReload !== undefined) {
+      if (typeof input.profiles.randomizeOnReload !== 'boolean') {
+        return { ok: false, error: 'profiles.randomizeOnReload must be a boolean.' };
+      }
+      profilesPatch.randomizeOnReload = input.profiles.randomizeOnReload;
+    }
+    if (input.profiles.apiTimeoutMs !== undefined) {
+      if (
+        typeof input.profiles.apiTimeoutMs !== 'number' ||
+        !Number.isFinite(input.profiles.apiTimeoutMs) ||
+        input.profiles.apiTimeoutMs < 500 ||
+        input.profiles.apiTimeoutMs > 15000
+      ) {
+        return {
+          ok: false,
+          error: 'profiles.apiTimeoutMs must be a number between 500 and 15000.',
+        };
+      }
+      profilesPatch.apiTimeoutMs = Math.trunc(input.profiles.apiTimeoutMs);
+    }
+    patch.profiles = profilesPatch;
+  }
+
+  return { ok: true, patch };
+}

@@ -8,7 +8,7 @@ Tracks **only verified, actually working behavior** from the current source file
 
 | Feature | Exact Behavior Verified in Code | Live Code Reference |
 | :--- | :--- | :--- |
-| 3-Column Messenger Layout | Top nav + Left `360px` sidebar + Center chat + Right `340px` info panel (`lg:flex`) | `/src/components/entryPages/ChatsPage/layout/MainLayout.tsx`, `/src/entryPages/ChatsPage.tsx` |
+| 3-Column Messenger Layout | Top nav + Left sidebar (`232px`–`360px`) + Center chat + Right info panel (`204px`–`340px`, visible `md:flex+`) with progressive compact desktop scaling & mobile toggle | `/src/components/entryPages/ChatsPage/layout/{MainLayout,TopNav}.tsx`, `/src/components/entryPages/ChatsPage/sections/*` |
 | 9 Sample Conversations | Renders all 9 contacts (English, Arabic, emojis, green/blue status dots, missed call red text) | `/src/data/mockChats.ts` lines 35–126 |
 | Active Chat Selection | Clicking any chat row updates `activeChatId`, highlight (`#ebf5ff`), header, and info panel | `/src/components/entryPages/ChatsPage/sections/ChatSidebar.tsx` lines 95–103, `/src/App.tsx` lines 85–91 |
 | Live Search Inputs | Typing in `"Search Facebook"`, `"Search Messenger"`, or `"Search Direct"` filters chats case-insensitively | `/src/components/entryPages/ChatsPage/sections/ChatSidebar.tsx` lines 58–63, `/src/data/mockChats.ts` lines 225–242 |

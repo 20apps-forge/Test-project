@@ -97,7 +97,7 @@ export function ChatArea({
       } flex-1 flex-col bg-white min-w-0`}
     >
       {/* Chat Header */}
-      <header className="h-[60px] border-b border-gray-200 flex items-center justify-between px-3 md:px-4 shadow-sm z-10 flex-shrink-0">
+      <header className="h-[52px] xl:h-[60px] border-b border-gray-200 flex items-center justify-between px-2.5 md:px-3 xl:px-4 shadow-sm z-10 flex-shrink-0 gap-2">
         <div className="flex items-center gap-1 min-w-0">
           {onBackToList && (
             <IconButton
@@ -112,22 +112,22 @@ export function ChatArea({
           )}
           <button
             type="button"
-            className="flex items-center gap-3 cursor-pointer p-1 rounded-md hover:bg-gray-100 transition-colors text-left min-w-0"
+            className="flex items-center gap-2 xl:gap-3 cursor-pointer p-1 rounded-md hover:bg-gray-100 transition-colors text-left min-w-0"
           >
             <Avatar src={activeChat.avatar} alt={activeChat.name} size="sm" />
             <div className="min-w-0">
-              <h2 className="text-[17px] font-semibold text-gray-900 truncate">
+              <h2 className="text-[14px] lg:text-[15px] xl:text-[17px] font-semibold text-gray-900 truncate">
                 {activeChat.name}
               </h2>
             </div>
           </button>
         </div>
-        <div className="flex items-center gap-2 md:gap-4 text-call-accent flex-shrink-0">
+        <div className="flex items-center gap-1 lg:gap-2 xl:gap-4 text-call-accent flex-shrink-0">
           <IconButton size="auto" variant="ghost" aria-label="Start a voice call">
-            <Phone className="w-5 h-5" />
+            <Phone className="w-4 h-4 xl:w-5 xl:h-5" />
           </IconButton>
           <IconButton size="auto" variant="ghost" aria-label="Start a video call">
-            <Video className="w-6 h-6" />
+            <Video className="w-5 h-5 xl:w-6 xl:h-6" />
           </IconButton>
           <IconButton
             size="auto"
@@ -135,13 +135,13 @@ export function ChatArea({
             aria-label="Conversation information"
             onClick={onToggleInfoSearch}
           >
-            <Info className="w-[22px] h-[22px]" />
+            <Info className="w-[18px] h-[18px] xl:w-[22px] xl:h-[22px]" />
           </IconButton>
         </div>
       </header>
 
       {isInChatSearchOpen && (
-        <div className="px-4 py-2 border-b border-gray-100 bg-white flex items-center gap-2">
+        <div className="px-3 xl:px-4 py-1.5 xl:py-2 border-b border-gray-100 bg-white flex items-center gap-2">
           <SearchInput
             wrapperClassName="flex-1"
             value={inChatSearchQuery}
@@ -163,7 +163,7 @@ export function ChatArea({
       {errorBanner && (
         <div
           role="alert"
-          className="px-4 py-2 bg-red-50 border-b border-red-200 text-red-700 text-xs font-medium flex items-center justify-between"
+          className="px-3 xl:px-4 py-1.5 xl:py-2 bg-red-50 border-b border-red-200 text-red-700 text-xs font-medium flex items-center justify-between"
         >
           <span>{errorBanner}</span>
           {onDismissError && (
@@ -182,20 +182,20 @@ export function ChatArea({
       <div
         id="chat-messages"
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto p-4 flex flex-col gap-6"
+        className="flex-1 overflow-y-auto p-3 xl:p-4 flex flex-col gap-4 xl:gap-6"
       >
-        <div className="text-center mt-4 mb-2">
+        <div className="text-center mt-2 mb-1 xl:mt-4 xl:mb-2">
           <Avatar
             src={activeChat.avatar}
             alt={activeChat.name}
             size="lg"
-            className="mx-auto mb-2"
+            className="mx-auto mb-1.5 xl:mb-2"
           />
-          <h3 className="text-lg font-bold">{activeChat.name}</h3>
+          <h3 className="text-base xl:text-lg font-bold">{activeChat.name}</h3>
         </div>
 
         {visibleItems.length === 0 ? (
-          <p className="text-center text-sm text-gray-500 py-6">
+          <p className="text-center text-xs xl:text-sm text-gray-500 py-6">
             No matching messages in this conversation.
           </p>
         ) : (
@@ -204,17 +204,17 @@ export function ChatArea({
 
             return (
               <div key={item.id} className="flex flex-col">
-                <div className="text-center text-xs font-semibold text-gray-500 mb-6 mt-4">
+                <div className="text-center text-[11px] xl:text-xs font-semibold text-gray-500 mb-3 mt-2 xl:mb-6 xl:mt-4">
                   {item.date}
                 </div>
                 {isOutgoing ? (
                   <div className="flex items-end justify-end gap-2">
-                    <div className="bg-blue-600 text-white rounded-2xl rounded-br-sm py-2 px-4 max-w-sm">
-                      <p className="text-[15px]">{item.text}</p>
+                    <div className="bg-blue-600 text-white rounded-2xl rounded-br-sm py-1.5 px-3 xl:py-2 xl:px-4 max-w-[260px] lg:max-w-xs xl:max-w-sm">
+                      <p className="text-[13px] xl:text-[15px]">{item.text}</p>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-end gap-2 group">
+                  <div className="flex items-end gap-1.5 xl:gap-2 group">
                     <Avatar
                       src={activeChat.avatar}
                       alt={activeChat.name}
@@ -223,37 +223,39 @@ export function ChatArea({
                     />
                     {item.kind === 'call' ? (
                       <Card variant="bubble">
-                        <div className="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center flex-shrink-0">
-                          <div className="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center text-white">
-                            <PhoneMissed className="w-4 h-4" strokeWidth={2.5} />
+                        <div className="w-8 h-8 xl:w-10 xl:h-10 bg-red-50 rounded-full flex items-center justify-center flex-shrink-0">
+                          <div className="w-6 h-6 xl:w-8 xl:h-8 bg-red-500 rounded-full flex items-center justify-center text-white">
+                            <PhoneMissed className="w-3.5 h-3.5 xl:w-4 xl:h-4" strokeWidth={2.5} />
                           </div>
                         </div>
-                        <div>
-                          <p className="text-[15px] font-medium text-gray-900">
+                        <div className="min-w-0">
+                          <p className="text-[13px] xl:text-[15px] font-medium text-gray-900">
                             Missed audio call
                           </p>
-                          <p className="text-[13px] text-gray-500">{item.time}</p>
+                          <p className="text-[11px] xl:text-[13px] text-gray-500">
+                            {item.time}
+                          </p>
                         </div>
                       </Card>
                     ) : (
                       <Card variant="bubble">
-                        <div>
-                          <p className="text-[15px] text-gray-900 break-all">
+                        <div className="min-w-0">
+                          <p className="text-[13px] xl:text-[15px] text-gray-900 break-all">
                             {item.text}
                           </p>
-                          <p className="text-[12px] text-gray-500 mt-0.5">
+                          <p className="text-[11px] xl:text-[12px] text-gray-500 mt-0.5">
                             {item.time}
                           </p>
                         </div>
                       </Card>
                     )}
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 ml-2 self-center text-gray-400">
+                    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 ml-1 xl:ml-2 self-center text-gray-400">
                       <button
                         type="button"
                         aria-label={`More options for item at ${item.time}`}
                         className="cursor-pointer hover:text-gray-600"
                       >
-                        <MoreHorizontal className="w-[18px] h-[18px]" />
+                        <MoreHorizontal className="w-4 h-4 xl:w-[18px] xl:h-[18px]" />
                       </button>
                     </div>
                   </div>

@@ -12,9 +12,9 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 
 const SIZE_CLASSES: Record<IconButtonSize, string> = {
   sm: 'p-0',
-  md: 'w-9 h-9',
-  lg: 'w-10 h-10',
-  auto: 'p-2',
+  md: 'w-8 h-8 xl:w-9 xl:h-9',
+  lg: 'w-8 h-8 lg:w-9 lg:h-9 xl:w-10 xl:h-10',
+  auto: 'p-1.5 xl:p-2',
 };
 
 const VARIANT_CLASSES: Record<IconButtonVariant, string> = {

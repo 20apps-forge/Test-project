@@ -38,17 +38,17 @@ export function TopNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="h-14 bg-white shadow-sm flex items-center justify-between px-3 md:px-4 z-10 relative flex-shrink-0"
+      className="h-12 xl:h-14 bg-white shadow-sm flex items-center justify-between z-10 relative flex-shrink-0"
     >
-      {/* Left: Logo & Search */}
-      <div className="flex items-center gap-2 md:w-1/4">
+      {/* Left: Logo & Search — matches ChatSidebar width on desktop */}
+      <div className="flex items-center gap-1.5 xl:gap-2 min-w-0 pl-2.5 md:pl-3 xl:pl-4 pr-1.5 md:pr-2 md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px] flex-shrink-0">
         <img
           src={facebookLogo}
           alt="Facebook logo"
-          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+          className="w-8 h-8 xl:w-10 xl:h-10 rounded-full object-cover flex-shrink-0"
         />
         <SearchInput
-          wrapperClassName="flex-1 max-w-[240px] hidden md:block"
+          wrapperClassName="flex-1 min-w-0 max-w-[240px] hidden md:block"
           value={searchQuery}
           onChange={(e) => onSearchChange?.(e.target.value)}
           placeholder="Search Facebook"
@@ -56,35 +56,41 @@ export function TopNav({
         />
       </div>
 
-      {/* Center: Main Tabs */}
-      <div className="flex items-center gap-1 justify-center flex-1 max-w-2xl">
-        {NAV_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isTabActive = activeView === 'chats' && activeTopTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelectTopTab?.(tab.id)}
-              aria-label={tab.label}
-              aria-current={isTabActive ? 'page' : undefined}
-              className={`flex items-center justify-center w-11 sm:w-16 md:w-32 h-12 rounded-lg cursor-pointer transition-colors relative ${
-                isTabActive
-                  ? 'text-blue-600'
-                  : 'text-gray-500 hover:bg-gray-100'
-              }`}
-            >
-              <Icon className="w-6 h-6 md:w-7 md:h-7" />
-              {isTabActive && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-600 rounded-t-lg" />
-              )}
-            </button>
-          );
-        })}
+      {/* Center: Main Tabs — evenly distributed & centered directly over ChatArea */}
+      <div className="flex items-stretch justify-center flex-1 min-w-0 h-full px-1 md:px-2">
+        <div className="flex items-stretch justify-center w-full max-w-[660px] h-full gap-0.5 md:gap-1">
+          {NAV_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isTabActive = activeView === 'chats' && activeTopTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onSelectTopTab?.(tab.id)}
+                aria-label={tab.label}
+                aria-current={isTabActive ? 'page' : undefined}
+                className={`group relative flex-1 min-w-0 max-w-[128px] h-full flex items-center justify-center cursor-pointer transition-colors ${
+                  isTabActive ? 'text-blue-600' : 'text-gray-500'
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-full h-[calc(100%-8px)] rounded-lg transition-colors ${
+                    isTabActive ? '' : 'group-hover:bg-gray-100'
+                  }`}
+                >
+                  <Icon className="w-5 h-5 lg:w-6 lg:h-6 xl:w-7 xl:h-7" />
+                </span>
+                {isTabActive && (
+                  <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-blue-600 rounded-t-sm" />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Right: User Menus */}
-      <div className="flex items-center gap-2 justify-end md:w-1/4">
+      {/* Right: User Menus — matches ChatInfoPanel width on desktop */}
+      <div className="flex items-center gap-1.5 xl:gap-2 justify-end flex-shrink-0 pr-2.5 md:pr-3 xl:pr-4 pl-1.5 md:pl-2 md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]">
         <IconButton
           size="lg"
           variant="neutral"
@@ -95,7 +101,7 @@ export function TopNav({
           onClick={onToggleWorkspace}
           className={activeView === 'workspace' ? 'text-blue-600 bg-blue-50' : ''}
         >
-          <Grid className="w-5 h-5" />
+          <Grid className="w-4 h-4 xl:w-5 xl:h-5" />
         </IconButton>
         <IconButton
           size="lg"
@@ -103,13 +109,13 @@ export function TopNav({
           badgeCount={13}
           aria-label="Notifications, 13 unread"
         >
-          <Bell className="w-5 h-5" />
+          <Bell className="w-4 h-4 xl:w-5 xl:h-5" />
         </IconButton>
         <button
           type="button"
           aria-label="Account profile"
           onClick={onAccountProfileClick}
-          className="ml-1 rounded-full cursor-pointer hidden sm:block"
+          className="ml-0.5 xl:ml-1 rounded-full cursor-pointer hidden sm:block flex-shrink-0"
         >
           <Avatar
             src={CURRENT_USER_AVATAR}

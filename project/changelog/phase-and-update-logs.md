@@ -4,7 +4,17 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Verified Forensic Baseline Freeze (`02_VERIFIED_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
+## 1. TopNav Navigation Icons Responsive Alignment & Spacing Fix (2026-12-01)
+- **Modified (Strict 1-File Scope Lock):** `src/components/entryPages/ChatsPage/layout/TopNav.tsx`.
+- **Behavior:** Aligned `TopNav` left (`md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px]`) and right (`md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) column widths to match `ChatSidebar` and `ChatInfoPanel` below, distributed the 5 center navigation tabs evenly across the center column (`flex-1 min-w-0 max-w-[128px] h-full` inside `max-w-[660px] w-full`), and anchored the `3px` active blue indicator flush to the bottom edge of the navbar (`bottom-0`).
+- **Verified:** Playwright geometry & visual checks at `900x760`, `1024x760`, `1440x900`, and `390x844` (`mainLeft === tabsLeft`, `mainRight === tabsRight`, `navBottom === tabBottom`, `overflowX: 0`, `0` console errors), plus `19/19` tests, `tsc --noEmit`, and `vite build`.
+
+## 2. ChatsPage Responsive Compact Desktop Layout Fix (2026-12-01)
+- **Modified (`src/components/entryPages/ChatsPage/`):** `layout/TopNav.tsx`, `sections/{ChatSidebar,ChatListItem,ChatArea,ChatComposer,ChatInfoPanel}.tsx`, and `ui/{Avatar,IconButton,SearchInput,PillTab,Accordion,Card}.tsx`.
+- **Behavior:** Changed `ChatInfoPanel` from `hidden lg:flex` to `hidden md:flex` so all 3 columns remain visible on compact desktop/split-screen viewports (`>= 768px`) with smooth progressive scaling (`md` -> `lg` -> `xl` -> `2xl`) across panel widths, TopNav search/tabs, filter chips, avatars, icons, bubbles, and composer.
+- **Verified:** `19/19` tests passing, `tsc --noEmit` 0 errors, `vite build` ok, Playwright verified `768x760`, `900x760`, `1440x900`, and `390x844` with `overflowX: 0` and `0` console errors.
+
+## 2. Verified Forensic Baseline Freeze (`02_VERIFIED_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
 - **Created:** `notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` after a full read-only forensic audit (`150` pre-freeze files with exact `wc -l` and byte counts, resolved `node_modules/` versions, discrepancies reconciled vs `01_*`, `27`-action `workspaceStore` & 9-endpoint Express API contract, verified code/build gaps, and live `19/19` test + `tsc` + `vite build` + `NODE_ENV=production` probe proof).
 - **Updated:** `notes/BASELINE/{README.md,MANIFEST.md}`, `notes/{README.md,MANIFEST.md}`, `notes/003-PHASE-COMPLETION-LOG.md`, and `project/changelog/phase-and-update-logs.md` to establish `02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` as the active authoritative continuation baseline while preserving `00_*` and `01_*`.
 

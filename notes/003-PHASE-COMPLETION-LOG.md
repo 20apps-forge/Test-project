@@ -23,6 +23,27 @@
 
 ## Detailed Execution Records
 
+### TopNav Navigation Icons Responsive Alignment & Spacing Fix (Completed) (2026-12-01)
+- **Strict Scope Lock Verified:**
+  - **Modified application file (1 file only):** `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`.
+  - **Untouched out-of-scope modules:** All other components (`ChatSidebar`, `ChatArea`, `ChatInfoPanel`, `ChatComposer`, `ChatsPage/ui/*`), `src/entryPages/*`, `src/trgpages/*`, `src/core/*`, `src/data/*`, `src/runner/*`, `src/trgCore/*`, `server.ts`, `package.json`, `src/index.css`.
+- **Changes Implemented:**
+  - Synced `TopNav` left container widths (`md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px]`) and right container widths (`md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) to match the 3-column desktop layout (`ChatSidebar` / `ChatArea` / `ChatInfoPanel`) so the center navigation track aligns pixel-for-pixel above `ChatArea`.
+  - Replaced cramped fixed narrow tab widths (`md:w-14`) with evenly distributed full-height tab slots (`flex-1 min-w-0 max-w-[128px] h-full`) inside a centered `max-w-[660px] w-full h-full` track, with an inner rounded hover pill (`h-[calc(100%-8px)] rounded-lg`) and a flush bottom active bar (`absolute bottom-0 left-0 right-0 h-[3px] bg-blue-600 rounded-t-sm`).
+- **Verification Proof:**
+  - Playwright live geometry & visual verification (`r3-topnav-900.png`, `r3-topnav-1024.png`, `r3-topnav-1440.png`, `r3-topnav-mobile-390.png`): verified `mainLeft === tabsLeft`, `mainRight === tabsRight`, `navBottom === tabBottom`, even tab widths (`86px` at `900px`, `94px` at `1024px`, `128px` at `1440px`), `overflowX: 0`, and `0` console errors/warnings.
+  - Final verification gate: `npx --yes tsx --test ...` (`19/19` passed), `tsc --noEmit` (`0` errors), and `vite build` succeeded.
+
+### ChatsPage Responsive Desktop Layout & Compact Scaling Fix (Completed) (2026-12-01)
+- **Scope Lock Verified:** Modified only `src/components/entryPages/ChatsPage/{layout/TopNav.tsx, sections/{ChatSidebar,ChatListItem,ChatArea,ChatComposer,ChatInfoPanel}.tsx, ui/{Avatar,IconButton,SearchInput,PillTab,Accordion,Card}.tsx}`. All out-of-scope modules (`server.ts`, `src/core/*`, `src/data/*`, `src/runner/*`, `src/trgCore/*`, `src/entryPages/*`, `src/trgpages/*`, `InstagramEntryPage`, `WorkspacePage`, `SupportPage`, `package.json`, `src/index.css`) remained untouched.
+- **Changes Implemented:**
+  - Changed right-hand `ChatInfoPanel` from `hidden lg:flex` to `hidden md:flex` with progressive responsive widths (`md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) so all 3 columns remain visible on smaller desktop/split-screen viewports (`>= 768px`).
+  - Added progressive compact desktop widths & density across `TopNav`, `ChatSidebar` (`md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px]`), `ChatListItem`, `ChatArea`, `ChatComposer`, and `ChatsPage/ui/*` (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Accordion`, `Card`) so typography, avatars, icons, filter chips (`All`, `Unread`, `Groups`, `Communities`), and spacing scale down cleanly on compact desktop screens without clipping or horizontal overflow.
+- **Verification Proof:**
+  - `npx --yes tsx --test ...`: `19/19` passed.
+  - `tsc --noEmit` (`lint_applet`): `0` errors; `vite build` (`compile_applet`): succeeded.
+  - Playwright visual & DOM verification (`r1-compact-900.png`, `r1-compact-768.png`, `r1-mobile-390.png`, `r2-compact-900.png`, `r2-desktop-1440.png`): verified all 3 columns visible simultaneously at `768x760` (`232/332/204`), `900x760` (`232/464/204`), and `1440x900` (`340/790/310`), mobile `390x844` intact, `overflowX: 0`, and `0` console errors.
+
 ### Verified Forensic Baseline Freeze — `notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` (2026-12-01T07:22:00-08:00)
 - **Scope Lock Verified:** Zero application source files modified (`src/`, `server.ts`, `package.json`, `vite.config.ts` untouched); full read-only forensic audit executed directly on disk and live commands.
 - **Created:** `/notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` (exact `150` pre-freeze file inventory with `wc -l` + bytes, resolved `node_modules/` versions, discrepancies corrected vs `01_*` including missing `/.env.example`, present `/bun.lock`, `27` `WorkspaceAction` count, real verified code/build gaps such as `SupportPage` unused `details` field, `InstagramEntryPage` missing `errorBanner` & `'👍'` heart action, `WorkspacePage` empty filter UI, `dist/src/globalAsset/*.ts` copy leakage, unused `@google/genai`/`motion` deps, and continuation playbook).

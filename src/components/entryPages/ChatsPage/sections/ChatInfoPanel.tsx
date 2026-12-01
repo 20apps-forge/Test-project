@@ -103,29 +103,33 @@ export function ChatInfoPanel({
   return (
     <aside
       aria-label="Chat information"
-      className="w-[340px] bg-white border-l border-gray-200 flex-col flex-shrink-0 overflow-y-auto hidden lg:flex"
+      className="hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px] bg-white border-l border-gray-200 flex-col flex-shrink-0 overflow-y-auto"
     >
-      <div className="flex flex-col items-center pt-6 pb-4">
+      <div className="flex flex-col items-center pt-4 pb-2.5 xl:pt-6 xl:pb-4 px-2.5 text-center">
         <Avatar
           src={activeChat.avatar}
           alt={activeChat.name}
           size="xl"
-          className="mb-3"
+          className="mb-2 xl:mb-3"
           imgClassName="shadow-sm"
         />
-        <h2 className="text-lg font-bold text-gray-900">{activeChat.name}</h2>
+        <h2 className="text-sm lg:text-base xl:text-lg font-bold text-gray-900 leading-snug break-words w-full">
+          {activeChat.name}
+        </h2>
       </div>
 
-      <div className="flex justify-center gap-6 px-4 py-2 mb-4">
+      <div className="flex justify-center gap-3 lg:gap-4 xl:gap-6 px-2 xl:px-4 py-1.5 xl:py-2 mb-2 xl:mb-4">
         <button
           type="button"
           onClick={() => onToggleAccordion?.('Chat info')}
           className="flex flex-col items-center gap-1 cursor-pointer group"
         >
-          <div className="w-9 h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
-            <User className="w-5 h-5" />
+          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
+            <User className="w-4 h-4 xl:w-5 xl:h-5" />
           </div>
-          <span className="text-xs font-medium text-gray-600">Profile</span>
+          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
+            Profile
+          </span>
         </button>
         <button
           type="button"
@@ -134,19 +138,19 @@ export function ChatInfoPanel({
           className="flex flex-col items-center gap-1 cursor-pointer group"
         >
           <div
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+            className={`w-8 h-8 xl:w-9 xl:h-9 rounded-full flex items-center justify-center transition-colors ${
               isMuted
                 ? 'bg-blue-50 text-blue-600'
                 : 'bg-gray-100 group-hover:bg-gray-200 text-gray-800'
             }`}
           >
             {isMuted ? (
-              <Bell className="w-5 h-5" />
+              <Bell className="w-4 h-4 xl:w-5 xl:h-5" />
             ) : (
-              <BellOff className="w-5 h-5" />
+              <BellOff className="w-4 h-4 xl:w-5 xl:h-5" />
             )}
           </div>
-          <span className="text-xs font-medium text-gray-600">
+          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
             {isMuted ? 'Muted' : 'Mute'}
           </span>
         </button>
@@ -155,14 +159,16 @@ export function ChatInfoPanel({
           onClick={onToggleInChatSearch}
           className="flex flex-col items-center gap-1 cursor-pointer group"
         >
-          <div className="w-9 h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
-            <Search className="w-5 h-5" />
+          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
+            <Search className="w-4 h-4 xl:w-5 xl:h-5" />
           </div>
-          <span className="text-xs font-medium text-gray-600">Search</span>
+          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
+            Search
+          </span>
         </button>
       </div>
 
-      <div className="flex flex-col px-2" id="accordion-container">
+      <div className="flex flex-col px-1.5 xl:px-2 pb-3" id="accordion-container">
         {ACCORDION_TITLES.map((title) => (
           <Accordion
             key={title}

@@ -4,7 +4,7 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*` & `02_*` prior, and `03_CURRENT_RESPONSIVE_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`03_*` prior, and `04_FULL_FORENSIC_BASELINE_FREEZE.md` **active authoritative baseline**). |
 | Subfolder | `USA-GIRLS-PROFILE-UPDATE/` | Completed (`Phase 01–05`) | Complete pre-implementation forensic audit (`001`), 5-phase Scope-Locked roadmap (`002`), phase log (`003`), 3-layer error handling (`004`), actual status (`005`), and exact code patch spec (`006`) for Hybrid USA Girls Profile Engine. |
 | Subfolder | `GLOBAL-APP-CONFIG-UPDATE/` | Completed (`Phase 01–04`) | Forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), and completion log (`003`) for Unique Page IDs, Database-ready `src/App.Config.ts`, `TrgPageRenderer`, and `/api/config`. |
 | File | `001-FORENSIC-AUDIT-REPORT.md` | Pre-Phase 01 | Source-verified bug audit and security/resilience findings before refactoring. |

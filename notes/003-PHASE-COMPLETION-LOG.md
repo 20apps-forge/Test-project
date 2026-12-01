@@ -23,6 +23,10 @@
 
 ## Detailed Execution Records
 
+### Forensic Audit & Baseline Freeze `04` — Authoritative Continuation Snapshot (Completed) (2026-12-01T11:50:00-08:00)
+- **Strict Scope Lock Verified:** Zero application source files modified. Created `/notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md` and synchronized `/notes/BASELINE/{MANIFEST.md,README.md}`, `/notes/MANIFEST.md`, `/notes/004-ERROR-HANDLING.md`, `/notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `/project/changelog/phase-and-update-logs.md`.
+- **Live Forensic Proof:** `207` pre-freeze files (`2,246,162 B`) inventoried directly from disk, `0` cross-page component import violations, `14/14` doc directories contain `README.md` + `MANIFEST.md`, `38/38` tests passing (`10` test files), `tsc --noEmit` `0` errors, `vite build` succeeded (`586ms`, `44` dist files), and `NODE_ENV=production` Express probe passed `8/8` routes.
+
 ### Follow-Up Config Feature — `autoTrgRouting` & `autoTrgRoutingDelayMs` in `App.Config.ts` (Completed) (2026-12-01T11:47:00-08:00)
 - **Strict Scope Lock Verified:** Modified `/src/App.Config.ts`, `/src/App.tsx`, `/src/App.Config.test.ts`, and `/server.test.ts` — added `routing.autoTrgRouting` (`boolean`, default `false`) and `routing.autoTrgRoutingDelayMs` (`number`, default `5000`, validated `0..120000`) with one-shot timed auto-routing in `App.tsx` (so returning via `Back` never traps in a loop). Declined adding deceptive Ignore/Close click-hijacking (`EntryPopup Ignore block`); `Ignore` and `×` remain honest dismiss controls.
 - **Verification Proof:** Verified via `tsx --test` (`38/38`), `tsc --noEmit`, `vite build`, and live Playwright E2E test toggling `PATCH /api/config` (`autoTrgRouting: true`, `autoTrgRoutingDelayMs: 1200`), verifying auto-navigation to `windowsLight` and clean `Back` return (`0` console errors).

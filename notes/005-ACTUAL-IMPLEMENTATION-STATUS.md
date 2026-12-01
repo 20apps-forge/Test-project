@@ -32,8 +32,11 @@ Tracks **only verified, actually working behavior** from the current source file
 | `runner/entryPopup` -> `trgCore/TrgPageRenderer` -> `trgpages/SupportPage` | Confirmation dialog `Continue` (or direct route when `popup.enabled === false`) opens configured target page (`support-help`, `support-privacy`, `support-account` via `SUPPORT_TRG_PAGE_ID = 'support-center'`) | `/src/runner/entryPopup.tsx`, `/src/trgCore/{trgRouting.ts,TrgPageRenderer.tsx}`, `/src/trgpages/SupportPage.tsx` |
 | Global Database-Ready Config (`src/App.Config.ts` + `/api/config`) | Single JSON-serializable config (`schemaVersion: 1`) driving entry/target routing, popup flags, profile defaults, optional `?entry=...&trg=...&view=...` URL overrides, and `GET/PATCH /api/config` runtime hydration | `/src/App.Config.ts`, `/server.ts`, `/src/core/apiClient.ts`, `/src/App.tsx` |
 | Hybrid USA Girls Profile Engine & Reload Auto-Randomize | Instant local USA Girls boot (`10,000` names + `12` unique `globalAsset` portraits) + `POST /api/chats/profiles` (`randomuser.me` + `3000ms` timeout + automatic `builtin-fallback`) + 3-stage `<Avatar>` cascade | `/src/data/profileGenerator.ts`, `/src/globalAsset/index.ts`, `/server.ts`, `/src/entryPages/WorkspacePage.tsx`, `/src/App.tsx` |
-| Centralized Media Assets (`src/globalAsset/`) | Dedicated `photos/`, `videos/`, `audio/` directories per `entryPages/*` and `trgpages/*` + `ChatsPage` `logo.webp` + `girl-{01..12}.jpg` | `/src/globalAsset/index.ts`, `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/entryPages/ChatsPage.tsx`, `/index.html` |
-| GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
+| Centralized Media Assets (`src/globalAsset/`) | Dedicated `photos/`, `videos/`, `audio/` directories per `entryPages/*` and `trgpages/*` (including `windowsLight`) + `ChatsPage` `logo.webp` + `girl-{01..12}.jpg` | `/src/globalAsset/index.ts`, `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/entryPages/ChatsPage.tsx`, `/src/trgpages/windowsLight.tsx`, `/index.html` |
+| Per-Page `entryPopup.tsx` & `trgPopup.tsx` | Isolated `entryPopup.tsx` for `ChatsPage`, `InstagramEntryPage`, `WorkspacePage` (`ChatsEntryPopup` timed via `POPUP_CONFIG.autoShowDelayMs`, backdrop click locked, `Accept` routes to `activeTrgPageId`); multi-popup `trgPopup.tsx` for `SupportPage` & `windowsLight` | `/src/components/entryPages/*/entryPopup.tsx`, `/src/components/trgpages/{SupportPage,windowsLight}/trgPopup.tsx` |
+| `windowsLight` Mockup Target Page (`DemoDesk`) | Compact, responsive neutral mockup target page (`windows-light`) with fixed full-viewport background (`globalAsset` `/bg.*` auto-override + remote fallback), 2 compact `trgPopups`, and 2 compact `noticeModels` (`0` overlap across `1440px`/`768px`/`390px`) | `/src/trgpages/windowsLight.tsx`, `/src/components/trgpages/windowsLight/*` |
+| Page-Isolated Navigation & Timed `autoTrgRouting` | Facebook `<TopNav />` renders strictly on `ChatsPage`; `App.Config.ts` supports one-shot `routing.autoTrgRouting` (`false` default) + `autoTrgRoutingDelayMs` (`5000` default) | `/src/App.tsx`, `/src/App.Config.ts`, `/src/components/entryPages/ChatsPage/layout/MainLayout.tsx` |
+| GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` (including `04_FULL_FORENSIC_BASELINE_FREEZE.md`) synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
 
 ---
 
@@ -41,8 +44,8 @@ Tracks **only verified, actually working behavior** from the current source file
 
 | Feature / Check | Current Verified State | Verification Gate |
 | :--- | :--- | :--- |
-| Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` + `startServer` serving `dist/`, `/api/health`, `/api/config`, `/api/chats/profiles`, JSON 404, Desktop/Compact/Mobile E2E) | Phase 04 (Global Config) |
-| Automated Test Suite (`tsx --test`) | **34 / 34 Passing** across 8 test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `server`) | Continuous |
+| Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` `586ms` + `startServer` serving `dist/`, `8/8` HTTP routes `/api/{health,config,chats,workspace/tasks}`, JSON `404`, `/`, `logo.webp`, `girl-01.jpg`) | Baseline `04` Freeze |
+| Automated Test Suite (`tsx --test`) | **38 / 38 Passing** across `10` test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `SupportPage/trgPopup`, `windowsLight`, `server`) | Continuous |
 | TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit`) | Continuous |
 
 ---

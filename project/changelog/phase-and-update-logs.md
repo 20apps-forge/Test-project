@@ -4,7 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. `App.Config.ts` Timed Auto Target Routing (`autoTrgRouting` & `autoTrgRoutingDelayMs`) (2026-12-01)
+## 1. Full Forensic Audit & Baseline Freeze `04` (`notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
+- **Scope Lock (Docs-Only Freeze):** Zero application source files modified. Created `/notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md` as the new active authoritative continuation baseline and synced `/notes/BASELINE/{MANIFEST,README}.md`, `/notes/{MANIFEST,003-PHASE-COMPLETION-LOG,004-ERROR-HANDLING,005-ACTUAL-IMPLEMENTATION-STATUS}.md`, and this changelog.
+- **Verified Snapshot:** `207` pre-freeze project files (`2,246,162 B`), `0` cross-page component violations, `14/14` doc dirs compliant, `38/38` tests passing, `tsc --noEmit` `0` errors, `vite build` `586ms` (`44` dist files), `NODE_ENV=production` `8/8` HTTP routes verified.
+
+## 2. `App.Config.ts` Timed Auto Target Routing (`autoTrgRouting` & `autoTrgRoutingDelayMs`) (2026-12-01)
 - **Modified:** `/src/App.Config.ts` (added `routing.autoTrgRouting: false` and `routing.autoTrgRoutingDelayMs: 5000` with full `resolveGlobalAppConfig()` / `validateAppConfigPatch()` validation), `/src/App.tsx` (one-shot auto-route timer when enabled), `/src/App.Config.test.ts`, and `/server.test.ts`.
 - **Verified:** `38/38` unit/API tests, `tsc --noEmit`, `vite build`, and live Playwright timed auto-routing + non-looping `Back` check (`0` console errors).
 

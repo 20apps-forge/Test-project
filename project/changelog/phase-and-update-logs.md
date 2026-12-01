@@ -4,7 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Current Project Baseline Freeze (`01_CURRENT_BASELINE_FREEZE.md`) (2026-12-01)
+## 1. Verified Forensic Baseline Freeze (`02_VERIFIED_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
+- **Created:** `notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` after a full read-only forensic audit (`150` pre-freeze files with exact `wc -l` and byte counts, resolved `node_modules/` versions, discrepancies reconciled vs `01_*`, `27`-action `workspaceStore` & 9-endpoint Express API contract, verified code/build gaps, and live `19/19` test + `tsc` + `vite build` + `NODE_ENV=production` probe proof).
+- **Updated:** `notes/BASELINE/{README.md,MANIFEST.md}`, `notes/{README.md,MANIFEST.md}`, `notes/003-PHASE-COMPLETION-LOG.md`, and `project/changelog/phase-and-update-logs.md` to establish `02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` as the active authoritative continuation baseline while preserving `00_*` and `01_*`.
+
+## 2. Current Project Baseline Freeze (`01_CURRENT_BASELINE_FREEZE.md`) (2026-12-01)
 - **Created:** `notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` after a full read-only forensic audit (`69` source/config/test/root files, `5,117` lines, Express API contract, 7 architecture invariants, and continuation playbook).
 - **Updated:** `notes/BASELINE/{README.md,MANIFEST.md}` and `notes/{README.md,MANIFEST.md}` to establish `01_CURRENT_BASELINE_FREEZE.md` as the active continuation baseline while preserving `00_BASELINE_FREEZE.md`.
 

@@ -23,6 +23,12 @@
 
 ## Detailed Execution Records
 
+### Verified Forensic Baseline Freeze — `notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` (2026-12-01T07:22:00-08:00)
+- **Scope Lock Verified:** Zero application source files modified (`src/`, `server.ts`, `package.json`, `vite.config.ts` untouched); full read-only forensic audit executed directly on disk and live commands.
+- **Created:** `/notes/BASELINE/02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` (exact `150` pre-freeze file inventory with `wc -l` + bytes, resolved `node_modules/` versions, discrepancies corrected vs `01_*` including missing `/.env.example`, present `/bun.lock`, `27` `WorkspaceAction` count, real verified code/build gaps such as `SupportPage` unused `details` field, `InstagramEntryPage` missing `errorBanner` & `'👍'` heart action, `WorkspacePage` empty filter UI, `dist/src/globalAsset/*.ts` copy leakage, unused `@google/genai`/`motion` deps, and continuation playbook).
+- **Updated:** `/notes/BASELINE/{README.md,MANIFEST.md}`, `/notes/{README.md,MANIFEST.md}`, `/notes/003-PHASE-COMPLETION-LOG.md`, and `/project/changelog/phase-and-update-logs.md`.
+- **Verification Proof:** `tsx --test` `19/19` passed (`1997ms`), `tsc --noEmit` `0` errors, `vite build` succeeded (`480ms`, Vite `v8.4.0`), live `NODE_ENV=production` `startServer(0)` verified `6/6` routes (`/api/health` `200`, `/api/chats` `200`, `/api/workspace/tasks` `200`, `/api/missing` `404`, `/` `200`, `/src/globalAsset/entryPages/ChatsPage/photos/logo.webp` `200` `43,424 B`), `0` cross-page component import violations, and `12/12` `README.md` + `MANIFEST.md` checks passing.
+
 ### Current Project Baseline Freeze — `notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` (2026-12-01T06:57:08-08:00)
 - **Scope Lock Verified:** Zero application source files modified; forensic audit performed read-only against disk and live checks.
 - **Created:** `/notes/BASELINE/01_CURRENT_BASELINE_FREEZE.md` (complete verified inventory of all `69` source/config/test/root files with exact `wc -l` line counts, Express API contract, 7 non-negotiable invariants, intentional boundaries, live verification proof, and continuation playbook).

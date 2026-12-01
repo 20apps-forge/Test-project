@@ -4,7 +4,12 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Full Forensic Audit & Baseline Freeze `04` (`notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
+## 1. Cloudflare Pages & Functions Build-Ready Setup + Forensic Audit (2026-12-01)
+- **Created:** `/src/core/apiEngine.ts` (shared zero-Node Web Standard API engine), `/functions/api/[[path]].ts` (catch-all Cloudflare Pages Function), `/functions/tsconfig.json`, `/functions/api/cloudflareApi.test.ts`, `/wrangler.toml`, `/public/_routes.json`, `/public/_headers`, `/.nvmrc`, `/.node-version`, `/.env.example`, and `/notes/006-CLOUDFLARE-PAGES-SETUP.md`.
+- **Updated:** `/server.ts` (delegating `/api/*` to shared `createApiEngine`), `/vite.config.ts` (ESM `fileURLToPath`, deployable-asset filter, `dist/assets/aistudio` cleanup, vendor chunking), `/tsconfig.json`, `/.gitignore`, and `/package.json` + `/bun.lock` (`engines.node: >=22.12.0`, `@cloudflare/workers-types`, `wrangler`, `ws >=8.23.0` override, Cloudflare scripts, unused packages removed).
+- **Verified:** `npm run lint` (`0` errors across app + `functions/`), `npm test` (`41/41` passing across `11` test files), `bun install --frozen-lockfile --dry-run` OK, `bun audit` (`0` vulnerabilities), `npm run cf:build` (`vite build` `0` warnings / `22` clean `dist/` files; `wrangler pages functions build` `61.6 kB` Worker with `0` `node:` imports), and live compiled Worker + Express probes passed.
+
+## 2. Full Forensic Audit & Baseline Freeze `04` (`notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md`) (2026-12-01)
 - **Scope Lock (Docs-Only Freeze):** Zero application source files modified. Created `/notes/BASELINE/04_FULL_FORENSIC_BASELINE_FREEZE.md` as the new active authoritative continuation baseline and synced `/notes/BASELINE/{MANIFEST,README}.md`, `/notes/{MANIFEST,003-PHASE-COMPLETION-LOG,004-ERROR-HANDLING,005-ACTUAL-IMPLEMENTATION-STATUS}.md`, and this changelog.
 - **Verified Snapshot:** `207` pre-freeze project files (`2,246,162 B`), `0` cross-page component violations, `14/14` doc dirs compliant, `38/38` tests passing, `tsc --noEmit` `0` errors, `vite build` `586ms` (`44` dist files), `NODE_ENV=production` `8/8` HTTP routes verified.
 

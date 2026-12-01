@@ -36,7 +36,8 @@ Tracks **only verified, actually working behavior** from the current source file
 | Per-Page `entryPopup.tsx` & `trgPopup.tsx` | Isolated `entryPopup.tsx` for `ChatsPage`, `InstagramEntryPage`, `WorkspacePage` (`ChatsEntryPopup` timed via `POPUP_CONFIG.autoShowDelayMs`, backdrop click locked, `Accept` routes to `activeTrgPageId`); multi-popup `trgPopup.tsx` for `SupportPage` & `windowsLight` | `/src/components/entryPages/*/entryPopup.tsx`, `/src/components/trgpages/{SupportPage,windowsLight}/trgPopup.tsx` |
 | `windowsLight` Mockup Target Page (`DemoDesk`) | Compact, responsive neutral mockup target page (`windows-light`) with fixed full-viewport background (`globalAsset` `/bg.*` auto-override + remote fallback), 2 compact `trgPopups`, and 2 compact `noticeModels` (`0` overlap across `1440px`/`768px`/`390px`) | `/src/trgpages/windowsLight.tsx`, `/src/components/trgpages/windowsLight/*` |
 | Page-Isolated Navigation & Timed `autoTrgRouting` | Facebook `<TopNav />` renders strictly on `ChatsPage`; `App.Config.ts` supports one-shot `routing.autoTrgRouting` (`false` default) + `autoTrgRoutingDelayMs` (`5000` default) | `/src/App.tsx`, `/src/App.Config.ts`, `/src/components/entryPages/ChatsPage/layout/MainLayout.tsx` |
-| GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` (including `04_FULL_FORENSIC_BASELINE_FREEZE.md`) synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
+| GitHub Open-Source Docs & MIT License | Root `README.md`, `LICENSE` (MIT), `AGENTS.md`, `docs/`, `project/`, and `notes/` (including `04_FULL_FORENSIC_BASELINE_FREEZE.md` & `006-CLOUDFLARE-PAGES-SETUP.md`) synchronized with live code | `/README.md`, `/LICENSE`, `/AGENTS.md`, `/docs/*`, `/project/*`, `/notes/*` |
+| Cloudflare Pages & Functions Deployment Readiness | Shared Web Standard API engine (`src/core/apiEngine.ts`), catch-all `functions/api/[[path]].ts`, `functions/tsconfig.json`, `wrangler.toml`, `public/_routes.json`, `public/_headers`, `.nvmrc`/`.node-version` (`22`), clean `package.json`/`bun.lock` (`0` audit findings), and warning-free Vite `dist/` | `/src/core/apiEngine.ts`, `/functions/*`, `/wrangler.toml`, `/public/{_routes.json,_headers}`, `/package.json`, `/vite.config.ts` |
 
 ---
 
@@ -44,9 +45,10 @@ Tracks **only verified, actually working behavior** from the current source file
 
 | Feature / Check | Current Verified State | Verification Gate |
 | :--- | :--- | :--- |
-| Production Build & Runtime Audit (`NODE_ENV=production`) | **Verified** (`vite build` `586ms` + `startServer` serving `dist/`, `8/8` HTTP routes `/api/{health,config,chats,workspace/tasks}`, JSON `404`, `/`, `logo.webp`, `girl-01.jpg`) | Baseline `04` Freeze |
-| Automated Test Suite (`tsx --test`) | **38 / 38 Passing** across `10` test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `SupportPage/trgPopup`, `windowsLight`, `server`) | Continuous |
-| TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit`) | Continuous |
+| Cloudflare Pages & Functions Build (`npm run cf:build`) | **Verified** (`vite build` `0` warnings, `22` clean `dist/` files, `0` leaked artifacts; `wrangler pages functions build` `61.6 kB` Worker with `0` `node:` imports; live Worker + Express `8/8` probes passed) | Cloudflare Setup Audit |
+| Automated Test Suite (`npm test`) | **41 / 41 Passing** across `11` test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `SupportPage/trgPopup`, `windowsLight`, `server`, `functions/api/cloudflareApi`) | Continuous |
+| TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit`) | Continuous |
+| Lockfile & Security Audit | **Verified** (`bun install --frozen-lockfile --dry-run` OK; `bun audit` `0` vulnerabilities across `291` packages) | Continuous |
 
 ---
 

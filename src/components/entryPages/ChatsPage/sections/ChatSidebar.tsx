@@ -35,11 +35,13 @@ export function ChatSidebar({
       aria-label="Chats sidebar"
       className={`${
         mobileShowThread ? 'hidden md:flex' : 'flex'
-      } w-full md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px] bg-white border-r border-gray-200 flex-col flex-shrink-0`}
+      } w-full md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px] bg-white border-r border-gray-200/80 flex-col flex-shrink-0`}
     >
-      <div className="p-2 pb-1.5 lg:p-3 lg:pb-2 xl:p-4 xl:pb-2 flex flex-col gap-2.5 lg:gap-3 xl:gap-4">
+      <div className="p-2 pb-1.5 lg:p-3 lg:pb-2 xl:p-4 xl:pb-2 flex flex-col gap-2.5 lg:gap-3 xl:gap-3.5">
         <div className="flex items-center justify-between gap-1 px-0.5">
-          <h1 className="text-lg lg:text-xl xl:text-2xl font-bold">Chats</h1>
+          <h1 className="text-lg lg:text-xl xl:text-[22px] font-semibold text-[#050505]">
+            Chats
+          </h1>
           <div className="flex gap-1.5 xl:gap-2">
             <IconButton
               size="md"

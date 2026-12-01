@@ -15,13 +15,14 @@ Used in `src/App.tsx` via `useReducer(workspaceReducer, undefined, createInitial
 - `activeEntryPageId`: `'facebook-messenger' | 'instagram-direct'` (from `ACTIVE_ENTRY_PAGE_ID`)
 - `activeTrgPageId`: `'support-help' | 'support-privacy' | 'support-account'` (from `ACTIVE_TRG_PAGE_ID`)
 - `entryPopup`: `{ isOpen: boolean; sourceTrigger: string | null; targetPageId: TrgPageId }` (closed by default)
+- `profileConfig`: `ProfileConfig` (`mode`, `scope`, `sourceUsed`, `seed`, `updatedAt`; defaults to `createDefaultProfileConfig()`)
 
-### Reducer Actions (`workspaceReducer`)
+### Reducer Actions (`workspaceReducer` — 28 Actions)
 - Navigation & Provider/Target control: `SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`
 - Entry Popup & Continue flow: `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`
 - Conversations & Messaging: `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`
 - Info & Errors: `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`
-- Workspace Tasks: `SET_TASKS`, `UPDATE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`
+- Workspace Tasks & Profiles: `SET_TASKS`, `UPDATE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`
 - Keyboard Escape: `HANDLE_ESCAPE`
 
 ---

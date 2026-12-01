@@ -10,6 +10,19 @@ import {
   ThreadItem,
 } from './src/data/mockChats';
 import {
+  ProfileConfig,
+  ProfileMode,
+  ProfileScope,
+  applyProfilesToChats,
+  createDefaultProfileConfig,
+  generateUsaGirlIdentities,
+  mergeIdentitiesWithBuiltinFallback,
+  normalizeSeed,
+  parseRandomUserResults,
+  restoreDefaultChatProfiles,
+  shouldTransformChat,
+} from './src/data/profileGenerator';
+import {
   INITIAL_WORKSPACE_TASKS,
   WorkspaceTask,
   WorkspaceTaskStatus,
@@ -20,6 +33,31 @@ export type ServerThreadItem = ThreadItem;
 export interface ApiErrorBody {
   error: string;
   code: string;
+}
+
+export interface CreateApiAppOptions {
+  fetchRandomUsers?: (count: number) => Promise<unknown>;
+  randomUserTimeoutMs?: number;
+}
+
+const VALID_PROFILE_MODES = new Set<ProfileMode>(['default', 'auto', 'builtin']);
+const VALID_PROFILE_SCOPES = new Set<ProfileScope>(['direct', 'all']);
+const DEFAULT_RANDOMUSER_TIMEOUT_MS = 3000;
+
+async function fetchRandomUserApi(
+  count: number,
+  timeoutMs: number
+): Promise<unknown> {
+  const safeCount = Math.max(1, Math.min(Math.trunc(count), 25));
+  const url = `https://randomuser.me/api/?results=${safeCount}&gender=female&nat=us&inc=name,picture`;
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(`randomuser.me responded with HTTP ${response.status}`);
+  }
+  return response.json();
 }
 
 const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
@@ -35,11 +73,17 @@ function parsePositiveId(raw: string | string[] | undefined): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function createApiApp() {
+export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
+  const randomUserTimeoutMs =
+    options.randomUserTimeoutMs ?? DEFAULT_RANDOMUSER_TIMEOUT_MS;
+  const fetchRandomUsers =
+    options.fetchRandomUsers ??
+    ((count: number) => fetchRandomUserApi(count, randomUserTimeoutMs));
 
   // In-memory state seeded deterministically from baseline data
-  const chats: ChatItem[] = CHAT_LIST.map((chat) => ({ ...chat }));
+  let chats: ChatItem[] = CHAT_LIST.map((chat) => ({ ...chat }));
+  let profileConfig: ProfileConfig = createDefaultProfileConfig();
   const tasks: WorkspaceTask[] = INITIAL_WORKSPACE_TASKS.map((task) => ({
     ...task,
   }));
@@ -67,7 +111,7 @@ export function createApiApp() {
     for (const [id, items] of messagesByChatId.entries()) {
       threadsByChatId[id] = items;
     }
-    res.json({ chats, threadsByChatId });
+    res.json({ chats, threadsByChatId, profileConfig });
   });
 
   app.get('/api/chats/:id/messages', (req: Request, res: Response) => {
@@ -200,6 +244,109 @@ export function createApiApp() {
 
     chat.isMuted = !chat.isMuted;
     res.json({ chat });
+  });
+
+  app.post('/api/chats/profiles', async (req: Request, res: Response) => {
+    const rawMode = req.body?.mode;
+    if (
+      typeof rawMode !== 'string' ||
+      !VALID_PROFILE_MODES.has(rawMode as ProfileMode)
+    ) {
+      res.status(400).json({
+        error: 'Invalid profile mode. Expected default, auto, or builtin.',
+        code: 'INVALID_PROFILE_MODE',
+      } satisfies ApiErrorBody);
+      return;
+    }
+    const mode = rawMode as ProfileMode;
+
+    const rawScope = req.body?.scope ?? profileConfig.scope;
+    if (
+      typeof rawScope !== 'string' ||
+      !VALID_PROFILE_SCOPES.has(rawScope as ProfileScope)
+    ) {
+      res.status(400).json({
+        error: 'Invalid profile scope. Expected direct or all.',
+        code: 'INVALID_PROFILE_SCOPE',
+      } satisfies ApiErrorBody);
+      return;
+    }
+    const scope = rawScope as ProfileScope;
+
+    const hasExplicitSeed =
+      typeof req.body?.seed === 'number' && Number.isFinite(req.body.seed);
+    let resolvedSeed = hasExplicitSeed
+      ? normalizeSeed(req.body.seed)
+      : normalizeSeed(Date.now());
+    if (!hasExplicitSeed && resolvedSeed === profileConfig.seed) {
+      resolvedSeed = normalizeSeed(resolvedSeed + 1);
+    }
+
+    const updatedAt = new Date().toISOString();
+
+    if (mode === 'default') {
+      chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
+      profileConfig = {
+        mode: 'default',
+        scope,
+        sourceUsed: 'baseline-default',
+        seed: resolvedSeed,
+        updatedAt,
+      };
+      res.json({ chats, profileConfig });
+      return;
+    }
+
+    const neededCount = chats.filter((chat) =>
+      shouldTransformChat(chat, scope)
+    ).length;
+
+    if (mode === 'builtin') {
+      const identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+      chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
+      profileConfig = {
+        mode: 'builtin',
+        scope,
+        sourceUsed: 'builtin-local',
+        seed: resolvedSeed,
+        updatedAt,
+      };
+      res.json({ chats, profileConfig });
+      return;
+    }
+
+    // Hybrid 'auto' mode: try live randomuser.me API first, seamlessly fall back to built-in generator
+    let identities = null;
+    let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
+    try {
+      const payload = await fetchRandomUsers(neededCount);
+      const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
+      if (parsed.length > 0) {
+        identities = mergeIdentitiesWithBuiltinFallback(
+          parsed,
+          neededCount,
+          resolvedSeed
+        );
+        sourceUsed = 'randomuser-api';
+      }
+    } catch {
+      // Handled gracefully by built-in fallback below
+    }
+
+    if (!identities) {
+      identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+      sourceUsed = 'builtin-fallback';
+    }
+
+    chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
+    profileConfig = {
+      mode: 'auto',
+      scope,
+      sourceUsed,
+      seed: resolvedSeed,
+      updatedAt,
+    };
+    res.json({ chats, profileConfig });
   });
 
   app.get('/api/workspace/tasks', (_req: Request, res: Response) => {

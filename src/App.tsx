@@ -1,6 +1,7 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { MainLayout, TopNav } from './components/entryPages/ChatsPage/layout';
 import {
+  applyChatProfiles,
   createWorkspaceTask,
   cycleWorkspaceTask,
   fetchChats,
@@ -14,10 +15,20 @@ import {
   workspaceReducer,
 } from './core/workspaceStore';
 import {
+  CHAT_LIST,
   filterChats,
   getActiveChat,
   getThreadItems,
 } from './data/mockChats';
+import {
+  applyProfilesToChats,
+  generateUsaGirlIdentities,
+  normalizeSeed,
+  ProfileConfig,
+  ProfileMode,
+  ProfileScope,
+  restoreDefaultChatProfiles,
+} from './data/profileGenerator';
 import { WorkspacePage } from './entryPages/WorkspacePage';
 import {
   EntryPageRenderer,
@@ -26,12 +37,41 @@ import {
 } from './runner';
 import { SupportPage } from './trgpages';
 
+function createRandomSeed(previousSeed?: number): number {
+  const entropy = Date.now() ^ Math.floor(Math.random() * 0x7fffffff);
+  const candidate = normalizeSeed(entropy);
+  if (previousSeed !== undefined && candidate === previousSeed) {
+    return normalizeSeed(candidate + 1);
+  }
+  return candidate;
+}
+
+function createBootWorkspaceState() {
+  const base = createInitialWorkspaceState();
+  const seed = createRandomSeed();
+  const identities = generateUsaGirlIdentities(base.chats.length, seed);
+  return {
+    ...base,
+    chats: applyProfilesToChats(base.chats, identities, 'all', CHAT_LIST),
+    profileConfig: {
+      mode: 'auto' as ProfileMode,
+      scope: 'all' as ProfileScope,
+      sourceUsed: 'builtin-local' as const,
+      seed,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 export default function App() {
   const [state, dispatch] = useReducer(
     workspaceReducer,
     undefined,
-    createInitialWorkspaceState
+    createBootWorkspaceState
   );
+  const [isUpdatingProfiles, setIsUpdatingProfiles] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const profileReqIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,8 +82,8 @@ export default function App() {
         fetchWorkspaceTasks(),
       ]);
       if (cancelled) return;
-      if (chatsRes.ok && chatsRes.data.chats.length > 0) {
-        dispatch({ type: 'SET_CHATS', chats: chatsRes.data.chats });
+
+      if (chatsRes.ok) {
         dispatch({
           type: 'SET_THREADS',
           threadsByChatId: chatsRes.data.threadsByChatId,
@@ -51,6 +91,33 @@ export default function App() {
       }
       if (tasksRes.ok) {
         dispatch({ type: 'SET_TASKS', tasks: tasksRes.data.tasks });
+      }
+
+      // Every page load/reload automatically generates a fresh random USA Girls batch
+      const serverConfig = chatsRes.ok ? chatsRes.data.profileConfig : undefined;
+      const reloadMode: ProfileMode =
+        serverConfig?.mode === 'builtin' ? 'builtin' : 'auto';
+      const reloadScope: ProfileScope =
+        serverConfig && serverConfig.mode !== 'default'
+          ? serverConfig.scope
+          : 'all';
+      const reqId = ++profileReqIdRef.current;
+      const reloadSeed = createRandomSeed(serverConfig?.seed);
+
+      const profileRes = await applyChatProfiles({
+        mode: reloadMode,
+        scope: reloadScope,
+        seed: reloadSeed,
+      });
+
+      if (cancelled || reqId !== profileReqIdRef.current) return;
+
+      if (profileRes.ok && profileRes.data.chats.length > 0) {
+        dispatch({ type: 'SET_CHATS', chats: profileRes.data.chats });
+        dispatch({
+          type: 'SET_PROFILE_CONFIG',
+          profileConfig: profileRes.data.profileConfig,
+        });
       }
     }
 
@@ -134,6 +201,85 @@ export default function App() {
     }
   };
 
+  const handleApplyProfiles = async (input: {
+    mode: ProfileMode;
+    scope: ProfileScope;
+    seed?: number;
+  }) => {
+    const reqId = ++profileReqIdRef.current;
+    setIsUpdatingProfiles(true);
+    setProfileNotice(null);
+
+    const nextSeed =
+      input.seed !== undefined
+        ? normalizeSeed(input.seed)
+        : createRandomSeed(state.profileConfig.seed);
+
+    const res = await applyChatProfiles({
+      mode: input.mode,
+      scope: input.scope,
+      seed: nextSeed,
+    });
+
+    if (reqId !== profileReqIdRef.current) {
+      return;
+    }
+
+    if (res.ok) {
+      dispatch({ type: 'SET_CHATS', chats: res.data.chats });
+      dispatch({
+        type: 'SET_PROFILE_CONFIG',
+        profileConfig: res.data.profileConfig,
+      });
+      setIsUpdatingProfiles(false);
+      return;
+    }
+
+    // Client-side offline fallback so profiles never break even if Express is unreachable
+    const updatedAt = new Date().toISOString();
+    let fallbackChats = state.chats;
+    let fallbackConfig: ProfileConfig;
+
+    if (input.mode === 'default') {
+      fallbackChats = restoreDefaultChatProfiles(state.chats, CHAT_LIST);
+      fallbackConfig = {
+        mode: 'default',
+        scope: input.scope,
+        sourceUsed: 'baseline-default',
+        seed: 1,
+        updatedAt,
+      };
+    } else {
+      const identities = generateUsaGirlIdentities(
+        state.chats.length,
+        nextSeed
+      );
+      fallbackChats = applyProfilesToChats(
+        state.chats,
+        identities,
+        input.scope,
+        CHAT_LIST
+      );
+      fallbackConfig = {
+        mode: input.mode,
+        scope: input.scope,
+        sourceUsed:
+          input.mode === 'builtin' ? 'builtin-local' : 'builtin-fallback',
+        seed: nextSeed,
+        updatedAt,
+      };
+    }
+
+    dispatch({ type: 'SET_CHATS', chats: fallbackChats });
+    dispatch({ type: 'SET_PROFILE_CONFIG', profileConfig: fallbackConfig });
+    setProfileNotice(
+      input.mode === 'default'
+        ? 'Server unavailable — restored baseline default profiles locally.'
+        : 'Server unavailable — applied built-in local profiles.'
+    );
+    setIsUpdatingProfiles(false);
+  };
+
   return (
     <MainLayout
       topNav={
@@ -183,6 +329,10 @@ export default function App() {
           onOpenSupportDirect={() =>
             dispatch({ type: 'SET_VIEW', view: 'support' })
           }
+          profileConfig={state.profileConfig}
+          isUpdatingProfiles={isUpdatingProfiles}
+          profileNotice={profileNotice}
+          onApplyProfiles={handleApplyProfiles}
         />
       ) : state.activeView === 'support' ? (
         <SupportPage

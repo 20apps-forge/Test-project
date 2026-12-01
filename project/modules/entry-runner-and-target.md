@@ -6,6 +6,7 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
 - `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
 - `WorkspacePage.tsx` (`WorkspacePage`): Non-modal **Task & Workspace Control** hub managing:
   - **Entry & Target Support Runner:** Select `activeEntryPageId` (`runner/entryRouting`) and `activeTrgPageId` (`trgCore/trgRouting`), trigger `EntryPopup`, or jump directly to `SupportPage`.
+  - **Mockup Chat Profiles:** Switch `Profile Source Mode` (`auto` / `builtin` / `default`) and `Profile Scope` (`direct` / `all`), run `Shuffle Profiles` or `Reset Default` via `POST /api/chats/profiles` (with client-side offline built-in fallback), and view live `Active Source` status.
   - **Follow-Up Tasks:** Add tasks (with optional linked conversation), filter (`All Tasks`, `Pending`, `In Progress`, `Done`), cycle status (`PATCH /api/workspace/tasks/:id`), and jump to linked chats (`Open Chat`).
 
 ---

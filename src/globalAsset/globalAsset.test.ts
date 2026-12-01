@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  CHATS_LOCAL_AVATAR_POOL,
   GLOBAL_ASSET_REGISTRY,
+  getChatsAvatarPool,
   getPageAssetMediaPath,
   getPageAssets,
 } from './index';
@@ -68,4 +71,28 @@ test('getPageAssetMediaPath resolves media paths and matching folders exist on d
     getPageAssetMediaPath('trgpages', 'UnknownPage', 'audio', 'tone.mp3'),
     null
   );
+});
+
+test('getChatsAvatarPool registers 12 unique local girl avatars existing on disk as valid JPEGs', () => {
+  const pool = getChatsAvatarPool();
+  assert.equal(pool, CHATS_LOCAL_AVATAR_POOL);
+  assert.equal(pool.length, 12);
+  assert.equal(new Set(pool).size, 12);
+
+  const contentHashes = new Set<string>();
+  for (const urlPath of pool) {
+    assert.match(
+      urlPath,
+      /^\/src\/globalAsset\/entryPages\/ChatsPage\/photos\/avatars\/girl-\d{2}\.jpg$/
+    );
+    const absPath = path.resolve(process.cwd(), urlPath.replace(/^\/+/, ''));
+    assert.equal(fs.existsSync(absPath), true, `Missing avatar file: ${absPath}`);
+    const bytes = fs.readFileSync(absPath);
+    assert.ok(bytes.length > 1000, `Avatar file too small: ${absPath}`);
+    assert.equal(bytes[0], 0xff, `Invalid JPEG SOI byte 0 in ${absPath}`);
+    assert.equal(bytes[1], 0xd8, `Invalid JPEG SOI byte 1 in ${absPath}`);
+    contentHashes.add(crypto.createHash('sha256').update(bytes).digest('hex'));
+  }
+
+  assert.equal(contentHashes.size, 12, 'All 12 local girl avatars must be unique images');
 });

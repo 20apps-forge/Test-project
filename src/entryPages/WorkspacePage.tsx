@@ -7,10 +7,19 @@ import {
   ExternalLink,
   Layers,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { WorkspaceTask, WorkspaceTaskStatus } from '../core/config';
 import { ChatItem } from '../data/mockChats';
+import {
+  ProfileConfig,
+  ProfileMode,
+  ProfileScope,
+  ProfileSourceUsed,
+} from '../data/profileGenerator';
 import { ENTRY_PAGE_LIST, EntryPageId } from '../runner/entryRouting';
 import { TRG_PAGE_LIST, TrgPageId } from '../trgCore/trgRouting';
 import { Card, PillTab } from '../components/entryPages/WorkspacePage/ui';
@@ -20,6 +29,9 @@ export interface WorkspacePageProps {
   chats: ChatItem[];
   activeEntryPageId: EntryPageId;
   activeTrgPageId: TrgPageId;
+  profileConfig: ProfileConfig;
+  isUpdatingProfiles?: boolean;
+  profileNotice?: string | null;
   onAddTask: (title: string, linkedChatId?: number) => void;
   onCycleTaskStatus: (taskId: number) => void;
   onOpenChat: (chatId: number) => void;
@@ -28,6 +40,11 @@ export interface WorkspacePageProps {
   onSelectTrgPage: (trgPageId: TrgPageId) => void;
   onTriggerEntryPopup: () => void;
   onOpenSupportDirect: () => void;
+  onApplyProfiles: (input: {
+    mode: ProfileMode;
+    scope: ProfileScope;
+    seed?: number;
+  }) => void;
 }
 
 const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
@@ -36,11 +53,21 @@ const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
   done: 'Done',
 };
 
+const PROFILE_SOURCE_LABEL: Record<ProfileSourceUsed, string> = {
+  'baseline-default': 'Baseline Default',
+  'randomuser-api': 'Live randomuser.me API',
+  'builtin-local': 'Built-in Local Assets',
+  'builtin-fallback': 'Built-in Fallback (API Offline)',
+};
+
 export function WorkspacePage({
   tasks,
   chats,
   activeEntryPageId,
   activeTrgPageId,
+  profileConfig,
+  isUpdatingProfiles = false,
+  profileNotice = null,
   onAddTask,
   onCycleTaskStatus,
   onOpenChat,
@@ -49,6 +76,7 @@ export function WorkspacePage({
   onSelectTrgPage,
   onTriggerEntryPopup,
   onOpenSupportDirect,
+  onApplyProfiles,
 }: WorkspacePageProps) {
   const [newTitle, setNewTitle] = useState('');
   const [linkedChatId, setLinkedChatId] = useState<string>('');
@@ -167,6 +195,125 @@ export function WorkspacePage({
                 ))}
               </select>
             </div>
+          </div>
+        </Card>
+
+        {/* Hybrid USA Girls Mockup Chat Profiles Control (No Settings Modal) */}
+        <Card variant="surface" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-blue-600" />
+              <h2 className="text-sm font-semibold text-gray-900">
+                Mockup Chat Profiles
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isUpdatingProfiles}
+                onClick={() =>
+                  onApplyProfiles({
+                    mode:
+                      profileConfig.mode === 'default'
+                        ? 'auto'
+                        : profileConfig.mode,
+                    scope: profileConfig.scope,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fb-active text-blue-600 text-xs font-semibold hover:bg-blue-100 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isUpdatingProfiles ? 'animate-spin' : ''}`}
+                />
+                {isUpdatingProfiles ? 'Shuffling...' : 'Shuffle Profiles'}
+              </button>
+              <button
+                type="button"
+                disabled={isUpdatingProfiles || profileConfig.mode === 'default'}
+                onClick={() =>
+                  onApplyProfiles({
+                    mode: 'default',
+                    scope: profileConfig.scope,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 text-gray-800 text-xs font-semibold hover:bg-gray-200 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset Default
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="profile-mode-select"
+                className="text-xs font-medium text-gray-600"
+              >
+                Profile Source Mode
+              </label>
+              <select
+                id="profile-mode-select"
+                disabled={isUpdatingProfiles}
+                value={profileConfig.mode}
+                onChange={(e) =>
+                  onApplyProfiles({
+                    mode: e.target.value as ProfileMode,
+                    scope: profileConfig.scope,
+                  })
+                }
+                className="bg-fb-bg rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none disabled:opacity-60"
+              >
+                <option value="auto">
+                  Auto (randomuser.me API + Built-in Fallback)
+                </option>
+                <option value="builtin">
+                  Built-in Offline (Local Assets)
+                </option>
+                <option value="default">Baseline Default</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="profile-scope-select"
+                className="text-xs font-medium text-gray-600"
+              >
+                Profile Scope
+              </label>
+              <select
+                id="profile-scope-select"
+                disabled={isUpdatingProfiles}
+                value={profileConfig.scope}
+                onChange={(e) =>
+                  onApplyProfiles({
+                    mode: profileConfig.mode,
+                    scope: e.target.value as ProfileScope,
+                  })
+                }
+                className="bg-fb-bg rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none disabled:opacity-60"
+              >
+                <option value="direct">
+                  Direct Chats Only (Recommended)
+                </option>
+                <option value="all">All Chats (Include Groups)</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 pt-1 border-t border-gray-100"
+          >
+            <span>
+              Active Source:{' '}
+              <strong className="font-semibold text-gray-800">
+                {PROFILE_SOURCE_LABEL[profileConfig.sourceUsed]}
+              </strong>
+            </span>
+            {profileNotice && (
+              <span className="text-amber-700 font-medium">{profileNotice}</span>
+            )}
           </div>
         </Card>
 

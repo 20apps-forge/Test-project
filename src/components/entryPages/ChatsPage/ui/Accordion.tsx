@@ -20,13 +20,13 @@ export function Accordion({
         type="button"
         onClick={onToggle}
         aria-expanded={onToggle ? isOpen : undefined}
-        className="flex items-center justify-between gap-1.5 p-1.5 xl:p-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors w-full text-left"
+        className="flex items-center justify-between gap-1.5 px-2 py-2 xl:px-2.5 xl:py-2.5 rounded-lg hover:bg-[#f2f2f2] cursor-pointer transition-colors w-full text-left"
       >
-        <span className="text-[13px] lg:text-[14px] xl:text-[15px] font-semibold text-gray-900 truncate">
+        <span className="text-[13px] lg:text-[13.5px] xl:text-[14.5px] font-medium text-[#050505] truncate">
           {title}
         </span>
         <ChevronDown
-          className={`w-4 h-4 xl:w-5 xl:h-5 text-gray-500 flex-shrink-0 transition-transform ${
+          className={`w-4 h-4 xl:w-[18px] xl:h-[18px] text-[#050505] flex-shrink-0 transition-transform ${
             isOpen ? 'rotate-180' : ''
           }`}
         />

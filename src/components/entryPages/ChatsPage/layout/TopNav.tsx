@@ -38,7 +38,7 @@ export function TopNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="h-12 xl:h-14 bg-white shadow-sm flex items-center justify-between z-10 relative flex-shrink-0"
+      className="h-12 xl:h-14 bg-white border-b border-gray-200/80 flex items-center justify-between z-10 relative flex-shrink-0"
     >
       {/* Left: Logo & Search — matches ChatSidebar width on desktop */}
       <div className="flex items-center gap-1.5 xl:gap-2 min-w-0 pl-2.5 md:pl-3 xl:pl-4 pr-1.5 md:pr-2 md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px] flex-shrink-0">
@@ -70,18 +70,21 @@ export function TopNav({
                 aria-label={tab.label}
                 aria-current={isTabActive ? 'page' : undefined}
                 className={`group relative flex-1 min-w-0 max-w-[128px] h-full flex items-center justify-center cursor-pointer transition-colors ${
-                  isTabActive ? 'text-blue-600' : 'text-gray-500'
+                  isTabActive ? 'text-[#0866ff]' : 'text-[#65676b]'
                 }`}
               >
                 <span
                   className={`flex items-center justify-center w-full h-[calc(100%-8px)] rounded-lg transition-colors ${
-                    isTabActive ? '' : 'group-hover:bg-gray-100'
+                    isTabActive ? '' : 'group-hover:bg-[#f2f2f2]'
                   }`}
                 >
-                  <Icon className="w-5 h-5 lg:w-6 lg:h-6 xl:w-7 xl:h-7" />
+                  <Icon
+                    className="w-5 h-5 lg:w-[22px] lg:h-[22px] xl:w-[25px] xl:h-[25px]"
+                    strokeWidth={1.85}
+                  />
                 </span>
                 {isTabActive && (
-                  <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-blue-600 rounded-t-sm" />
+                  <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#0866ff] rounded-t-sm" />
                 )}
               </button>
             );

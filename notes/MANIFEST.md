@@ -4,7 +4,8 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_BASELINE_FREEZE.md` historical, `01_CURRENT_BASELINE_FREEZE.md` prior, and `02_VERIFIED_FORENSIC_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*` & `02_*` prior, and `03_CURRENT_RESPONSIVE_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `USA-GIRLS-PROFILE-UPDATE/` | Active Update Plan (`Phase 01–05`) | Complete pre-implementation forensic audit (`001`), 5-phase Scope-Locked roadmap (`002`), phase log (`003`), 3-layer error handling (`004`), actual status (`005`), and exact code patch spec (`006`) for Hybrid USA Girls Profile Engine. |
 | File | `001-FORENSIC-AUDIT-REPORT.md` | Pre-Phase 01 | Source-verified bug audit and security/resilience findings before refactoring. |
 | File | `002-PHASE-ROADMAP.md` | Pre-Phase 01 | Phased migration & bugfix roadmap (`Phase 01` to `Phase 06`) with Scope Locks. |
 | File | `003-PHASE-COMPLETION-LOG.md` | Ongoing (`Phase 01–06`+) | Chronological log of completed phases, files modified, and test/browser proof. |

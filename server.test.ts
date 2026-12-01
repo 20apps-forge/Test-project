@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
-import { createApiApp } from './server';
+import { CreateApiAppOptions, createApiApp } from './server';
 
 async function withServer(
-  run: (baseUrl: string) => Promise<void>
+  run: (baseUrl: string) => Promise<void>,
+  options?: CreateApiAppOptions
 ): Promise<void> {
-  const app = createApiApp();
+  const app = createApiApp(options);
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -121,5 +122,146 @@ test('POST /api/chats/:id/messages and PATCH read/mute persist chat updates', as
     assert.equal(readRes.status, 200);
     const read = (await readRes.json()) as { chat: { isUnread: boolean } };
     assert.equal(read.chat.isUnread, false);
+  });
+});
+
+test('POST /api/chats/profiles supports builtin mode, reload persistence, and baseline default reset', async () => {
+  await withServer(async (baseUrl) => {
+    const applyRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 101 }),
+    });
+    assert.equal(applyRes.status, 200);
+    const applied = (await applyRes.json()) as {
+      chats: Array<{
+        id: number;
+        name: string;
+        avatar: string;
+        fallbackAvatar?: string;
+        chatCategory?: string;
+      }>;
+      profileConfig: { mode: string; scope: string; sourceUsed: string };
+    };
+
+    assert.equal(applied.profileConfig.mode, 'builtin');
+    assert.equal(applied.profileConfig.sourceUsed, 'builtin-local');
+
+    const chat4 = applied.chats.find((c) => c.id === 4);
+    const group5 = applied.chats.find((c) => c.id === 5);
+    assert.ok(chat4 && chat4.name !== 'Ahmed Mahmoud HAmmad');
+    assert.ok(chat4.avatar.startsWith('/src/globalAsset/entryPages/ChatsPage/photos/avatars/'));
+    assert.equal(group5?.name, 'عيلة 7 نجوم 🥰🥰😂');
+
+    // Verify reload persistence via GET /api/chats
+    const reloadRes = await fetch(`${baseUrl}/api/chats`);
+    const reloaded = (await reloadRes.json()) as {
+      chats: Array<{ id: number; name: string }>;
+      profileConfig: { mode: string; sourceUsed: string };
+    };
+    assert.equal(reloaded.profileConfig.mode, 'builtin');
+    assert.equal(reloaded.chats.find((c) => c.id === 4)?.name, chat4.name);
+
+    // Verify reset to default restores Ahmed Mahmoud HAmmad
+    const resetRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'default', scope: 'direct' }),
+    });
+    assert.equal(resetRes.status, 200);
+    const resetJson = (await resetRes.json()) as {
+      chats: Array<{ id: number; name: string; fallbackAvatar?: string }>;
+      profileConfig: { mode: string; sourceUsed: string };
+    };
+    assert.equal(resetJson.profileConfig.sourceUsed, 'baseline-default');
+    assert.equal(
+      resetJson.chats.find((c) => c.id === 4)?.name,
+      'Ahmed Mahmoud HAmmad'
+    );
+    assert.equal(resetJson.chats.find((c) => c.id === 4)?.fallbackAvatar, undefined);
+  });
+});
+
+test('POST /api/chats/profiles auto mode uses live API when healthy and degrades cleanly to builtin-fallback on failure', async () => {
+  // 1) Live API healthy path
+  await withServer(
+    async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/chats/profiles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 202 }),
+      });
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        chats: Array<{ id: number; name: string; avatar: string; fallbackAvatar?: string }>;
+        profileConfig: { sourceUsed: string };
+      };
+      assert.equal(body.profileConfig.sourceUsed, 'randomuser-api');
+      const chat1 = body.chats.find((c) => c.id === 1);
+      assert.equal(chat1?.name, 'Chloe Parker');
+      assert.equal(
+        chat1?.avatar,
+        'https://randomuser.me/api/portraits/med/women/21.jpg'
+      );
+      assert.ok(chat1?.fallbackAvatar?.startsWith('/src/globalAsset/'));
+    },
+    {
+      fetchRandomUsers: async () => ({
+        results: [
+          {
+            name: { first: 'Chloe', last: 'Parker' },
+            picture: { medium: 'https://randomuser.me/api/portraits/med/women/21.jpg' },
+          },
+        ],
+      }),
+    }
+  );
+
+  // 2) Live API failure / timeout path -> MUST still return 200 with builtin-fallback
+  await withServer(
+    async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/chats/profiles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 303 }),
+      });
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        chats: Array<{ id: number; name: string; avatar: string }>;
+        profileConfig: { mode: string; sourceUsed: string };
+      };
+      assert.equal(body.profileConfig.mode, 'auto');
+      assert.equal(body.profileConfig.sourceUsed, 'builtin-fallback');
+      const chat4 = body.chats.find((c) => c.id === 4);
+      assert.ok(chat4 && chat4.name !== 'Ahmed Mahmoud HAmmad');
+      assert.ok(chat4.avatar.startsWith('/src/globalAsset/entryPages/ChatsPage/photos/avatars/'));
+    },
+    {
+      fetchRandomUsers: async () => {
+        throw new Error('Simulated randomuser.me timeout');
+      },
+    }
+  );
+});
+
+test('POST /api/chats/profiles validates invalid mode and scope with 400 JSON errors', async () => {
+  await withServer(async (baseUrl) => {
+    const badMode = await fetch(`${baseUrl}/api/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'invalid-mode', scope: 'direct' }),
+    });
+    assert.equal(badMode.status, 400);
+    const badModeJson = (await badMode.json()) as { code: string };
+    assert.equal(badModeJson.code, 'INVALID_PROFILE_MODE');
+
+    const badScope = await fetch(`${baseUrl}/api/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'builtin', scope: 'invalid-scope' }),
+    });
+    assert.equal(badScope.status, 400);
+    const badScopeJson = (await badScope.json()) as { code: string };
+    assert.equal(badScopeJson.code, 'INVALID_PROFILE_SCOPE');
   });
 });

@@ -4,7 +4,52 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. TopNav Navigation Icons Responsive Alignment & Spacing Fix (2026-12-01)
+## 1. Follow-Up Update — `ChatsPage` Visual Audit & Messenger UI Polish (2026-12-01)
+- **Modified (Strict `ChatsPage` UI/CSS Scope Lock):**
+  - `/src/index.css`: Native `Segoe UI` fallback font stack with antialiasing, refined `--color-call-accent: #9333ea`, and inset pill Messenger scrollbars (`::-webkit-scrollbar` with `@supports (-moz-appearance: none)` Firefox fallback).
+  - `/src/components/entryPages/ChatsPage/sections/ChatComposer.tsx`: Replaced broken clock SVG inside `Aa` textbox with solid Messenger blue smiley SVG, unified `Mic`/`Image`/`Sticker`/`GIF` left glyphs to solid `#0084ff` with circular hover, fixed `Mic` `aria-label`, and polished `Aa` pill input & `ThumbsUp`/`Send` hover states.
+  - `/src/components/entryPages/ChatsPage/sections/{ChatArea,ChatInfoPanel,ChatSidebar,ChatListItem}.tsx`, `layout/TopNav.tsx`, `ui/{IconButton,SearchInput,Accordion}.tsx`: Added desktop floating rounded white card framing over `#f0f2f5`, crisp borders instead of muddy shadows, solid purple `Phone`/`Video`/`Info` header icons, accurate `Profile`/`Mute`/`Search` circular icon states (`Bell` when unmuted, `BellOff` when muted), and clean soft font weights.
+- **Verified:** Playwright visual & layout checks at `1440x900`, `900x760`, and `390x844` (`overflowX: 0`, `20/20` images loaded, `0` console errors/warnings), `29/29` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. Follow-Up Update — Auto-Randomize All Chat Profiles on Every Page Reload (2026-12-01)
+- **Modified (Strict 1-File Scope Lock):** `/src/App.tsx` (added `createRandomSeed`, `createBootWorkspaceState` for instant zero-flash randomized USA Girls at `t=0ms`, and mount-time `applyChatProfiles({ mode: reloadMode, scope: reloadScope, seed })` defaulting to `'auto'` + `'all'` so every page reload randomizes all 9 chat profiles across sidebar, header, center intro, call bubbles, and info panel while preserving server threads and tasks).
+- **Verified:** Playwright multi-reload E2E (`reload-1.png` `Valerie Fields` -> `reload-2.png` `Annette Porter`, `0` broken images, `0` console errors, `overflowX: 0`), `29/29` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. USA Girls Profile Update — Phase 05: Production Verification, Browser E2E & Docs Sync (2026-12-01)
+- **Scope Lock Verified:** `0` application code edits needed; updated `/docs/guides/dashboard.md`, `/notes/**`, and `/project/**`.
+- **Verified:** `29/29` automated tests passing (`1977ms`), `tsc --noEmit` `0` errors, `vite build` (`463ms`), `NODE_ENV=production` `7/7` HTTP/asset probe (`girl-01.jpg` `200`, `logo.webp` `200`, `POST /api/chats/profiles` `200`), and live Playwright E2E across `1440x900`, `900x760`, and `390x844` confirming Auto live `randomuser.me`, reload persistence, 3-stage `<Avatar>` abort fallback (`16/16` local assets, `brokenCount: 0`), Built-in Local, Shuffle, Reset Default, `overflowX: 0`, and `0` runtime console errors.
+
+## 2. USA Girls Profile Update — Phase 04: `<Avatar>` Cascade Fallback & `WorkspacePage` Control Card (2026-12-01)
+- **Modified (Strict 8-File Scope Lock):**
+  - `/src/components/entryPages/ChatsPage/ui/Avatar.tsx`: Added optional `fallbackSrc?: string` prop and synchronous key-scoped 3-stage fallback (`'primary' -> 'fallback' -> 'initials'`, preventing 1-frame stale flashes on chat switch/shuffle).
+  - `/src/components/entryPages/ChatsPage/sections/{ChatListItem,ChatArea,ChatInfoPanel}.tsx`: Wired `fallbackSrc={chat.fallbackAvatar}` / `fallbackSrc={activeChat.fallbackAvatar}` across all 5 `<Avatar>` call sites (zero CSS/layout edits).
+  - `/src/core/workspaceStore.ts` & `/src/core/workspaceStore.test.ts`: Added `profileConfig: ProfileConfig` state + `SET_PROFILE_CONFIG` action (28th action) + unit test.
+  - `/src/App.tsx`: Hydrated `profileConfig` from `fetchChats()`, added `handleApplyProfiles()` calling `applyChatProfiles()` with request ordering guard, normalized seed collision guard, and client-side offline built-in fallback.
+  - `/src/entryPages/WorkspacePage.tsx`: Added compact non-modal `<Card variant="surface">` `"Mockup Chat Profiles"` (Mode/Scope selects, `Shuffle Profiles`, `Reset Default`, and live `Active Source` status bar).
+- **Verified:** `29/29` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. USA Girls Profile Update — Phase 03: Express Hybrid API & `apiClient` (2026-12-01)
+- **Modified (Strict 3-File Scope Lock):**
+  - `/server.ts`: Added `CreateApiAppOptions` (`fetchRandomUsers?`, `randomUserTimeoutMs? = 3000`), `fetchRandomUserApi()` calling `https://randomuser.me/api/?results=${count}&gender=female&nat=us&inc=name,picture` with `AbortSignal.timeout(3000)`, additive `profileConfig` on `GET /api/chats`, and `POST /api/chats/profiles` (`mode: 'default' | 'auto' | 'builtin'`, `scope: 'direct' | 'all'`, `400 INVALID_PROFILE_MODE` / `400 INVALID_PROFILE_SCOPE`, and clean `200 OK` `builtin-fallback` on any upstream failure).
+  - `/src/core/apiClient.ts`: Extended `fetchChats()` return type with optional `profileConfig?: ProfileConfig` and exported `applyChatProfiles(input)`.
+  - `/server.test.ts`: Extended `withServer(run, options?)` and added `3` integration tests (`builtin` + reload persistence + `default` reset, `auto` live API success + failure `builtin-fallback`, and `400` validation).
+- **Verified:** `28/28` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded, and live `POST /api/chats/profiles` (`mode: 'auto'`) probe against real `randomuser.me` returned `200 OK` in `365ms` (`sourceUsed: 'randomuser-api'`).
+
+## 2. USA Girls Profile Update — Phase 02: Pure Built-in USA Girls Profile Generator Engine (2026-12-01)
+- **Modified (1-line interface extension):** `/src/data/mockChats.ts` (added optional `fallbackAvatar?: string` to `ChatItem`; `CHAT_LIST` baseline untouched).
+- **Created (Strict `src/data/` Scope Lock):** `/src/data/profileGenerator.ts` (`100×100` USA girl names, Mulberry32 deterministic PRNG, `generateUsaGirlIdentities`, HTTPS-validated `parseRandomUserResults`, `mergeIdentitiesWithBuiltinFallback`, `applyProfilesToChats` with `all->direct` Group/Community baseline restoration & missed-call preview sync, `restoreDefaultChatProfiles`) and `/src/data/profileGenerator.test.ts` (`5` tests).
+- **Verified:** `25/25` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded.
+
+## 2. USA Girls Profile Update — Phase 01: Local `globalAsset` Girl Avatar Pool & Registry (2026-12-01)
+- **Created:** `/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-{01..12}.jpg` (`12` unique female portrait JPEGs, `65,273 B` total, `12/12` unique SHA-256 hashes).
+- **Modified (Strict `src/globalAsset/` Scope Lock):** `/src/globalAsset/index.ts` (registered `girl01`..`girl12` under `ChatsPage.photos` preserving `logo.webp`, exported `CHATS_LOCAL_AVATAR_POOL` and `getChatsAvatarPool()`) and `/src/globalAsset/globalAsset.test.ts` (added disk existence, JPEG header, and SHA-256 uniqueness test).
+- **Verified:** `20/20` tests passing, `tsc --noEmit` `0` errors, `vite build` succeeded (`12/12` avatars present in `dist/src/globalAsset/entryPages/ChatsPage/photos/avatars/`).
+
+## 2. Current Verified Responsive Baseline Freeze (`03_CURRENT_RESPONSIVE_BASELINE_FREEZE.md`) (2026-12-01)
+- **Created:** `notes/BASELINE/03_CURRENT_RESPONSIVE_BASELINE_FREEZE.md` after a full read-only forensic audit (`154` pre-freeze project files with exact `wc -l` and byte counts, verified 3-column desktop width & TopNav alignment contract, resolved `node_modules/` versions, `27`-action `workspaceStore` & 9-endpoint Express API contracts, verified code/build gaps, and live `19/19` test + `tsc` + `vite build` + `NODE_ENV=production` `6/6` route probe proof).
+- **Updated:** `notes/BASELINE/{README.md,MANIFEST.md}`, `notes/{README.md,MANIFEST.md}`, `notes/003-PHASE-COMPLETION-LOG.md`, `notes/005-ACTUAL-IMPLEMENTATION-STATUS.md`, and `project/changelog/phase-and-update-logs.md` to establish `03_CURRENT_RESPONSIVE_BASELINE_FREEZE.md` as the active authoritative continuation baseline while preserving `00_*`, `01_*`, and `02_*`.
+
+## 2. TopNav Navigation Icons Responsive Alignment & Spacing Fix (2026-12-01)
 - **Modified (Strict 1-File Scope Lock):** `src/components/entryPages/ChatsPage/layout/TopNav.tsx`.
 - **Behavior:** Aligned `TopNav` left (`md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px]`) and right (`md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) column widths to match `ChatSidebar` and `ChatInfoPanel` below, distributed the 5 center navigation tabs evenly across the center column (`flex-1 min-w-0 max-w-[128px] h-full` inside `max-w-[660px] w-full`), and anchored the `3px` active blue indicator flush to the bottom edge of the navbar (`bottom-0`).
 - **Verified:** Playwright geometry & visual checks at `900x760`, `1024x760`, `1440x900`, and `390x844` (`mainLeft === tabsLeft`, `mainRight === tabsRight`, `navBottom === tabBottom`, `overflowX: 0`, `0` console errors), plus `19/19` tests, `tsc --noEmit`, and `vite build`.

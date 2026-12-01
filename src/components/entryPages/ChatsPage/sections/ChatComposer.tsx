@@ -1,11 +1,5 @@
 import { FormEvent } from 'react';
-import {
-  Image as ImageIcon,
-  PlusCircle,
-  SendHorizontal,
-  Sticker,
-  ThumbsUp,
-} from 'lucide-react';
+import { SendHorizontal, ThumbsUp } from 'lucide-react';
 import { IconButton } from '../ui';
 
 export interface ChatComposerProps {
@@ -33,63 +27,86 @@ export function ChatComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="p-2 xl:p-3 bg-white flex items-center gap-1.5 xl:gap-2 border-t border-gray-100 flex-shrink-0"
+      className="px-2 py-2 xl:px-3 xl:py-2.5 bg-white flex items-center gap-1 xl:gap-1.5 flex-shrink-0"
     >
-      <div className="flex items-center gap-1.5 lg:gap-2 xl:gap-3 text-blue-600 px-0.5 xl:px-2 flex-shrink-0">
+      <div className="flex items-center gap-0.5 xl:gap-1 text-[#0084ff] flex-shrink-0">
         <IconButton
-          size="sm"
+          size="md"
           variant="ghost"
-          aria-label="Open more actions"
-          className="hover:bg-transparent"
+          aria-label="Send a voice clip"
+          className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
-          <PlusCircle className="w-[18px] h-[18px] xl:w-[22px] xl:h-[22px]" />
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-[18px] h-[18px] xl:w-5 xl:h-5"
+            aria-hidden="true"
+          >
+            <path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 1 0 7 0v-6A3.5 3.5 0 0 0 12 2Zm6.25 9.5a.75.75 0 0 0-1.5 0 4.75 4.75 0 0 1-9.5 0 .75.75 0 0 0-1.5 0 6.26 6.26 0 0 0 5.5 6.21V20.5H9.5a.75.75 0 0 0 0 1.5h5a.75.75 0 0 0 0-1.5h-1.75v-2.79a6.26 6.26 0 0 0 5.5-6.21Z" />
+          </svg>
         </IconButton>
         <IconButton
-          size="sm"
+          size="md"
           variant="ghost"
           aria-label="Attach a photo or video"
-          className="hover:bg-transparent"
+          className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
-          <ImageIcon className="w-[18px] h-[18px] xl:w-[22px] xl:h-[22px]" />
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-[18px] h-[18px] xl:w-5 xl:h-5"
+            aria-hidden="true"
+          >
+            <path d="M19 3H5a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 5 21h14a2.5 2.5 0 0 0 2.5-2.5v-13A2.5 2.5 0 0 0 19 3ZM8.75 7.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5ZM18.5 18.5h-13l3.6-4.55a.75.75 0 0 1 1.13-.04l1.92 2.02 2.86-3.77a.75.75 0 0 1 1.21.02l2.28 3.22v3.1Z" />
+          </svg>
         </IconButton>
         <IconButton
-          size="sm"
+          size="md"
           variant="ghost"
           aria-label="Choose a sticker"
-          className="hover:bg-transparent"
+          className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
-          <Sticker className="w-[18px] h-[18px] xl:w-[22px] xl:h-[22px]" />
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-[18px] h-[18px] xl:w-5 xl:h-5"
+            aria-hidden="true"
+          >
+            <path d="M15.5 3h-7A5.5 5.5 0 0 0 3 8.5v7A5.5 5.5 0 0 0 8.5 21h4.18a3 3 0 0 0 2.12-.88l5.32-5.32a3 3 0 0 0 .88-2.12V8.5A5.5 5.5 0 0 0 15.5 3Zm-6.75 6.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm6.5 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm-6.37 5.3a.75.75 0 0 1 1.05-.13 3.4 3.4 0 0 0 3.74.26.75.75 0 0 1 .76 1.29 4.9 4.9 0 0 1-5.42-.37.75.75 0 0 1-.13-1.05Zm5.62 4.6V16.5a2 2 0 0 1 2-2h2.65l-4.65 4.65Z" />
+          </svg>
         </IconButton>
         <button
           type="button"
           aria-label="Choose a GIF"
-          className="font-bold text-[11px] xl:text-sm bg-blue-600 text-white rounded px-1 cursor-pointer leading-tight"
+          className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] flex items-center justify-center cursor-pointer transition-colors"
         >
-          GIF
+          <span className="font-semibold text-[10px] xl:text-[11px] bg-[#0084ff] text-white rounded-[5px] px-1.5 py-[2px] leading-none tracking-tight">
+            GIF
+          </span>
         </button>
       </div>
 
-      <div className="flex-1 bg-fb-bg rounded-full flex items-center px-3 py-1.5 xl:px-4 xl:py-2 relative min-w-0">
+      <div className="flex-1 bg-fb-bg hover:bg-[#e8eaed]/80 focus-within:bg-fb-bg focus-within:ring-1 focus-within:ring-blue-200/80 rounded-full flex items-center h-9 xl:h-10 pl-3.5 pr-1.5 relative min-w-0 transition-colors">
         <input
           type="text"
           value={messageDraft}
           onChange={(e) => onMessageDraftChange(e.target.value)}
           placeholder="Aa"
           aria-label="Message"
-          className="bg-transparent w-full focus:outline-none text-[13px] xl:text-[15px] min-w-0"
+          className="bg-transparent w-full focus:outline-none text-[13.5px] xl:text-[15px] text-[#050505] placeholder-[#65676b] min-w-0"
         />
         <button
           type="button"
           aria-label="Choose an emoji"
-          className="text-blue-600 cursor-pointer flex items-center justify-center flex-shrink-0 ml-1"
+          className="w-7 h-7 rounded-full hover:bg-gray-200/70 text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 ml-1 transition-colors"
         >
           <svg
             viewBox="0 0 24 24"
             fill="currentColor"
-            className="w-4 h-4 xl:w-5 xl:h-5 text-blue-600"
+            className="w-[19px] h-[19px] xl:w-5 xl:h-5"
             aria-hidden="true"
           >
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.28 12.72a.75.75 0 01-1.06 1.06l-2.5-2.5a.75.75 0 01-.22-.53V8.5a.75.75 0 011.5 0v3.94l2.28 2.28z" />
+            <path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm-3.25 7.25a1.25 1.25 0 1 1-1.25 1.25 1.25 1.25 0 0 1 1.25-1.25Zm7.5 5.41a5.49 5.49 0 0 1-8.5 0 .75.75 0 1 1 1.18-.92 4 4 0 0 0 6.14 0 .75.75 0 1 1 1.18.92Zm-1-4.16a1.25 1.25 0 1 1 1.25-1.25 1.25 1.25 0 0 1-1.25 1.25Z" />
           </svg>
         </button>
       </div>
@@ -98,18 +115,18 @@ export function ChatComposer({
         <button
           type="submit"
           aria-label="Send message"
-          className="text-blue-600 px-1 xl:px-2 cursor-pointer flex items-center justify-center flex-shrink-0"
+          className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 transition-colors"
         >
-          <SendHorizontal className="w-5 h-5 xl:w-6 xl:h-6" />
+          <SendHorizontal className="w-[19px] h-[19px] xl:w-5 xl:h-5 fill-current" />
         </button>
       ) : (
         <button
           type="button"
           onClick={onSendLike}
           aria-label="Send a like"
-          className="text-blue-600 px-1 xl:px-2 cursor-pointer flex items-center justify-center flex-shrink-0"
+          className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 transition-colors"
         >
-          <ThumbsUp className="w-5 h-5 xl:w-6 xl:h-6 fill-current" />
+          <ThumbsUp className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px] fill-current" />
         </button>
       )}
     </form>

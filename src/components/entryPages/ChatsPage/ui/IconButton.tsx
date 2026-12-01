@@ -18,9 +18,9 @@ const SIZE_CLASSES: Record<IconButtonSize, string> = {
 };
 
 const VARIANT_CLASSES: Record<IconButtonVariant, string> = {
-  neutral: 'bg-gray-100 hover:bg-gray-200 text-gray-800',
-  ghost: 'hover:bg-gray-100',
-  accent: 'text-blue-600 hover:bg-gray-100',
+  neutral: 'bg-[#e4e6eb] hover:bg-[#d8dadf] text-[#050505]',
+  ghost: 'hover:bg-[#f2f2f2]',
+  accent: 'text-[#0084ff] hover:bg-[#f2f2f2]',
 };
 
 export function IconButton({
@@ -40,7 +40,7 @@ export function IconButton({
     >
       {children}
       {badgeCount !== undefined && badgeCount > 0 && (
-        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full border-2 border-white leading-none">
+        <span className="absolute -top-1 -right-1 bg-[#e41e3f] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-full border-2 border-white leading-none">
           {badgeCount}
         </span>
       )}

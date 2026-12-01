@@ -1,4 +1,9 @@
 import { ChatItem, ThreadItem } from '../data/mockChats';
+import {
+  ProfileConfig,
+  ProfileMode,
+  ProfileScope,
+} from '../data/profileGenerator';
 import { WorkspaceTask } from './config';
 
 export type ApiResult<T> =
@@ -62,7 +67,22 @@ export function fetchChats() {
   return requestJson<{
     chats: ChatItem[];
     threadsByChatId: Record<number, ThreadItem[]>;
+    profileConfig?: ProfileConfig;
   }>('/api/chats');
+}
+
+export function applyChatProfiles(input: {
+  mode: ProfileMode;
+  scope: ProfileScope;
+  seed?: number;
+}) {
+  return requestJson<{
+    chats: ChatItem[];
+    profileConfig: ProfileConfig;
+  }>('/api/chats/profiles', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 
 export function fetchChatMessages(chatId: number) {

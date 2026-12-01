@@ -16,7 +16,7 @@ Exported cleanly via `/src/components/entryPages/ChatsPage/ui/index.ts`. Theme t
 
 | File | Exports | What It Does & Why Used | Where Used |
 | :--- | :--- | :--- | :--- |
-| `Avatar.tsx` | `Avatar`, `getAvatarInitials` | Renders circular contact avatar (`xs`–`xl`), optional green active dot (`isOnline`), and automatic 2-letter initials fallback (`getAvatarInitials`) if image load fails (`onError`). | `TopNav`, `ChatListItem`, `ChatArea`, `ChatInfoPanel` |
+| `Avatar.tsx` | `Avatar`, `getAvatarInitials` | Renders circular contact avatar (`xs`–`xl`), optional green active dot (`isOnline`), and synchronous key-scoped 3-stage fallback (`primary` `src` -> optional `fallbackSrc` local `globalAsset` portrait -> 2-letter `getAvatarInitials(alt)`) without stale-frame flashes on chat switch or shuffle. | `TopNav`, `ChatListItem`, `ChatArea`, `ChatInfoPanel` |
 | `IconButton.tsx` | `IconButton` | Circular action button (`neutral`, `ghost`, `accent`; sizes `sm`, `md`, `lg`, `auto`) with optional red notification `badgeCount`. | `TopNav`, `ChatSidebar`, `ChatArea`, `ChatComposer` |
 | `SearchInput.tsx` | `SearchInput` | Pill search input (`rounded-full bg-fb-bg`) with leading Lucide `Search` icon. | `TopNav`, `ChatSidebar`, `ChatArea` |
 | `PillTab.tsx` | `PillTab` | Filter button with `aria-pressed={active}` and Messenger blue active fill (`bg-blue-50 text-blue-600`). | `ChatSidebar` |
@@ -29,10 +29,10 @@ Exported cleanly via `/src/components/entryPages/ChatsPage/ui/index.ts`. Theme t
 
 ### C. Messenger Sections (`ChatsPage/sections/`)
 - `ChatSidebar.tsx` (`ChatSidebar`): Progressive desktop (`md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px]`) / full-width mobile sidebar with `Chats` header, `Chat options` (`onOpenWorkspace`), `New message` button, `Search Messenger` input, 4 compact filter chips (`All`, `Unread`, `Groups`, `Communities`), scrollable `ChatListItem` rows, and `"No conversations match your filter."` + `"Reset filters"` empty state.
-- `ChatListItem.tsx` (`ChatListItem`): Individual conversation row displaying `Avatar`, bold unread styling, missed-call red text, timestamp, and `hasBlueDot`.
-- `ChatArea.tsx` (`ChatArea`): Active thread panel with mobile `Back to chats` button (`md:hidden`), contact header (`Phone`, `Video`, `Info`), collapsible `"Search in conversation"` bar (`Close conversation search`), dismissible `role="alert"` `errorBanner`, auto-scrolling call/message timeline (`Missed audio call` cards + incoming/outgoing text bubbles), and bottom `ChatComposer`.
+- `ChatListItem.tsx` (`ChatListItem`): Individual conversation row displaying `Avatar` (with `fallbackSrc={chat.fallbackAvatar}`), bold unread styling, missed-call red text, timestamp, and `hasBlueDot`.
+- `ChatArea.tsx` (`ChatArea`): Active thread panel with mobile `Back to chats` button (`md:hidden`), contact header (`Phone`, `Video`, `Info`), collapsible `"Search in conversation"` bar (`Close conversation search`), dismissible `role="alert"` `errorBanner`, auto-scrolling call/message timeline (`Missed audio call` cards + incoming/outgoing text bubbles; all 3 `Avatar` sites wired with `fallbackSrc={activeChat.fallbackAvatar}`), and bottom `ChatComposer`.
 - `ChatComposer.tsx` (`ChatComposer`): Controlled `<form>` composer switching dynamically between `"Send a like"` (`ThumbsUp` -> `'👍'`) when empty and `"Send message"` (`SendHorizontal`) when text is entered.
-- `ChatInfoPanel.tsx` (`ChatInfoPanel`): Right panel visible on all desktop widths (`hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) showing avatar/name, `Profile` (toggles `Chat info`), `Mute`/`Muted` (`PATCH /api/chats/:id/mute`), `Search` (toggles in-chat search), and 4 `Accordion` sections (`Chat info`, `Customize chat`, `Media, files and links`, `Privacy & support` with `"Open Support Center"` trigger).
+- `ChatInfoPanel.tsx` (`ChatInfoPanel`): Right panel visible on all desktop widths (`hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]`) showing avatar/name (`fallbackSrc={activeChat.fallbackAvatar}`), `Profile` (toggles `Chat info`), `Mute`/`Muted` (`PATCH /api/chats/:id/mute`), `Search` (toggles in-chat search), and 4 `Accordion` sections (`Chat info`, `Customize chat`, `Media, files and links`, `Privacy & support` with `"Open Support Center"` trigger).
 
 ---
 

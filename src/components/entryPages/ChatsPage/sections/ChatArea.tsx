@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  Info,
   MoreHorizontal,
   Phone,
   PhoneMissed,
@@ -94,10 +93,10 @@ export function ChatArea({
     <main
       className={`${
         mobileShowThread ? 'flex' : 'hidden md:flex'
-      } flex-1 flex-col bg-white min-w-0`}
+      } flex-1 flex-col bg-white min-w-0 md:my-2.5 md:mx-2.5 md:rounded-xl md:border md:border-gray-200/75 overflow-hidden`}
     >
       {/* Chat Header */}
-      <header className="h-[52px] xl:h-[60px] border-b border-gray-200 flex items-center justify-between px-2.5 md:px-3 xl:px-4 shadow-sm z-10 flex-shrink-0 gap-2">
+      <header className="h-[52px] xl:h-[58px] border-b border-gray-200/75 flex items-center justify-between px-2.5 md:px-3 xl:px-4 z-10 flex-shrink-0 gap-2">
         <div className="flex items-center gap-1 min-w-0">
           {onBackToList && (
             <IconButton
@@ -105,37 +104,60 @@ export function ChatArea({
               variant="ghost"
               aria-label="Back to chats"
               onClick={onBackToList}
-              className="md:hidden text-blue-600"
+              className="md:hidden text-[#0084ff]"
             >
               <ArrowLeft className="w-5 h-5" />
             </IconButton>
           )}
           <button
             type="button"
-            className="flex items-center gap-2 xl:gap-3 cursor-pointer p-1 rounded-md hover:bg-gray-100 transition-colors text-left min-w-0"
+            className="flex items-center gap-2 xl:gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-[#f2f2f2] transition-colors text-left min-w-0"
           >
-            <Avatar src={activeChat.avatar} alt={activeChat.name} size="sm" />
+            <Avatar
+              src={activeChat.avatar}
+              fallbackSrc={activeChat.fallbackAvatar}
+              alt={activeChat.name}
+              size="sm"
+            />
             <div className="min-w-0">
-              <h2 className="text-[14px] lg:text-[15px] xl:text-[17px] font-semibold text-gray-900 truncate">
+              <h2 className="text-[14px] lg:text-[15px] xl:text-[16px] font-semibold text-[#050505] truncate">
                 {activeChat.name}
               </h2>
             </div>
           </button>
         </div>
-        <div className="flex items-center gap-1 lg:gap-2 xl:gap-4 text-call-accent flex-shrink-0">
-          <IconButton size="auto" variant="ghost" aria-label="Start a voice call">
-            <Phone className="w-4 h-4 xl:w-5 xl:h-5" />
-          </IconButton>
-          <IconButton size="auto" variant="ghost" aria-label="Start a video call">
-            <Video className="w-5 h-5 xl:w-6 xl:h-6" />
+        <div className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5 text-call-accent flex-shrink-0">
+          <IconButton
+            size="md"
+            variant="ghost"
+            aria-label="Start a voice call"
+            className="text-call-accent hover:bg-[#f2f2f2]"
+          >
+            <Phone className="w-[18px] h-[18px] xl:w-5 xl:h-5 fill-current" strokeWidth={1.5} />
           </IconButton>
           <IconButton
-            size="auto"
+            size="md"
+            variant="ghost"
+            aria-label="Start a video call"
+            className="text-call-accent hover:bg-[#f2f2f2]"
+          >
+            <Video className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px] fill-current" strokeWidth={1.5} />
+          </IconButton>
+          <IconButton
+            size="md"
             variant="ghost"
             aria-label="Conversation information"
             onClick={onToggleInfoSearch}
+            className="text-call-accent hover:bg-[#f2f2f2]"
           >
-            <Info className="w-[18px] h-[18px] xl:w-[22px] xl:h-[22px]" />
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px]"
+              aria-hidden="true"
+            >
+              <path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm0 4.5a1.25 1.25 0 1 1-1.25 1.25A1.25 1.25 0 0 1 12 6.5Zm1.5 11h-3a.75.75 0 0 1 0-1.5h.75v-4.25h-.5a.75.75 0 0 1 0-1.5h1.25a.75.75 0 0 1 .75.75V16h.75a.75.75 0 0 1 0 1.5Z" />
+            </svg>
           </IconButton>
         </div>
       </header>
@@ -187,11 +209,14 @@ export function ChatArea({
         <div className="text-center mt-2 mb-1 xl:mt-4 xl:mb-2">
           <Avatar
             src={activeChat.avatar}
+            fallbackSrc={activeChat.fallbackAvatar}
             alt={activeChat.name}
             size="lg"
             className="mx-auto mb-1.5 xl:mb-2"
           />
-          <h3 className="text-base xl:text-lg font-bold">{activeChat.name}</h3>
+          <h3 className="text-base xl:text-[17px] font-semibold text-[#050505]">
+            {activeChat.name}
+          </h3>
         </div>
 
         {visibleItems.length === 0 ? (
@@ -217,6 +242,7 @@ export function ChatArea({
                   <div className="flex items-end gap-1.5 xl:gap-2 group">
                     <Avatar
                       src={activeChat.avatar}
+                      fallbackSrc={activeChat.fallbackAvatar}
                       alt={activeChat.name}
                       size="xs"
                       className="mb-1"

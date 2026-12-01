@@ -6,6 +6,10 @@ import {
   ThreadItem,
 } from '../data/mockChats';
 import {
+  createDefaultProfileConfig,
+  ProfileConfig,
+} from '../data/profileGenerator';
+import {
   APP_CONFIG,
   AppView,
   INITIAL_WORKSPACE_TASKS,
@@ -48,6 +52,7 @@ export interface WorkspaceState {
     sourceTrigger: string | null;
     targetPageId: TrgPageId;
   };
+  profileConfig: ProfileConfig;
 }
 
 export type WorkspaceAction =
@@ -87,6 +92,7 @@ export type WorkspaceAction =
   | { type: 'UPDATE_TASK'; task: WorkspaceTask }
   | { type: 'ADD_TASK'; title: string; linkedChatId?: number }
   | { type: 'CYCLE_TASK_STATUS'; taskId: number }
+  | { type: 'SET_PROFILE_CONFIG'; profileConfig: ProfileConfig }
   | { type: 'HANDLE_ESCAPE' };
 
 export function createInitialWorkspaceState(): WorkspaceState {
@@ -112,6 +118,7 @@ export function createInitialWorkspaceState(): WorkspaceState {
       sourceTrigger: null,
       targetPageId: ACTIVE_TRG_PAGE_ID,
     },
+    profileConfig: createDefaultProfileConfig(),
   };
 }
 
@@ -299,6 +306,11 @@ export function workspaceReducer(
             ? { ...task, status: NEXT_STATUS[task.status] }
             : task
         ),
+      };
+    case 'SET_PROFILE_CONFIG':
+      return {
+        ...state,
+        profileConfig: action.profileConfig,
       };
     case 'HANDLE_ESCAPE': {
       if (state.entryPopup.isOpen) {

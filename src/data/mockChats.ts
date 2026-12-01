@@ -12,6 +12,7 @@ export interface ChatItem {
   isMissedCall?: boolean;
   hasBlueDot?: boolean;
   isMuted?: boolean;
+  fallbackAvatar?: string;
 }
 
 export interface CallHistoryItem {

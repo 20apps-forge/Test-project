@@ -13,12 +13,13 @@ export function ChatListItem({ chat, isSelected, onSelect }: ChatListItemProps) 
       type="button"
       onClick={() => onSelect(chat.id)}
       aria-current={isSelected ? 'true' : undefined}
-      className={`w-full text-left flex items-center gap-2 xl:gap-3 p-1.5 xl:p-2 rounded-lg cursor-pointer transition-colors relative ${
-        isSelected ? 'bg-fb-active' : 'hover:bg-gray-100'
+      className={`w-full text-left flex items-center gap-2 xl:gap-3 p-1.5 xl:p-2 rounded-xl cursor-pointer transition-colors relative ${
+        isSelected ? 'bg-fb-active' : 'hover:bg-[#f2f2f2]'
       }`}
     >
       <Avatar
         src={chat.avatar}
+        fallbackSrc={chat.fallbackAvatar}
         alt={chat.name}
         size="md"
         isOnline={chat.isUnread}
@@ -27,13 +28,13 @@ export function ChatListItem({ chat, isSelected, onSelect }: ChatListItemProps) 
         <h3
           className={`text-[13px] lg:text-[14px] xl:text-[15px] truncate ${
             chat.isUnread
-              ? 'font-bold text-gray-900'
-              : 'font-medium text-gray-800'
+              ? 'font-semibold text-[#050505]'
+              : 'font-medium text-[#050505]'
           }`}
         >
           {chat.name}
         </h3>
-        <div className="flex items-center text-[11px] lg:text-[12px] xl:text-[13px] text-gray-500 gap-1">
+        <div className="flex items-center text-[11px] lg:text-[12px] xl:text-[13px] text-[#65676b] gap-1">
           <span
             className={`truncate ${
               chat.isMissedCall ? 'text-red-500 font-medium' : ''
@@ -45,7 +46,7 @@ export function ChatListItem({ chat, isSelected, onSelect }: ChatListItemProps) 
         </div>
       </div>
       {chat.hasBlueDot && (
-        <div className="w-2.5 h-2.5 xl:w-3 xl:h-3 bg-blue-600 rounded-full flex-shrink-0 mr-1 xl:mr-2" />
+        <div className="w-2.5 h-2.5 bg-[#0084ff] rounded-full flex-shrink-0 mr-1 xl:mr-1.5" />
       )}
     </button>
   );

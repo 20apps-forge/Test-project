@@ -14,6 +14,9 @@ test('createInitialWorkspaceState defaults to chats view and Ahmed chat id 4', (
   assert.equal(state.activeFilter, 'All');
   assert.equal(state.tasks.length, 3);
   assert.deepEqual(state.openAccordions, []);
+  assert.equal(state.profileConfig.mode, 'default');
+  assert.equal(state.profileConfig.scope, 'direct');
+  assert.equal(state.profileConfig.sourceUsed, 'baseline-default');
 });
 
 test('workspaceReducer adds valid tasks, rejects blank tasks, and cycles statuses', () => {
@@ -130,5 +133,26 @@ test('workspaceReducer manages entry provider routing, popup continue, and suppo
 
   state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
   assert.equal(state.activeView, 'chats');
+});
+
+test('workspaceReducer updates profileConfig via SET_PROFILE_CONFIG without mutating unrelated state', () => {
+  const initial = createInitialWorkspaceState();
+  const next = workspaceReducer(initial, {
+    type: 'SET_PROFILE_CONFIG',
+    profileConfig: {
+      mode: 'auto',
+      scope: 'all',
+      sourceUsed: 'randomuser-api',
+      seed: 4242,
+      updatedAt: '2026-12-01T09:10:00.000Z',
+    },
+  });
+
+  assert.equal(next.profileConfig.mode, 'auto');
+  assert.equal(next.profileConfig.scope, 'all');
+  assert.equal(next.profileConfig.sourceUsed, 'randomuser-api');
+  assert.equal(next.profileConfig.seed, 4242);
+  assert.equal(next.activeChatId, initial.activeChatId);
+  assert.equal(next.tasks.length, initial.tasks.length);
 });
 

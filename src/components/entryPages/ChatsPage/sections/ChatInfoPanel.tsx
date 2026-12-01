@@ -103,31 +103,31 @@ export function ChatInfoPanel({
   return (
     <aside
       aria-label="Chat information"
-      className="hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px] bg-white border-l border-gray-200 flex-col flex-shrink-0 overflow-y-auto"
+      className="hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px] bg-white md:my-2.5 md:mr-2.5 md:rounded-xl md:border md:border-gray-200/75 flex-col flex-shrink-0 overflow-y-auto"
     >
-      <div className="flex flex-col items-center pt-4 pb-2.5 xl:pt-6 xl:pb-4 px-2.5 text-center">
+      <div className="flex flex-col items-center pt-4 pb-2.5 xl:pt-6 xl:pb-3.5 px-2.5 text-center">
         <Avatar
           src={activeChat.avatar}
+          fallbackSrc={activeChat.fallbackAvatar}
           alt={activeChat.name}
           size="xl"
-          className="mb-2 xl:mb-3"
-          imgClassName="shadow-sm"
+          className="mb-2 xl:mb-2.5"
         />
-        <h2 className="text-sm lg:text-base xl:text-lg font-bold text-gray-900 leading-snug break-words w-full">
+        <h2 className="text-sm lg:text-[15px] xl:text-[17px] font-semibold text-[#050505] leading-snug break-words w-full">
           {activeChat.name}
         </h2>
       </div>
 
-      <div className="flex justify-center gap-3 lg:gap-4 xl:gap-6 px-2 xl:px-4 py-1.5 xl:py-2 mb-2 xl:mb-4">
+      <div className="flex justify-center gap-3 lg:gap-4 xl:gap-6 px-2 xl:px-4 py-1.5 xl:py-2 mb-2 xl:mb-3">
         <button
           type="button"
           onClick={() => onToggleAccordion?.('Chat info')}
           className="flex flex-col items-center gap-1 cursor-pointer group"
         >
-          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
-            <User className="w-4 h-4 xl:w-5 xl:h-5" />
+          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-[#e4e6eb] group-hover:bg-[#d8dadf] rounded-full flex items-center justify-center text-[#050505] transition-colors">
+            <User className="w-4 h-4 xl:w-[18px] xl:h-[18px] fill-current" strokeWidth={1.8} />
           </div>
-          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
+          <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
             Profile
           </span>
         </button>
@@ -140,17 +140,17 @@ export function ChatInfoPanel({
           <div
             className={`w-8 h-8 xl:w-9 xl:h-9 rounded-full flex items-center justify-center transition-colors ${
               isMuted
-                ? 'bg-blue-50 text-blue-600'
-                : 'bg-gray-100 group-hover:bg-gray-200 text-gray-800'
+                ? 'bg-blue-50 text-[#0084ff]'
+                : 'bg-[#e4e6eb] group-hover:bg-[#d8dadf] text-[#050505]'
             }`}
           >
             {isMuted ? (
-              <Bell className="w-4 h-4 xl:w-5 xl:h-5" />
+              <BellOff className="w-4 h-4 xl:w-[18px] xl:h-[18px]" strokeWidth={2} />
             ) : (
-              <BellOff className="w-4 h-4 xl:w-5 xl:h-5" />
+              <Bell className="w-4 h-4 xl:w-[18px] xl:h-[18px] fill-current" strokeWidth={1.8} />
             )}
           </div>
-          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
+          <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
             {isMuted ? 'Muted' : 'Mute'}
           </span>
         </button>
@@ -159,10 +159,10 @@ export function ChatInfoPanel({
           onClick={onToggleInChatSearch}
           className="flex flex-col items-center gap-1 cursor-pointer group"
         >
-          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-gray-100 group-hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-800 transition-colors">
-            <Search className="w-4 h-4 xl:w-5 xl:h-5" />
+          <div className="w-8 h-8 xl:w-9 xl:h-9 bg-[#e4e6eb] group-hover:bg-[#d8dadf] rounded-full flex items-center justify-center text-[#050505] transition-colors">
+            <Search className="w-4 h-4 xl:w-[18px] xl:h-[18px]" strokeWidth={2.2} />
           </div>
-          <span className="text-[11px] xl:text-xs font-medium text-gray-600">
+          <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
             Search
           </span>
         </button>

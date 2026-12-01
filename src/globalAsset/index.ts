@@ -31,6 +31,18 @@ export const GLOBAL_ASSET_REGISTRY = {
       basePath: 'src/globalAsset/entryPages/ChatsPage',
       photos: {
         logo: '/src/globalAsset/entryPages/ChatsPage/photos/logo.webp',
+        girl01: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-01.jpg',
+        girl02: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-02.jpg',
+        girl03: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-03.jpg',
+        girl04: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-04.jpg',
+        girl05: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-05.jpg',
+        girl06: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-06.jpg',
+        girl07: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-07.jpg',
+        girl08: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-08.jpg',
+        girl09: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-09.jpg',
+        girl10: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-10.jpg',
+        girl11: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-11.jpg',
+        girl12: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-12.jpg',
       },
       videos: {},
       audio: {},
@@ -66,6 +78,25 @@ export const GLOBAL_ASSET_REGISTRY = {
   entryPages: Record<EntryAssetPageName, PageAssetBundle>;
   trgpages: Record<TrgAssetPageName, PageAssetBundle>;
 };
+
+export const CHATS_LOCAL_AVATAR_POOL: readonly string[] = [
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl01,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl02,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl03,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl04,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl05,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl06,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl07,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl08,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl09,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl10,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl11,
+  GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.girl12,
+] as const;
+
+export function getChatsAvatarPool(): readonly string[] {
+  return CHATS_LOCAL_AVATAR_POOL;
+}
 
 export function getPageAssets(
   scope: 'entryPages',

@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createDatabase } from 'db0';
+import nodeSqlite from 'db0/connectors/node-sqlite';
+import { createSqlStateStore } from '../../src/core/db/sqlStateStore';
 import {
   CloudflarePagesEnv,
   createPagesApiHandler,
   onRequest,
 } from './[[path]]';
+import { createNeonPersistence, type D1DatabaseLike } from './edgeDbAdapter';
 
 function invokePagesFunction(
   handler: PagesFunction<CloudflarePagesEnv>,
@@ -311,3 +317,288 @@ test('Cloudflare Pages Function guards malformed JSON, oversized payloads, inval
   assert.equal(notFoundRes.status, 404);
   assert.equal(((await notFoundRes.json()) as { code: string }).code, 'NOT_FOUND');
 });
+
+function createMockD1Database(): {
+  d1: D1Database;
+  close: () => void;
+} {
+  const builtinSqlite = (
+    process as unknown as {
+      getBuiltinModule?: (id: string) => {
+        DatabaseSync: new (path: string) => {
+          exec: (sql: string) => void;
+          prepare: (sql: string) => {
+            all: (...params: unknown[]) => unknown[];
+            run: (...params: unknown[]) => unknown;
+            get: (...params: unknown[]) => unknown;
+          };
+          close: () => void;
+        };
+      };
+    }
+  ).getBuiltinModule?.('node:sqlite');
+
+  if (!builtinSqlite) {
+    throw new Error('node:sqlite built-in required for D1 unit test');
+  }
+
+  const sqlite = new builtinSqlite.DatabaseSync(':memory:');
+  const d1Like: D1DatabaseLike = {
+    async exec(query: string) {
+      sqlite.exec(query);
+      return { count: 1, duration: 0 };
+    },
+    prepare(query: string) {
+      const stmt = sqlite.prepare(query);
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async all() {
+              return { results: stmt.all(...values) };
+            },
+            async run() {
+              stmt.run(...values);
+              return { success: true };
+            },
+            async first() {
+              return stmt.get(...values) ?? null;
+            },
+          };
+        },
+      };
+    },
+  };
+
+  return {
+    d1: d1Like as unknown as D1Database,
+    close: () => sqlite.close(),
+  };
+}
+
+test('Cloudflare Pages edge files contain zero node: imports and reject invalid Neon URLs', () => {
+  const adapterSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'functions/api/edgeDbAdapter.ts'),
+    'utf8'
+  );
+  const handlerSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'functions/api/[[path]].ts'),
+    'utf8'
+  );
+  assert.doesNotMatch(adapterSource, /from\s+['"]node:|getBuiltinModule/);
+  assert.doesNotMatch(handlerSource, /from\s+['"]node:|getBuiltinModule/);
+
+  assert.throws(
+    () => createNeonPersistence('mysql://user:pass@host/db'),
+    /Invalid DATABASE_URL/
+  );
+  const realNeonStore = createNeonPersistence(
+    'postgresql://user:pass@ep-cool.us-east-2.aws.neon.tech/neondb'
+  );
+  assert.equal(typeof realNeonStore.load, 'function');
+  assert.equal(typeof realNeonStore.save, 'function');
+});
+
+test('Cloudflare Pages Function persists state across isolates via D1 DB binding', async () => {
+  const { d1, close } = createMockD1Database();
+  try {
+    const isolateA = createPagesApiHandler();
+    const isolateB = createPagesApiHandler();
+
+    const healthA = await invokePagesFunction(isolateA, '/api/health', undefined, {
+      DB: d1,
+    });
+    assert.equal(healthA.status, 200);
+    assert.equal(
+      ((await healthA.json()) as { storageMode: string }).storageMode,
+      'cloudflare-d1'
+    );
+
+    const patchRes = await invokePagesFunction(
+      isolateA,
+      '/api/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          routing: { activeEntryPageId: 'instagram-direct' },
+          pages: {
+            'facebook-messenger': {
+              entryPopup: { brandTitle: 'Messenger D1' },
+            },
+            'windows-light-page': {
+              mainDialogPopup: { headline: 'D1 Headline' },
+            },
+          },
+        }),
+      },
+      { DB: d1 }
+    );
+    assert.equal(patchRes.status, 200);
+
+    const msgRes = await invokePagesFunction(
+      isolateA,
+      '/api/chats/4/messages',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Persisted in Cloudflare D1' }),
+      },
+      { DB: d1 }
+    );
+    assert.equal(msgRes.status, 201);
+
+    const taskRes = await invokePagesFunction(
+      isolateA,
+      '/api/workspace/tasks',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'D1 Edge Task', linkedChatId: 4 }),
+      },
+      { DB: d1 }
+    );
+    assert.equal(taskRes.status, 201);
+
+    // Separate Worker isolate B reads from same D1 database
+    const configBRes = await invokePagesFunction(isolateB, '/api/config', undefined, {
+      DB: d1,
+    });
+    const configB = (await configBRes.json()) as {
+      config: {
+        routing: { activeEntryPageId: string };
+        pages: {
+          'facebook-messenger': { entryPopup: { brandTitle: string } };
+          'windows-light-page': { mainDialogPopup: { headline: string } };
+        };
+      };
+    };
+    assert.equal(configB.config.routing.activeEntryPageId, 'instagram-direct');
+    assert.equal(
+      configB.config.pages['facebook-messenger'].entryPopup.brandTitle,
+      'Messenger D1'
+    );
+    assert.equal(
+      configB.config.pages['windows-light-page'].mainDialogPopup.headline,
+      'D1 Headline'
+    );
+
+    const msgsBRes = await invokePagesFunction(
+      isolateB,
+      '/api/chats/4/messages',
+      undefined,
+      { DB: d1 }
+    );
+    const msgsB = (await msgsBRes.json()) as { items: Array<{ text?: string }> };
+    assert.equal(
+      msgsB.items[msgsB.items.length - 1]?.text,
+      'Persisted in Cloudflare D1'
+    );
+
+    const tasksBRes = await invokePagesFunction(
+      isolateB,
+      '/api/workspace/tasks',
+      undefined,
+      { DB: d1 }
+    );
+    const tasksB = (await tasksBRes.json()) as { tasks: Array<{ title: string }> };
+    assert.equal(tasksB.tasks[0]?.title, 'D1 Edge Task');
+  } finally {
+    close();
+  }
+});
+
+test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> memory precedence and survives SQL outage', async () => {
+  const { d1, close } = createMockD1Database();
+  const backingNeonDb = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const neonStore = createSqlStateStore(backingNeonDb, { dialect: 'postgresql' });
+  const sharedKv = createMockKvNamespace();
+
+  try {
+    const handler = createPagesApiHandler({
+      createNeonPersistenceOverride: () => neonStore,
+    });
+    const neonUrl = 'postgresql://user:pass@ep-demo.us-east-2.aws.neon.tech/neondb';
+
+    // 1. DB + DATABASE_URL + APP_STATE_KV present -> D1 wins
+    const d1First = await invokePagesFunction(handler, '/api/health', undefined, {
+      DB: d1,
+      DATABASE_URL: neonUrl,
+      APP_STATE_KV: sharedKv,
+    });
+    assert.equal(((await d1First.json()) as { storageMode: string }).storageMode, 'cloudflare-d1');
+
+    // 2. DATABASE_URL + APP_STATE_KV present (no D1) -> Neon Postgres wins
+    const neonSecond = await invokePagesFunction(handler, '/api/health', undefined, {
+      DATABASE_URL: neonUrl,
+      APP_STATE_KV: sharedKv,
+    });
+    assert.equal(((await neonSecond.json()) as { storageMode: string }).storageMode, 'postgresql');
+
+    const neonSaveRes = await invokePagesFunction(
+      handler,
+      '/api/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ popup: { continueLabel: 'Continue Neon' } }),
+      },
+      { DATABASE_URL: neonUrl }
+    );
+    assert.equal(neonSaveRes.status, 200);
+
+    const neonIsolateB = createPagesApiHandler({
+      createNeonPersistenceOverride: () => neonStore,
+    });
+    const neonReloadRes = await invokePagesFunction(
+      neonIsolateB,
+      '/api/config',
+      undefined,
+      { DATABASE_URL: neonUrl }
+    );
+    const neonReloadJson = (await neonReloadRes.json()) as {
+      config: { popup: { continueLabel: string } };
+    };
+    assert.equal(neonReloadJson.config.popup.continueLabel, 'Continue Neon');
+
+    // 3. Invalid DATABASE_URL falls through cleanly to APP_STATE_KV -> memory
+    const kvFallback = await invokePagesFunction(handler, '/api/health', undefined, {
+      DATABASE_URL: 'invalid://url',
+      APP_STATE_KV: sharedKv,
+    });
+    assert.equal(((await kvFallback.json()) as { storageMode: string }).storageMode, 'cloudflare-kv');
+
+    // 4. Failing D1 binding still serves baseline APIs cleanly without 500/1101 crash
+    const brokenD1 = {
+      async exec() {
+        throw new Error('D1 exec outage');
+      },
+      prepare() {
+        throw new Error('D1 prepare outage');
+      },
+    } as unknown as D1Database;
+
+    const outageChatsRes = await invokePagesFunction(
+      createPagesApiHandler(),
+      '/api/chats',
+      undefined,
+      { DB: brokenD1 }
+    );
+    assert.equal(outageChatsRes.status, 200);
+
+    const outageMsgRes = await invokePagesFunction(
+      createPagesApiHandler(),
+      '/api/chats/4/messages',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Resilient during D1 outage' }),
+      },
+      { DB: brokenD1 }
+    );
+    assert.equal(outageMsgRes.status, 201);
+  } finally {
+    close();
+    await backingNeonDb.dispose();
+  }
+});
+

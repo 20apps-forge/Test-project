@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { CreateApiAppOptions, createApiApp } from './server';
+import { resolveNodePersistence } from './src/core/db/nodeDbAdapter';
 
 async function withServer(
   run: (baseUrl: string) => Promise<void>,
@@ -18,6 +22,12 @@ async function withServer(
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve()))
     );
+    const dispose = app.locals.disposePersistence as
+      | (() => Promise<void>)
+      | undefined;
+    if (dispose) {
+      await dispose();
+    }
   }
 }
 
@@ -426,3 +436,241 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
     assert.equal(((await badEmptyFieldRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
   });
 });
+
+test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQLITE_PATH', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'messenger-node-sqlite-'));
+  const sqliteFile = path.join(tempRoot, 'nested', 'messenger.sqlite');
+
+  let transformedChat4Name = '';
+  let createdTaskId = 0;
+
+  try {
+    // 1. First server boot: mutate config (including pages), messages, tasks, and profiles
+    await withServer(
+      async (baseUrl) => {
+        const healthRes = await fetch(`${baseUrl}/api/health`);
+        assert.equal(healthRes.status, 200);
+        const healthJson = (await healthRes.json()) as {
+          ok: boolean;
+          runtime: string;
+          storageMode: string;
+        };
+        assert.equal(healthJson.ok, true);
+        assert.equal(healthJson.runtime, 'express-node');
+        assert.equal(healthJson.storageMode, 'sqlite');
+
+        const patchRes = await fetch(`${baseUrl}/api/config`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            routing: { activeEntryPageId: 'instagram-direct' },
+            pages: {
+              'facebook-messenger': {
+                entryPopup: { brandTitle: 'Messenger SQLite' },
+              },
+              'support-center': {
+                trgPopups: { 'ticket-confirm': { title: 'Save To SQLite?' } },
+              },
+            },
+          }),
+        });
+        assert.equal(patchRes.status, 200);
+
+        const msgRes = await fetch(`${baseUrl}/api/chats/4/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: 'SQLite restart verification message' }),
+        });
+        assert.equal(msgRes.status, 201);
+
+        const taskRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Persist SQLite Task', linkedChatId: 4 }),
+        });
+        assert.equal(taskRes.status, 201);
+        const taskJson = (await taskRes.json()) as { task: { id: number } };
+        createdTaskId = taskJson.task.id;
+
+        const patchTaskRes = await fetch(
+          `${baseUrl}/api/workspace/tasks/${createdTaskId}`,
+          { method: 'PATCH' }
+        );
+        assert.equal(patchTaskRes.status, 200);
+
+        const profileRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 404 }),
+        });
+        assert.equal(profileRes.status, 200);
+        const profileJson = (await profileRes.json()) as {
+          chats: Array<{ id: number; name: string }>;
+        };
+        transformedChat4Name =
+          profileJson.chats.find((c) => c.id === 4)?.name ?? '';
+        assert.ok(transformedChat4Name.length > 0);
+      },
+      { dbDriver: 'sqlite', sqlitePath: sqliteFile }
+    );
+
+    assert.equal(fs.existsSync(sqliteFile), true);
+
+    // 2. Second server boot reading env config from scratch on the same SQLite file
+    await withServer(
+      async (baseUrl) => {
+        const healthRes = await fetch(`${baseUrl}/api/health`);
+        const healthJson = (await healthRes.json()) as { storageMode: string };
+        assert.equal(healthJson.storageMode, 'sqlite');
+
+        const configRes = await fetch(`${baseUrl}/api/config`);
+        assert.equal(configRes.status, 200);
+        const configJson = (await configRes.json()) as {
+          config: {
+            routing: { activeEntryPageId: string };
+            pages: {
+              'facebook-messenger': { entryPopup: { brandTitle: string; acceptLabel: string } };
+              'support-center': { trgPopups: { 'ticket-confirm': { title: string } } };
+            };
+          };
+        };
+        assert.equal(configJson.config.routing.activeEntryPageId, 'instagram-direct');
+        assert.equal(
+          configJson.config.pages['facebook-messenger'].entryPopup.brandTitle,
+          'Messenger SQLite'
+        );
+        assert.equal(
+          configJson.config.pages['facebook-messenger'].entryPopup.acceptLabel,
+          'Accept'
+        );
+        assert.equal(
+          configJson.config.pages['support-center'].trgPopups['ticket-confirm'].title,
+          'Save To SQLite?'
+        );
+
+        const msgRes = await fetch(`${baseUrl}/api/chats/4/messages`);
+        const msgJson = (await msgRes.json()) as {
+          items: Array<{ text?: string }>;
+        };
+        assert.equal(
+          msgJson.items[msgJson.items.length - 1]?.text,
+          'SQLite restart verification message'
+        );
+
+        const chatsRes = await fetch(`${baseUrl}/api/chats`);
+        const chatsJson = (await chatsRes.json()) as {
+          chats: Array<{ id: number; name: string }>;
+          profileConfig: { mode: string; seed: number };
+        };
+        assert.equal(chatsJson.profileConfig.mode, 'builtin');
+        assert.equal(chatsJson.profileConfig.seed, 404);
+        assert.equal(
+          chatsJson.chats.find((c) => c.id === 4)?.name,
+          transformedChat4Name
+        );
+
+        const tasksRes = await fetch(`${baseUrl}/api/workspace/tasks`);
+        const tasksJson = (await tasksRes.json()) as {
+          tasks: Array<{ id: number; title: string; status: string }>;
+        };
+        const persistedTask = tasksJson.tasks.find((t) => t.id === createdTaskId);
+        assert.equal(persistedTask?.title, 'Persist SQLite Task');
+        assert.equal(persistedTask?.status, 'in_progress');
+
+        const badConfigRes = await fetch(`${baseUrl}/api/config`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pages: { 'nonexistent-page': { entryPopup: { brandTitle: 'Bad' } } },
+          }),
+        });
+        assert.equal(badConfigRes.status, 400);
+        assert.equal(
+          ((await badConfigRes.json()) as { code: string }).code,
+          'INVALID_APP_CONFIG'
+        );
+      },
+      {
+        env: {
+          DB_DRIVER: 'sqlite',
+          SQLITE_PATH: sqliteFile,
+        },
+      }
+    );
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('resolveNodePersistence selects sqlite/postgresql/neon/memory safely and rejects invalid configs', async () => {
+  const mem = resolveNodePersistence({ env: {} });
+  assert.equal(mem.driver, 'memory');
+  assert.equal(mem.storageLabel, 'memory');
+  assert.equal(mem.persistence, undefined);
+  await mem.dispose();
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'messenger-adapter-'));
+  try {
+    const sqliteAuto = resolveNodePersistence({
+      env: { SQLITE_PATH: path.join(tempRoot, 'auto.sqlite') },
+    });
+    assert.equal(sqliteAuto.driver, 'sqlite');
+    assert.equal(sqliteAuto.storageLabel, 'sqlite');
+    assert.ok(sqliteAuto.persistence);
+    await sqliteAuto.dispose();
+
+    const forcedMemory = resolveNodePersistence({
+      env: {
+        DB_DRIVER: 'memory',
+        SQLITE_PATH: path.join(tempRoot, 'ignored.sqlite'),
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+      },
+    });
+    assert.equal(forcedMemory.driver, 'memory');
+    assert.equal(forcedMemory.storageLabel, 'memory');
+    assert.equal(forcedMemory.persistence, undefined);
+    await forcedMemory.dispose();
+
+    const pgAuto = resolveNodePersistence({
+      env: {
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/messenger_clone',
+        PG_SSL: 'require',
+      },
+    });
+    assert.equal(pgAuto.driver, 'postgresql');
+    assert.equal(pgAuto.storageLabel, 'postgresql');
+    assert.ok(pgAuto.persistence);
+    await pgAuto.dispose();
+
+    const neonExplicit = resolveNodePersistence({
+      env: {
+        DB_DRIVER: 'neon',
+        DATABASE_URL: 'postgresql://user:pass@ep-demo.us-east-2.aws.neon.tech/neondb',
+      },
+    });
+    assert.equal(neonExplicit.driver, 'neon');
+    assert.equal(neonExplicit.storageLabel, 'postgresql');
+    assert.ok(neonExplicit.persistence);
+    await neonExplicit.dispose();
+
+    assert.throws(
+      () => resolveNodePersistence({ env: { DB_DRIVER: 'invalid-driver' } }),
+      /Unsupported DB_DRIVER/
+    );
+    assert.throws(
+      () => resolveNodePersistence({ env: { DB_DRIVER: 'postgresql' } }),
+      /requires DATABASE_URL/
+    );
+    assert.throws(
+      () => resolveNodePersistence({ env: { DB_DRIVER: 'neon' } }),
+      /requires DATABASE_URL/
+    );
+    assert.throws(
+      () => resolveNodePersistence({ env: { DATABASE_URL: 'mysql://localhost/db' } }),
+      /Unsupported DATABASE_URL scheme/
+    );
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+

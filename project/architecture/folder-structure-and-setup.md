@@ -5,25 +5,26 @@
 - `/` (Root)
   - `README.md` — GitHub & SEO-friendly project overview, quick start, feature matrix, and documentation links.
   - `LICENSE` — Open-source MIT License.
-  - `server.ts` — Single-origin Node.js HTTP + Express adapter delegating `/api/*` to shared `createApiEngine` + `vite.middlewares` in dev or `dist/` static files in production on port `3000`.
-  - `server.test.ts` — HTTP integration tests (`10` tests) for `/api/health` (`GET` & `HEAD`), `OPTIONS`, `/api/config` (`pages` persistence & `400` validation), `/api/chats`, `/api/chats/:id/messages`, `/api/chats/:id/read`, `/api/chats/:id/mute`, `/api/workspace/tasks`, and JSON validation/404 handling.
-  - `wrangler.toml` — Cloudflare Pages config (`pages_build_output_dir = "dist"`, `compatibility_date = "2026-11-29"`, commented optional `[[kv_namespaces]]` `APP_STATE_KV` binding guide).
+  - `server.ts` — Single-origin Node.js HTTP + Express adapter delegating `/api/*` to shared `createApiEngine` + `resolveNodePersistence()` + `vite.middlewares` in dev or `dist/` static files in production on port `3000`.
+  - `server.test.ts` — HTTP & SQL integration tests (`11` tests) for `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS`, `/api/config` (`pages` persistence & `400` validation), `/api/chats`, `/api/chats/:id/messages`, `/api/chats/:id/read`, `/api/chats/:id/mute`, `/api/workspace/tasks`, `resolveNodePersistence()`, cold-restart SQLite persistence, and JSON validation/404 handling.
+  - `wrangler.toml` — Cloudflare Pages config (`pages_build_output_dir = "dist"`, `compatibility_date = "2026-11-29"`, commented optional `[[d1_databases]]` `DB` & `[[kv_namespaces]]` `APP_STATE_KV` binding guides).
   - `.nvmrc` & `.node-version` — Pinned Node.js `22.12.0` runtime alignment for CI/local tooling.
-  - `package.json`, `package-lock.json`, & `bun.lock` — Scripts (`dev`, `start`, `build`, `preview`, `clean`, `lint`, `lint:app`, `lint:functions`, `test`, `cf:build`, `cf:dev`, `cf:deploy`), `engines.node: >=22.12.0`, and dual npm/Bun CI lockfiles.
+  - `package.json`, `package-lock.json`, & `bun.lock` — Scripts (`dev`, `start`, `build`, `preview`, `clean`, `lint`, `lint:app`, `lint:functions`, `test`, `cf:build`, `cf:dev`, `cf:deploy`), `engines.node: >=22.12.0`, `db0`/`pg`/`@neondatabase/serverless`, and dual npm/Bun CI lockfiles.
   - `vite.config.ts` — Vite 8 React + `@tailwindcss/vite` config + deployable `src/assets` copy hook + `dist/assets/aistudio` cleanup + vendor chunk splitting.
   - `tsconfig.json` — TypeScript `ES2022` bundler config excluding `functions/` and `.wrangler/` (`noEmit: true`).
   - `index.html` — Root HTML document (`Messenger Clone`, OpenGraph & Twitter meta tags) loading `/src/main.tsx`.
   - `metadata.json` — Applet metadata (`name: "Messenger Clone"`).
-  - `.env.example` — Documents optional local `PORT=3000` (no secrets committed).
+  - `.env.example` — Documents optional local `PORT=3000` and Node DB settings (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`, `PG_SSL`) with no secrets committed.
   - `AGENTS.md` — Mandatory rules for `notes/`, `project/`, `docs/`, `README.md`, and `MANIFEST.md`.
   - `docs/` — Universal Developer Documentation Suite (`getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`, `coverage-and-qa-report.md`).
   - `project/` — Permanent engineering architecture, module inventory, and changelog reference.
-  - `notes/` — Development-time baseline freezes, audits, roadmaps (`CLOUDFLARE-PRODUCTION-UPDATE/`, `PAGE-CONFIG-UPDATE/`), and phase logs.
+  - `notes/` — Development-time baseline freezes, audits, roadmaps (`CLOUDFLARE-PRODUCTION-UPDATE/`, `PAGE-CONFIG-UPDATE/`, `DATABASE-UPDATE/`), and phase logs.
 - `functions/` (Cloudflare Pages Functions)
   - `tsconfig.json` — Isolated TypeScript config with `@cloudflare/workers-types` and `jsx: "react-jsx"` (`noEmit: true`).
-  - `api/[[path]].ts` — Catch-all Cloudflare Pages `/api/*` adapter (`onRequest`, `createPagesApiHandler`) supporting optional `APP_STATE_KV` cross-isolate persistence with automatic memory fallback.
+  - `api/[[path]].ts` — Catch-all Cloudflare Pages `/api/*` adapter (`onRequest`, `createPagesApiHandler`) resolving `DB -> DATABASE_URL -> APP_STATE_KV -> memory`.
+  - `api/edgeDbAdapter.ts` — Zero-Node `db0` Edge adapter (`createD1Persistence`, `createNeonPersistence`, `isD1DatabaseLike`, `isValidPostgresConnectionUrl`).
   - `api/kvStateStore.ts` — Safe KV persistence adapter (`createKvStateStore`, `isKvNamespaceLike`) with `try/catch` guards and shape validation.
-  - `api/cloudflareApi.test.ts` — Pages Function API test suite (`4` tests) covering `OPTIONS`, `HEAD /api/health`, `storageMode`, cross-isolate `APP_STATE_KV` state persistence (`pages`), and corrupt/throwing KV degradation.
+  - `api/cloudflareApi.test.ts` — Pages Function API test suite (`7` tests) covering `OPTIONS`, `HEAD /api/health`, `storageMode`, cross-isolate D1 SQL & `APP_STATE_KV` state persistence (`pages`), Neon/KV precedence, and corrupt/throwing DB/KV degradation.
 - `public/`
   - `_routes.json` — Cloudflare Pages routing (`include: ["/api/*"]`, `exclude: []`).
   - `_headers` — Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and `Cache-Control` rules for static/API assets.
@@ -36,7 +37,7 @@
   - `components/shared/` — Cross-page resilience wrappers (`ErrorBoundary.tsx`, `index.ts`).
   - `components/entryPages/` — Page-isolated UI/layout/sections (`ChatsPage/{layout,sections,ui,entryPopup.tsx,page.config.tsx}`, `InstagramEntryPage/{layout,sections,ui,entryPopup.tsx,page.config.tsx}`, `WorkspacePage/{layout,sections,ui,entryPopup.tsx,page.config.tsx}`, `index.ts`).
   - `components/trgpages/` — Page-isolated target components (`SupportPage/{layout,sections,ui,trgPopup.tsx,trgPopup.test.ts,page.config.tsx}`, `windowsLight/{backgroundResolver.ts,trgPopup.tsx,sections/,page.config.tsx,windowsLight.test.ts}`, `index.ts`) + `components/pageConfig.test.ts`.
-  - `core/` — Client/shared engine (`apiEngine.ts`, `apiClient.ts`, `config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`).
+  - `core/` — Client/shared engine & SQL persistence (`apiEngine.ts`, `db/{schema,sqlStateStore,nodeDbAdapter,sqlStateStore.test}.ts`, `apiClient.ts`, `config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`).
   - `data/` — Conversation & timeline datasets, selectors, and pure USA girls profile generator (`mockChats.ts`, `mockChats.test.ts`, `profileGenerator.ts`, `profileGenerator.test.ts`).
   - `entryPages/` — Provider entry surfaces + Workspace Control (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`).
   - `trgpages/` — Target UI views (`SupportPage.tsx`, `windowsLight.tsx`, `index.ts`).
@@ -54,6 +55,6 @@
 | `npm run build` | `vite build` | `/package.json` line 12 | Bundles frontend React app into `dist/`. |
 | `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 11 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
 | `npm run lint` | `tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit` | `/package.json` lines 15–17 | Runs strict TypeScript typechecking across app and Cloudflare `functions/`. |
-| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts'` | `/package.json` line 18 | Executes all `12` `.test.ts` unit, HTTP, and Cloudflare Worker test suites (`50` tests). |
+| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts'` | `/package.json` line 18 | Executes all `13` `.test.ts` unit, SQL, HTTP, and Cloudflare Worker test suites (`58` tests). |
 | `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | `/package.json` line 19 | Produces production `dist/` assets + zero-Node Cloudflare Worker bundle. |
 | `npm run cf:dev` | `wrangler pages dev dist` | `/package.json` line 20 | Runs local Cloudflare Pages + Functions preview against `dist/`. |

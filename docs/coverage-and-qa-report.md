@@ -10,7 +10,7 @@ This report records the exact source-to-documentation verification performed acr
 - **Distribution Model:** Source repository & Cloudflare Pages / Node.js deployment (`"private": true` in `package.json`; not published to npm).
 - **Audited Source & Config Scope:**
   - Root configs: `package.json`, `bun.lock`, `tsconfig.json`, `vite.config.ts`, `wrangler.toml`, `.nvmrc`, `.node-version`, `.env.example`, `.gitignore`, `index.html`, `metadata.json`, `AGENTS.md`.
-  - Backend & Edge: `server.ts`, `server.test.ts`, `functions/tsconfig.json`, `functions/api/[[path]].ts`, `functions/api/cloudflareApi.test.ts`.
+  - Backend & Edge: `server.ts`, `server.test.ts`, `src/core/db/{schema,sqlStateStore,nodeDbAdapter}.ts`, `functions/tsconfig.json`, `functions/api/{[[path]],edgeDbAdapter,kvStateStore,cloudflareApi.test}.ts`.
   - Application Core & Routing: `src/main.tsx`, `src/App.tsx`, `src/App.Config.ts`, `src/index.css`, `src/core/*`, `src/data/*`, `src/globalAsset/index.ts`, `src/runner/*`, `src/trgCore/*`, `src/entryPages/*`, `src/trgpages/*`, `src/components/**`.
 
 ---
@@ -19,10 +19,11 @@ This report records the exact source-to-documentation verification performed acr
 
 | Area / Module | Exported Symbols / Endpoints Verified | Primary Reference Doc |
 | :--- | :--- | :--- |
-| Global Config (`src/App.Config.ts`) | `APP_CONFIG_SCHEMA_VERSION`, `ENTRY_PAGE_IDS`, `PROVIDER_ENTRY_PAGE_IDS`, `TRG_PAGE_IDS`, `TRG_ROUTE_IDS`, `SITE_CONFIG`, `ROUTING_CONFIG`, `POPUP_CONFIG`, `PROFILE_CONFIG_DEFAULTS`, `GLOBAL_APP_CONFIG`, validators & mergers, all config types | [`reference/configuration.md`](./reference/configuration.md), [`api/functions.md`](./api/functions.md), [`api/types.md`](./api/types.md) |
-| Web Standard API Engine (`src/core/apiEngine.ts`) | `createApiEngine`, `ApiEngine`, `CreateApiEngineOptions`, `ApiErrorBody`, `ServerThreadItem`, 11 route/method handlers | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), [`api/functions.md`](./api/functions.md) |
+| Global Config (`src/App.Config.ts`) | `APP_CONFIG_SCHEMA_VERSION`, `ENTRY_PAGE_IDS`, `PROVIDER_ENTRY_PAGE_IDS`, `TRG_PAGE_IDS`, `TRG_ROUTE_IDS`, `SITE_CONFIG`, `ROUTING_CONFIG`, `POPUP_CONFIG`, `PROFILE_CONFIG_DEFAULTS`, `PAGES_CONFIG`, `GLOBAL_APP_CONFIG`, validators & mergers, all config types | [`reference/configuration.md`](./reference/configuration.md), [`api/functions.md`](./api/functions.md), [`api/types.md`](./api/types.md) |
+| Web Standard API Engine (`src/core/apiEngine.ts`) | `createApiEngine`, `ApiEngine`, `ApiIncomingRequest`, `ApiStorageMode`, `ApiEngineStateSnapshot`, `ApiStatePersistence`, `CreateApiEngineOptions`, `ApiErrorBody`, `ServerThreadItem` | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), [`api/functions.md`](./api/functions.md) |
+| Multi-DB Layer (`src/core/db/*`) | `SCHEMA_STATEMENTS`, `createSqlStateStore` (zero-Node `db0` SQLite/PostgreSQL/D1 store), `resolveNodePersistence` (`node:sqlite`, `pg`, `neon`, `memory`) | [`guides/integration.md`](./guides/integration.md), [`api/modules.md`](./api/modules.md) |
 | Node.js Express Adapter (`server.ts`) | `createApiApp`, `startServer`, `CreateApiAppOptions`, `ApiErrorBody`, `ServerThreadItem` | [`api/modules.md`](./api/modules.md), [`guides/integration.md`](./guides/integration.md) |
-| Cloudflare Pages Function (`functions/api/[[path]].ts`) | `onRequest`, `createPagesApiHandler`, `CloudflarePagesEnv` + `wrangler.toml`, `public/_routes.json`, `public/_headers` | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), [`guides/integration.md`](./guides/integration.md) |
+| Cloudflare Pages Function (`functions/api/*`) | `onRequest`, `createPagesApiHandler`, `CloudflarePagesEnv`, `createD1Persistence`, `createNeonPersistence`, `createKvStateStore`, `wrangler.toml`, `public/_routes.json`, `public/_headers` | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), [`guides/integration.md`](./guides/integration.md) |
 | Typed Client SDK (`src/core/apiClient.ts`) | `ApiResult<T>`, 11 client request functions (`8000ms` timeout) | [`api/functions.md`](./api/functions.md), [`guides/basic-usage.md`](./guides/basic-usage.md) |
 | State Store & Config (`src/core/config.ts`, `keyboard.ts`, `workspaceStore.ts`) | `APP_CONFIG`, `INITIAL_WORKSPACE_TASKS`, `resolveEscapeAction`, `createInitialWorkspaceState`, `workspaceReducer`, 28 `WorkspaceAction` variants | [`api/functions.md`](./api/functions.md), [`architecture/execution-flow.md`](./architecture/execution-flow.md) |
 | Data & Profile Engine (`src/data/mockChats.ts`, `profileGenerator.ts`) | `CHAT_LIST`, `CALL_HISTORY`, `THREAD_ITEMS_BY_CHAT_ID`, `ACCORDION_TITLES`, `filterChats`, `getActiveChat`, `getThreadItems`, `generateUsaGirlIdentities`, `parseRandomUserResults`, `mergeIdentitiesWithBuiltinFallback`, `applyProfilesToChats`, `restoreDefaultChatProfiles`, `normalizeSeed`, `shouldTransformChat`, `createDefaultProfileConfig` | [`api/functions.md`](./api/functions.md), [`architecture/internal-systems.md`](./architecture/internal-systems.md) |
@@ -36,9 +37,9 @@ This report records the exact source-to-documentation verification performed acr
 ## 3. Existing Documentation Mismatches Corrected
 
 1. **Outdated End-User Scope Replaced:** Previous `docs/` files (`docs/settings/`, `docs/workflows/`, `docs/guides/dashboard.md`, etc.) documented UI end-user steps rather than developer APIs and architecture. Replaced with a complete Developer Documentation Suite while keeping `README.md` + `MANIFEST.md` in every directory per `/AGENTS.md`.
-2. **Test Command & Count Updated:** Previous `docs/getting-started/installation.md` omitted 6 test files (`App.Config.test.ts`, `profileGenerator.test.ts`, `globalAsset.test.ts`, `SupportPage/trgPopup.test.ts`, `windowsLight.test.ts`, `functions/api/cloudflareApi.test.ts`). Updated to `npm test` covering **41 / 41** tests across **11** test files.
-3. **Cloudflare Pages & Functions Added:** Documented `src/core/apiEngine.ts`, `functions/api/[[path]].ts`, `wrangler.toml`, `public/_routes.json`, `public/_headers`, `.nvmrc`/`.node-version` (`22`), `npm run cf:build`, and `npm run lint:functions`.
-4. **Dependency & Script Accuracy Updated:** Reconciled `package.json` (`engines.node >= 22.12.0`, `bun.lock`, `ws >= 8.23.0` override, removal of unused `@google/genai`/`motion`/`autoprefixer`/`esbuild`, and `vite.config.ts` asset filtering).
+2. **Test Command & Count Updated:** Covers `npm test` running **58 / 58** tests across **13** test files (including `App.Config.test.ts`, `pageConfig.test.ts`, `sqlStateStore.test.ts`, `server.test.ts`, and `functions/api/cloudflareApi.test.ts`).
+3. **Multi-DB & Cloudflare Pages Support Added:** Documented `db0` multi-database SQL persistence (`SQLite`, `PostgreSQL`, `Neon`, `Cloudflare D1`), `APP_STATE_KV`, `wrangler.toml`, `.env.example`, `npm run cf:build`, and `npm run lint:functions`.
+4. **Dependency & Script Accuracy Updated:** Reconciled `package.json`, `package-lock.json`, and `bun.lock` (`engines.node >= 22.12.0`, `db0`, `pg`, `@neondatabase/serverless`, `ws >= 8.23.0` override, and `vite.config.ts` asset filtering).
 
 ---
 
@@ -47,17 +48,17 @@ This report records the exact source-to-documentation verification performed acr
 | Check / Example | Execution Command | Verified Result |
 | :--- | :--- | :--- |
 | TypeScript Dual Lint | `npm run lint` | Passed (`0` errors in root app + `functions/tsconfig.json`) |
-| Full Test Suite | `npm test` | Passed (`41 / 41` tests across `11` files) |
-| Cloudflare Pages Build | `npm run cf:build` | Passed (`vite build` `22` files in `dist/`; Worker `61,623 B`, `0` `node:` imports) |
-| Frozen Lockfile & Security | `bun install --frozen-lockfile --dry-run && bun audit` | Passed (`0` vulnerabilities across `291` packages) |
-| Programmatic `createApiEngine` + Config/Reducer/Bg Examples | `npx --yes tsx -e ...` | Passed (`EX1_HEALTH: 200 true docs-verification`, `EX1_PROF: 200 randomuser-api Ava Brooks`, `EX2_REDUCER: support windows-light false`) |
+| Full Test Suite | `npm test` | Passed (`58 / 58` tests across `13` files) |
+| Cloudflare Pages Build | `npm run cf:build` | Passed (`vite build` `22` files in `dist/`; Worker `~358 kB`, `0` `node:` imports, `0` React leaks) |
+| Frozen Lockfile & Security | `bun install --frozen-lockfile --dry-run && npm ci --dry-run && bun audit` | Passed (`0` vulnerabilities) |
+| Live Dual-Runtime E2E | Express (`DB_DRIVER=sqlite`) + `wrangler pages dev dist --d1 DB=messenger-db` | Passed cross-restart config/task persistence & `0` console errors |
 
 ---
 
 ## 5. Unverified Areas & Architectural Limitations
 
-- **Live Remote Cloudflare Pages Deployment (`wrangler pages deploy`):** Local Worker compilation (`wrangler pages functions build`) and direct compiled Worker `fetch()` invocation succeeded, whereas deploying to an external Cloudflare account (`npm run cf:deploy`) was **not** executed because no Cloudflare API credentials are configured in this sandbox.
-- **Volatile In-Memory State:** `createApiEngine()` stores chats, messages, tasks, `profileConfig`, and runtime `appConfig` in process/isolate memory; no persistent database (SQLite/PostgreSQL/Cloudflare D1/KV) is connected yet.
-- **No HTTP Authentication / CORS Headers:** `/api/*` endpoints assume same-origin browser deployment and implement no user auth tokens or CORS preflight headers.
+- **Live Remote Cloudflare Pages Deployment (`wrangler pages deploy`):** Local Worker compilation (`wrangler pages functions build`) and local `wrangler pages dev dist` (including `--d1 DB=messenger-db`) passed, whereas deploying to an external Cloudflare account (`npm run cf:deploy`) was **not** executed because no Cloudflare API credentials are configured in this sandbox.
+- **No Built-In HTTP Authentication / Per-User ACLs:** `/api/*` endpoints assume trusted/same-origin deployment and do not enforce per-user authentication tokens or RBAC.
+- **Optional Persistence Opt-In:** When zero database env vars or Cloudflare bindings are supplied, `createApiEngine()` defaults safely to volatile `memory` mode until `.env` (`DB_DRIVER` / `SQLITE_PATH` / `DATABASE_URL`) or Cloudflare bindings (`DB` / `DATABASE_URL` / `APP_STATE_KV`) are configured.
 - **No In-App Browser URL History Sync:** `?entry=...&trg=...&view=...` overrides are read at boot, but in-app navigation mutates React reducer state without calling `window.history.pushState`.
 - **No Git Repository Metadata / CI Pipeline:** `.git/` and `.github/workflows/` are not present in this workspace.

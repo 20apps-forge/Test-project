@@ -7,18 +7,18 @@
 ![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-Ready-F38020)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC)
 
-An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cloudflare Pages Functions** full-stack web application for multi-channel team messaging, configurable entry/target routing, customer support workflows, and follow-up task management. Runs identically on a local Node.js Express server (`port 3000`) and Cloudflare Pages & Functions (in-memory zero-config by default, or cross-isolate persistent via optional `APP_STATE_KV`).
+An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cloudflare Pages Functions** full-stack web application for multi-channel team messaging, configurable entry/target routing, customer support workflows, and follow-up task management. Runs identically on a local/VPS/cPanel Node.js Express server (`port 3000`, supporting built-in zero-compile `node:sqlite`, PostgreSQL, Neon, or memory fallback) and Cloudflare Pages & Functions (`Cloudflare D1`, `Neon PostgreSQL`, optional `APP_STATE_KV`, or zero-config `memory` fallback).
 
 ---
 
 ## Key Features
 
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
-- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
+- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`: `sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, or `memory`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
 - **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, and 2 notice models).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
-- **Dual Backend Runtimes (`src/core/apiEngine.ts`, `server.ts`, `functions/api/[[path]].ts`):** Shared zero-Node Web Standard API engine powering both Express (`0.0.0.0:3000`) and Cloudflare Pages Functions (with optional `APP_STATE_KV` persistence via `functions/api/kvStateStore.ts`).
-- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **50 automated unit, HTTP, and Worker tests across 12 suites**.
+- **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, `PostgreSQL`, `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **58 automated unit, SQL, HTTP, and Worker tests across 13 suites**.
 
 ---
 
@@ -33,7 +33,7 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 npm install
 npm run dev
 ```
-The Express + Vite server listens on `http://localhost:3000`. Verify health status at:
+The Express + Vite server listens on `http://localhost:3000`. Configure optional Node persistence in `.env` (see `.env.example`: `DB_DRIVER=sqlite|postgresql|neon|memory`, `SQLITE_PATH=./data/messenger.sqlite`, `DATABASE_URL=...`). Verify health and active storage mode at:
 ```bash
 curl http://localhost:3000/api/health
 ```
@@ -43,7 +43,7 @@ curl http://localhost:3000/api/health
 npm run cf:build
 npm run cf:dev
 ```
-Production static assets emit cleanly to `dist/` and zero-Node Workers compile via Wrangler from `functions/api/[[path]].ts`. To enable optional persistent KV state on Cloudflare Pages, bind `APP_STATE_KV` in `wrangler.toml` or the Cloudflare Dashboard.
+Production static assets emit cleanly to `dist/` and zero-Node Workers compile via Wrangler from `functions/api/[[path]].ts`. On Cloudflare Pages, persistence resolves in order `DB` (Cloudflare D1) -> `DATABASE_URL` (Neon Postgres) -> `APP_STATE_KV` -> `memory` (commented binding guides in `wrangler.toml`).
 
 ### Lint & Automated Tests
 ```bash
@@ -58,8 +58,9 @@ npm test
 | Directory / File | Responsibility |
 | :--- | :--- |
 | `src/core/apiEngine.ts` | Shared Web Standard API router (`createApiEngine`), JSON validation, `OPTIONS`/`HEAD` handling, and optional `ApiStatePersistence` hooks |
-| `server.ts` | Node.js Express adapter proxying `/api/*` to `createApiEngine` + Vite dev middleware / `dist/` static serving on port `3000` |
-| `functions/api/` | Cloudflare Pages Functions catch-all handler (`[[path]].ts`), KV state adapter (`kvStateStore.ts`), and Worker tests (`cloudflareApi.test.ts`) |
+| `src/core/db/` | Normalized multi-DB `schema.ts` (6 tables), edge-safe `sqlStateStore.ts` (`db0`), Node-only `nodeDbAdapter.ts` (`node:sqlite`, `pg`, `neon`), and `sqlStateStore.test.ts` |
+| `server.ts` | Node.js Express adapter delegating `/api/*` to `createApiEngine` + `resolveNodePersistence()` + Vite dev / `dist/` static serving on port `3000` |
+| `functions/api/` | Cloudflare Pages Functions handler (`[[path]].ts`), edge multi-DB adapter (`edgeDbAdapter.ts` for D1/Neon), KV store (`kvStateStore.ts`), and Worker tests (`cloudflareApi.test.ts`) |
 | `src/App.Config.ts` | Single source of truth for site metadata, entry/target routing (`autoTrgRouting`), popup flags, profile defaults, and per-page `pages` cascade |
 | `src/core/` | Centralized `workspaceReducer` store, `apiClient.ts` (`fetchApiHealth`, `updateAppConfig`, chat/task APIs), keyboard `Escape` handler, and initial task config |
 | `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |

@@ -167,17 +167,50 @@ test('clampRuntimeDelayMs bounds delays between 0 and 120000 and handles non-fin
   assert.equal(clampRuntimeDelayMs(Number.NaN), 0);
 });
 
-test('formatRuntimeDisplay formats Cloudflare Pages, Express Node, and offline fallback states', () => {
-  const cf = formatRuntimeDisplay({
+test('formatRuntimeDisplay formats Cloudflare Pages, Express Node, multi-DB storage modes, and offline fallback states', () => {
+  const cfKv = formatRuntimeDisplay({
     ok: true,
     service: 'messenger-clone-api',
     runtime: 'cloudflare-pages-functions',
     storageMode: 'cloudflare-kv',
     timestamp: '2026-12-03T00:00:00.000Z',
   });
-  assert.equal(cf.runtimeLabel, 'Cloudflare Pages Functions');
-  assert.equal(cf.storageLabel, 'Cloudflare KV');
-  assert.equal(cf.isConnected, true);
+  assert.equal(cfKv.runtimeLabel, 'Cloudflare Pages Functions');
+  assert.equal(cfKv.storageLabel, 'Cloudflare KV');
+  assert.equal(cfKv.isConnected, true);
+
+  const cfD1 = formatRuntimeDisplay({
+    ok: true,
+    service: 'messenger-clone-api',
+    runtime: 'cloudflare-pages-functions',
+    storageMode: 'cloudflare-d1',
+    timestamp: '2026-12-03T00:00:00.000Z',
+  });
+  assert.equal(cfD1.runtimeLabel, 'Cloudflare Pages Functions');
+  assert.equal(cfD1.storageLabel, 'Cloudflare D1');
+  assert.equal(cfD1.isConnected, true);
+
+  const expressSqlite = formatRuntimeDisplay({
+    ok: true,
+    service: 'messenger-clone-api',
+    runtime: 'express-node',
+    storageMode: 'sqlite',
+    timestamp: '2026-12-03T00:00:00.000Z',
+  });
+  assert.equal(expressSqlite.runtimeLabel, 'Express Node.js');
+  assert.equal(expressSqlite.storageLabel, 'SQLite (Node)');
+  assert.equal(expressSqlite.isConnected, true);
+
+  const expressPg = formatRuntimeDisplay({
+    ok: true,
+    service: 'messenger-clone-api',
+    runtime: 'express-node',
+    storageMode: 'postgresql',
+    timestamp: '2026-12-03T00:00:00.000Z',
+  });
+  assert.equal(expressPg.runtimeLabel, 'Express Node.js');
+  assert.equal(expressPg.storageLabel, 'PostgreSQL');
+  assert.equal(expressPg.isConnected, true);
 
   const express = formatRuntimeDisplay({
     ok: true,
@@ -195,4 +228,5 @@ test('formatRuntimeDisplay formats Cloudflare Pages, Express Node, and offline f
   assert.equal(offline.storageLabel, 'Browser Memory');
   assert.equal(offline.isConnected, false);
 });
+
 

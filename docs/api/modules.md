@@ -4,13 +4,18 @@ Every exported module, runtime entrypoint, React component barrel, and class in 
 
 ---
 
-## 1. Runtime & Backend Modules
+## 1. Runtime & Multi-DB Backend Modules
 
 | Module Path | Primary Exports | Runtime Environment | Purpose |
 | :--- | :--- | :--- | :--- |
-| `src/core/apiEngine.ts` | `createApiEngine`, `ApiEngine`, `CreateApiEngineOptions`, `ApiErrorBody`, `ServerThreadItem` | Web Standard (`Node 22+` & Cloudflare Workers) | Zero-Node REST API handler serving all `/api/*` routes. |
-| `server.ts` | `createApiApp`, `startServer`, `CreateApiAppOptions`, `ApiErrorBody`, `ServerThreadItem` | Node.js `>=22.12.0` + Express 4 | Local dev (`vite.middlewares`) and production SPA + `/api/*` HTTP adapter. |
-| `functions/api/[[path]].ts` | `onRequest`, `createPagesApiHandler`, `CloudflarePagesEnv` | Cloudflare Pages Functions (Workers runtime) | Catch-all edge adapter delegating `/api/*` Web Requests to `createApiEngine()`. |
+| `src/core/apiEngine.ts` | `createApiEngine`, `ApiEngine`, `ApiIncomingRequest`, `ApiStorageMode`, `ApiStatePersistence`, `CreateApiEngineOptions` | Web Standard (`Node 22+` & Cloudflare Workers) | Zero-Node REST API handler serving all `/api/*` routes. |
+| `src/core/db/schema.ts` | `SqlDialect`, `APP_CONFIG_SECTION_KEYS`, `SCHEMA_STATEMENTS` | Web Standard (Edge + Node) | Pure ANSI SQL DDL statements for `app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`. |
+| `src/core/db/sqlStateStore.ts` | `SqlStateStoreOptions`, `createSqlStateStore` | Web Standard (Edge + Node via `db0`) | Zero-Node parameterized `db.sql\`...\`` implementation of `ApiStatePersistence` with serialized write queue & JSON guards. |
+| `src/core/db/nodeDbAdapter.ts` | `NodeDbDriver`, `NodeDbAdapterOptions`, `ResolvedNodePersistence`, `resolveNodePersistence` | Node.js `>=22.12.0` Only | Env-driven `db0` adapter selecting `node:sqlite`, `pg`, `neon`, or `memory`. |
+| `server.ts` | `createApiApp`, `startServer`, `CreateApiAppOptions`, `ApiErrorBody`, `ServerThreadItem` | Node.js `>=22.12.0` + Express 4 | Local/VPS/cPanel Express `/api/*` + Vite dev or `dist/` SPA host with DB cleanup on shutdown. |
+| `functions/api/[[path]].ts` | `onRequest`, `createPagesApiHandler`, `CloudflarePagesEnv` | Cloudflare Pages Functions | Catch-all edge adapter resolving `DB -> DATABASE_URL -> APP_STATE_KV -> memory`. |
+| `functions/api/edgeDbAdapter.ts` | `D1DatabaseLike`, `isD1DatabaseLike`, `createD1Persistence`, `isValidPostgresConnectionUrl`, `createNeonPersistence` | Cloudflare Workers (Zero Node) | Edge `db0` connectors for Cloudflare D1 (`DB`) and Neon Postgres (`DATABASE_URL`). |
+| `functions/api/kvStateStore.ts` | `CLOUDFLARE_KV_STATE_KEY`, `isKvNamespaceLike`, `createKvStateStore` | Cloudflare Workers | Optional `APP_STATE_KV` JSON blob fallback persistence. |
 
 ---
 

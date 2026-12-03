@@ -100,9 +100,15 @@ export function formatRuntimeDisplay(health: ApiHealthInfo | null): {
   const storageLabel =
     health.storageMode === 'cloudflare-kv'
       ? 'Cloudflare KV'
-      : health.storageMode === 'memory'
-        ? 'In-Memory'
-        : health.storageMode || 'In-Memory';
+      : health.storageMode === 'cloudflare-d1'
+        ? 'Cloudflare D1'
+        : health.storageMode === 'postgresql'
+          ? 'PostgreSQL'
+          : health.storageMode === 'sqlite'
+            ? 'SQLite (Node)'
+            : health.storageMode === 'memory'
+              ? 'In-Memory'
+              : health.storageMode || 'In-Memory';
 
   return {
     runtimeLabel,

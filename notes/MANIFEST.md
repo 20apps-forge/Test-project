@@ -4,7 +4,8 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`05_*` prior, and `06_CLOUDFLARE_VERIFIED_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`07_*` prior, and `08_DATABASE_VERIFIED_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `DATABASE-UPDATE/` | Completed (`Phase 01–04`) | Complete forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code/SQL patch spec (`006`) for **Option-01 (`db0`: SQLite + PostgreSQL + Cloudflare D1 + KV fallback)** (`4/4` completed). |
 | Subfolder | `PAGE-CONFIG-UPDATE/` | Completed (`Phase 01–04`) | Complete pre-implementation forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for per-page `page.config.tsx` modules (`4/4` completed). |
 | Subfolder | `CLOUDFLARE-PRODUCTION-UPDATE/` | Completed (`Phase 01–04`) | Complete pre-implementation forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for Cloudflare production hardening (`4/4` completed). |
 | Subfolder | `USA-GIRLS-PROFILE-UPDATE/` | Completed (`Phase 01–05`) | Complete pre-implementation forensic audit (`001`), 5-phase Scope-Locked roadmap (`002`), phase log (`003`), 3-layer error handling (`004`), actual status (`005`), and exact code patch spec (`006`) for Hybrid USA Girls Profile Engine. |

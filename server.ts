@@ -9,14 +9,38 @@ import {
   ServerThreadItem,
   createApiEngine,
 } from './src/core/apiEngine';
+import {
+  NodeDbAdapterOptions,
+  resolveNodePersistence,
+} from './src/core/db/nodeDbAdapter';
 
 export type { ApiErrorBody, ServerThreadItem };
-export type CreateApiAppOptions = CreateApiEngineOptions;
+export type CreateApiAppOptions = CreateApiEngineOptions & NodeDbAdapterOptions;
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
+  const resolvedDb = options.persistence
+    ? null
+    : resolveNodePersistence({
+        dbDriver: options.dbDriver,
+        sqlitePath: options.sqlitePath,
+        databaseUrl: options.databaseUrl,
+        pgSsl: options.pgSsl,
+        env: options.env,
+      });
+
+  if (resolvedDb?.persistence) {
+    app.locals.disposePersistence = resolvedDb.dispose;
+  }
+
   const engine = createApiEngine({
     runtimeLabel: 'express-node',
+    ...(resolvedDb
+      ? {
+          storageLabel: resolvedDb.storageLabel,
+          persistence: resolvedDb.persistence,
+        }
+      : {}),
     ...options,
   });
 
@@ -113,9 +137,16 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     }
   }
 
-  return app.listen(port, '0.0.0.0', () => {
+  const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`Messenger Clone server listening on http://0.0.0.0:${port}`);
   });
+  httpServer.on('close', () => {
+    const dispose = app.locals.disposePersistence as
+      | (() => Promise<void>)
+      | undefined;
+    void dispose?.();
+  });
+  return httpServer;
 }
 
 const isMainModule =

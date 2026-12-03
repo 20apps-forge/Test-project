@@ -37,7 +37,13 @@ export interface ApiErrorBody {
   code: string;
 }
 
-export type ApiStorageMode = 'memory' | 'cloudflare-kv' | 'custom';
+export type ApiStorageMode =
+  | 'memory'
+  | 'cloudflare-kv'
+  | 'sqlite'
+  | 'postgresql'
+  | 'cloudflare-d1'
+  | 'custom';
 
 export interface ApiEngineStateSnapshot {
   appConfig: GlobalAppConfig;

@@ -8,15 +8,17 @@ How to run and integrate `apiEngine.ts`, local/Cloudflare adapters, and `src/glo
 
 `src/core/apiEngine.ts` uses zero Node.js built-ins so the exact same business logic runs in:
 
-### A. Node.js + Express (`server.ts`)
-`createApiApp(options)` mounts `express.raw({ type: '*/*', limit: '100kb' })` on `/api`, converts Express `Request` into a Web Standard `Request`, calls `engine.handleRequest(webRequest)`, and streams status, headers, and `ArrayBuffer` payload back to Express.
-- Dev mode (`npm run dev`): attaches `vite.middlewares` (`appType: 'spa'`) after `/api`.
-- Production mode (`npm start`): serves static files from `dist/` and falls back non-API paths (`*`) to `dist/index.html`.
+### A. Node.js + Express (`server.ts` + `src/core/db/nodeDbAdapter.ts`)
+`createApiApp(options)` calls `resolveNodePersistence()` (or respects an explicit `options.persistence` override), mounts `express.raw({ type: '*/*', limit: '100kb' })` on `/api`, converts Express `Request` into a Web Standard `Request`, calls `engine.handleRequest(webRequest)`, and streams status, headers, and `ArrayBuffer` payload back to Express. `startServer` registers `app.locals.disposePersistence` on HTTP server close.
+- **Database Auto-Selection (`.env`):** `DB_DRIVER=sqlite` (`SQLITE_PATH=./data/messenger.sqlite` via native `node:sqlite`), `DB_DRIVER=postgresql` (`DATABASE_URL` + `PG_SSL`), `DB_DRIVER=neon` (`DATABASE_URL`), or zero-config `memory` fallback.
+- **Dev Mode (`npm run dev`):** attaches `vite.middlewares` (`appType: 'spa'`) after `/api`.
+- **Production Mode (`npm start`):** serves static files from `dist/` and falls back non-API paths (`*`) to `dist/index.html`.
 
-### B. Cloudflare Pages Functions (`functions/api/[[path]].ts`)
+### B. Cloudflare Pages Functions (`functions/api/[[path]].ts` + `edgeDbAdapter.ts`)
 ```ts
 export const onRequest: PagesFunction<CloudflarePagesEnv> = createPagesApiHandler();
 ```
+- **Edge Storage Precedence:** `DB` (Cloudflare `D1Database` -> `cloudflare-d1`) -> `DATABASE_URL` (`@neondatabase/serverless` -> `postgresql`) -> `APP_STATE_KV` (`KVNamespace` -> `cloudflare-kv`) -> `memory`.
 - `public/_routes.json` sets `"include": ["/api/*"]`, keeping static assets off Worker compute.
 - Compiled by `npm run cf:build` (`wrangler pages functions build --outdir=.wrangler/functions-dist`).
 

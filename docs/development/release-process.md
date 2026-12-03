@@ -18,7 +18,7 @@ npm run cf:build
 
 Expected verified outputs:
 - `npm run lint`: `0` TypeScript errors across root app and `functions/tsconfig.json`.
-- `npm test`: `41 / 41` passing across `11` test files.
+- `npm test`: `58 / 58` passing across `13` test files.
 - `npm run cf:build`: clean `dist/` (`vite build` + `copy-unbundled-src-assets` pruning `.ts`/`.gitkeep`/`assets/aistudio`) and compiled Worker bundle in `.wrangler/functions-dist`.
 
 ---

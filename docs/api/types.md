@@ -96,15 +96,38 @@ export type AppConfigValidationResult =
 
 ---
 
-## 2. API Engine & Client Types (`src/core/apiEngine.ts`, `src/core/apiClient.ts`, `functions/api/[[path]].ts`)
+## 2. API Engine, Multi-DB & Client Types (`src/core/apiEngine.ts`, `src/core/apiClient.ts`, `functions/api/[[path]].ts`)
 
 ```ts
 // src/core/apiEngine.ts
 export type ServerThreadItem = ThreadItem;
 
-export interface ApiErrorBody {
-  error: string;
-  code: string;
+export type ApiStorageMode =
+  | 'memory'
+  | 'cloudflare-kv'
+  | 'sqlite'
+  | 'postgresql'
+  | 'cloudflare-d1'
+  | 'custom';
+
+export interface ApiIncomingRequest {
+  method: string;
+  url: string;
+  headers: Pick<Headers, 'get'>;
+  text: () => Promise<string>;
+}
+
+export interface ApiEngineStateSnapshot {
+  appConfig: GlobalAppConfig;
+  chats: ChatItem[];
+  messagesByChatId: Record<number, ThreadItem[]>;
+  tasks: WorkspaceTask[];
+  profileConfig: ProfileConfig;
+}
+
+export interface ApiStatePersistence {
+  loadState: () => Promise<Partial<ApiEngineStateSnapshot> | null>;
+  saveState: (snapshot: ApiEngineStateSnapshot) => Promise<void>;
 }
 
 export interface CreateApiEngineOptions {
@@ -112,10 +135,17 @@ export interface CreateApiEngineOptions {
   randomUserTimeoutMs?: number;
   initialAppConfig?: PartialGlobalAppConfig;
   runtimeLabel?: string;
+  storageLabel?: ApiStorageMode;
+  persistence?: ApiStatePersistence;
+}
+
+export interface ApiErrorBody {
+  error: string;
+  code: string;
 }
 
 export interface ApiEngine {
-  handleRequest: (request: Request) => Promise<Response>;
+  handleRequest: (request: ApiIncomingRequest | Request) => Promise<Response>;
 }
 
 // src/core/apiClient.ts
@@ -123,8 +153,19 @@ export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; code: string };
 
+export interface ApiHealthInfo {
+  ok: boolean;
+  service: string;
+  runtime: string;
+  storageMode?: ApiStorageMode;
+  timestamp: string;
+}
+
 // functions/api/[[path]].ts
 export interface CloudflarePagesEnv {
+  DB?: D1Database;
+  DATABASE_URL?: string;
+  APP_STATE_KV?: KVNamespace;
   [key: string]: unknown;
 }
 ```

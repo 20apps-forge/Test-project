@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Automated Test Suites (`50` Passing Tests Across `12` Files)
+## 3. Automated Test Suites (`58` Passing Tests Across `13` Files)
 
 Run all suites together with:
 ```bash
@@ -36,9 +36,10 @@ npm test
 
 | Test File | Tests | What It Verifies |
 | :--- | :---: | :--- |
-| `server.test.ts` | 9 | `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS /api/config`, `GET`/`PATCH /api/config` (including per-page `pages` persistence & `400` validation), `/api/chats` (with `profileConfig`), invalid IDs/blank body/`/api` 404 JSON errors, workspace task POST/PATCH, chat message POST & read/mute PATCH, and `POST /api/chats/profiles`. |
-| `functions/api/cloudflareApi.test.ts` | 4 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS` `204`, `HEAD /api/health` `200`, `storageMode: 'memory' \| 'cloudflare-kv'`, `/api/chats`), cross-isolate `APP_STATE_KV` state persistence (including per-page `pages` overrides & `400` validation), and corrupt/throwing KV graceful degradation. |
-| `src/core/workspaceStore.test.ts` | 8 | Initial state defaults (including `profileConfig`), task add/validation/cycle, message append/mute/accordions/reset filters, `Escape` priority, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `SET_PROFILE_CONFIG`, `clampRuntimeDelayMs`, and `formatRuntimeDisplay`. |
+| `server.test.ts` | 11 | `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS /api/config`, `GET`/`PATCH /api/config` (`pages` persistence & `400` validation), `/api/chats`, `/api/chats/:id/{messages,read,mute}`, `/api/workspace/tasks`, `POST /api/chats/profiles`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
+| `functions/api/cloudflareApi.test.ts` | 7 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS`, `HEAD /api/health`, `storageMode`, `/api/chats`), cross-isolate mocked D1 SQL & `APP_STATE_KV` state persistence (`pages`), `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, edge purity (`0` `node:` imports), and corrupt/throwing DB/KV degradation. |
+| `src/core/db/sqlStateStore.test.ts` | 3 | `0` `node:` imports in `sqlStateStore.ts`/`schema.ts`, cold-restart SQLite persistence (`pages`, chats, messages, tasks), schema-free future `page_configs` rows, corrupt JSON fallback, and broken-DB resilience. |
+| `src/core/workspaceStore.test.ts` | 8 | Initial state defaults (including `profileConfig`), task add/validation/cycle, message append/mute/accordions/reset filters, `Escape` priority, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `SET_PROFILE_CONFIG`, `clampRuntimeDelayMs`, and `formatRuntimeDisplay` (`sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, `memory`, offline). |
 | `src/App.Config.test.ts` | 6 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `pages` linked to all 5 `page.config.tsx` modules), `resolveGlobalAppConfig` (including per-page merge/fallback), `validateAppConfigPatch` bounds/types/nested `pages` schema, and runtime routing behavior. |
 | `src/components/pageConfig.test.ts` | 3 | Existence, zero-import/zero-JSX/zero-DOM pure-JSON compliance, JSON roundtrip parity, 1:1 default string parity, and safe `resolve*PageConfig()` fallback across all 5 `page.config.tsx` files. |
 | `src/data/mockChats.test.ts` | 4 | 9 seeded chats, `filterChats` across all 4 chips + search, null-safe `getActiveChat([])`, per-chat `getThreadItems`. |

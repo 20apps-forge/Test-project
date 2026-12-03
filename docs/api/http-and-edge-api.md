@@ -12,7 +12,7 @@ All 11 API routes are implemented once inside `src/core/apiEngine.ts` using Web 
 - **JSON Parsing:** Malformed JSON bodies return HTTP `400` `{ error: 'Invalid JSON payload', code: 'INVALID_JSON' }`.
 - **Response Headers:** Every API JSON response sets `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`.
 - **Error Envelope (`ApiErrorBody`):** `{ "error": "<human-readable message>", "code": "<MACHINE_CODE>" }`.
-- **Persistence:** State is stored **in memory** per Node process or Cloudflare Worker isolate (no database binding configured yet).
+- **Persistence:** Zero-config `memory` fallback by default, or normalized `db0` SQL persistence via `node:sqlite` / `pg` / `neon` on Node.js (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`) and `DB` (`Cloudflare D1`), `DATABASE_URL` (`Neon`), or `APP_STATE_KV` on Cloudflare Pages Functions.
 
 ---
 
@@ -20,7 +20,9 @@ All 11 API routes are implemented once inside `src/core/apiEngine.ts` using Web 
 
 | Method & Path | Request Body | Success Status & Shape | Error Codes |
 | :--- | :--- | :--- | :--- |
-| `GET /api/health` | — | `200` `{ ok: true, service: 'messenger-clone-api', runtime, timestamp }` | `500 INTERNAL_ERROR` |
+| `OPTIONS /api/*` | — | `204 No Content` (`Allow`, `Access-Control-Allow-*`) | — |
+| `HEAD /api/health` | — | `200 OK` (empty body, `Cache-Control: no-store`) | `500 INTERNAL_ERROR` |
+| `GET /api/health` | — | `200` `{ ok: true, service: 'messenger-clone-api', runtime, storageMode, timestamp }` | `500 INTERNAL_ERROR` |
 | `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` | `500 INTERNAL_ERROR` |
 | `PATCH /api/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` |
 | `GET /api/chats` | — | `200` `{ chats: ChatItem[], threadsByChatId: Record<number, ThreadItem[]>, profileConfig: ProfileConfig }` | `500 INTERNAL_ERROR` |

@@ -17,7 +17,7 @@ This codebase is a dual-runtime **React 19 + TypeScript + Tailwind CSS v4** web 
 | **API Reference** | Public TypeScript modules, exported functions/hooks/components, TypeScript interfaces/unions, and `/api/*` HTTP contracts | [`api/index.md`](./api/index.md) |
 | **Architecture** | System topology, Mermaid execution flows, reducer state machine, and page-isolated component design | [`architecture/overview.md`](./architecture/overview.md) |
 | **Technical Reference** | Complete `App.Config` schema, URL overrides, exact dependency matrix, runtime compatibility, and glossary | [`reference/index.md`](./reference/index.md) |
-| **Development** | Local dev workflows, automated test runner (`50/50` tests across `12` suites), debugging, contribution rules, and Cloudflare release builds | [`development/local-setup.md`](./development/local-setup.md) |
+| **Development** | Local dev workflows, automated test runner (`58/58` tests across `13` suites), debugging, contribution rules, and Cloudflare release builds | [`development/local-setup.md`](./development/local-setup.md) |
 | **Help** | Verified error codes, troubleshooting playbooks, and technical FAQ | [`help/troubleshooting.md`](./help/troubleshooting.md) |
 | **QA & Audit Report** | Full forensic module-to-doc coverage matrix, executed example verification, and unverified/open items | [`coverage-and-qa-report.md`](./coverage-and-qa-report.md) |
 

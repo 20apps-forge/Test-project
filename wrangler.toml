@@ -6,3 +6,10 @@ pages_build_output_dir = "dist"
 # [[kv_namespaces]]
 # binding = "APP_STATE_KV"
 # id = "<your-kv-namespace-id>"
+
+# Optional Cloudflare D1 SQL database (create via: npx wrangler d1 create messenger-db)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "messenger-db"
+# database_id = "<your-d1-database-id>"
+

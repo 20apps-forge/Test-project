@@ -9,7 +9,7 @@
    ```bash
    bun install --frozen-lockfile   # or: npm install
    ```
-3. Optional: create `.env` from `.env.example` if overriding `PORT` (defaults to `3000`). `.env*` files other than `.env.example` are ignored by `.gitignore`.
+3. Optional: create `.env` from `.env.example` to override `PORT` (defaults to `3000`) or enable persistent Node storage (`DB_DRIVER=sqlite|postgresql|neon|memory`, `SQLITE_PATH=./data/messenger.sqlite`, `DATABASE_URL=...`, `PG_SSL`). `.env*` files other than `.env.example` are ignored by `.gitignore`.
 
 ---
 

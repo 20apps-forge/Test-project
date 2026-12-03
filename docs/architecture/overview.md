@@ -19,10 +19,10 @@ flowchart TB
     TrgPages["trgpages/ (SupportPage | WindowsLightPage)"]
   end
 
-  subgraph ApiAdapters["Dual Runtime Adapters (/api/*)"]
-    Express["server.ts (Node 22 + Express 4 + vite.middlewares)"]
-    CFWorker["functions/api/[[path]].ts (Cloudflare Pages Functions)"]
-    Engine["src/core/apiEngine.ts (Web Standard Request -> Response)"]
+  subgraph ApiAdapters["Dual Runtime Adapters & Multi-DB (/api/*)"]
+    Express["server.ts (Express 4 + nodeDbAdapter: SQLite | Postgres | Neon | Memory)"]
+    CFWorker["functions/api/[[path]].ts (edgeDbAdapter: D1 | Neon | KV | Memory)"]
+    Engine["src/core/apiEngine.ts + src/core/db/sqlStateStore.ts (db0 SQL)"]
   end
 
   Upstream["randomuser.me HTTPS API (3000ms timeout)"]
@@ -44,8 +44,8 @@ flowchart TB
 
 ## Key Architectural Principles
 
-1. **Single JSON-Serializable Config:** `src/App.Config.ts` defines all page IDs, route IDs, default views, popup timers, and profile defaults so server, edge, and browser share one contract.
-2. **Zero-Node Core Engine:** `src/core/apiEngine.ts` uses only Web Standard `Request`, `Response`, `Headers`, `URL`, `AbortController`, and `TextEncoder`, letting `npm run cf:build` compile `functions/` cleanly with `0` Node built-in imports.
-3. **Strict Page Component Isolation:** Each entry or target page owns its private `layout/`, `sections/`, `ui/`, and popup modules under `src/components/{entryPages,trgpages}/<Page>/`. Only `src/components/shared/ErrorBoundary.tsx` is global.
+1. **Single JSON-Serializable Config:** `src/App.Config.ts` defines all page IDs, route IDs, default views, popup timers, profile defaults, and per-page `pages` configs so DB storage, server, edge, and browser share one contract.
+2. **Zero-Node Core Engine & Edge SQL Layer:** `src/core/apiEngine.ts` and `src/core/db/{schema,sqlStateStore}.ts` use zero Node built-ins, letting `npm run cf:build` compile `functions/` cleanly with `0` Node built-in imports while `nodeDbAdapter.ts` (`node:sqlite`, `pg`) remains strictly Node-only.
+3. **Strict Page Component Isolation:** Each entry or target page owns its private `layout/`, `sections/`, `ui/`, `page.config.tsx`, and popup modules under `src/components/{entryPages,trgpages}/<Page>/`. Only `src/components/shared/ErrorBoundary.tsx` is global.
 4. **TopNav Isolation:** `<TopNav />` renders inside `<MainLayout />` strictly when `activeView === 'chats'` and `activeEntryPageId === 'facebook-messenger'`. Target pages (`windowsLight`, `SupportPage`) and `InstagramEntryPage` / `WorkspacePage` render full-viewport without Facebook navigation chrome.
-5. **Graceful Offline Degradation:** If `/api/*` is unreachable or `randomuser.me` fails/times out, the UI keeps operating using built-in `CHAT_LIST`, deterministic Mulberry32 USA Girls generation, local `/src/globalAsset/` portraits, and `<Avatar>`'s 3-stage fallback.
+5. **Graceful Offline & Storage Degradation:** If `/api/*` or a remote DB fails/times out, the UI keeps operating cleanly using built-in `CHAT_LIST`, deterministic Mulberry32 USA Girls generation, local `/src/globalAsset/` portraits, and `<Avatar>`'s 3-stage fallback.

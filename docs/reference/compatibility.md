@@ -6,9 +6,9 @@
 
 | Layer | Requirement / Target | Verified Environment |
 | :--- | :--- | :--- |
-| Node.js | `>=22.12.0` (`engines.node`, `.nvmrc`: `22`) | Tested on Node `v22.23.5`. Older Node 18/20 releases are unsupported due to Vite 8 engine bounds and native `fetch`/Web `Request` assumptions. |
+| Node.js | `>=22.12.0` (`engines.node`, `.nvmrc`: `22`) | Tested on Node `v22.23.5` (including built-in `node:sqlite`, `pg`, and `@neondatabase/serverless` persistence adapters). Older Node 18/20 releases are unsupported. |
 | Bun | Optional lockfile manager (`bun.lock`) | Tested on Bun `1.4.4` (`--frozen-lockfile --dry-run` + `bun audit`). |
-| Cloudflare Pages | `compatibility_date = "2026-11-29"` (`wrangler.toml`) | `wrangler pages functions build` compiles `61.6 kB` Worker bundle with `0` `node:` imports. |
+| Cloudflare Pages | `compatibility_date = "2026-11-29"` (`wrangler.toml`) | `wrangler pages functions build` compiles `~358 kB` Worker bundle (`DB` D1, Neon `DATABASE_URL`, `APP_STATE_KV`, or `memory`) with `0` `node:` imports and `0` React leaks. |
 | Browser Engines | Modern ES2022 evergreen browsers (Chromium, Firefox, Safari) | Uses ES2022, `AbortController`, CSS `::-webkit-scrollbar` + Firefox `@supports (-moz-appearance: none)` fallback, and system `"Segoe UI"` font stack fallback. |
 | OS Platforms | Linux, macOS, Windows | Verified on Linux (`x86_64`). `Segoe UI` falls back to `system-ui, -apple-system, "Helvetica Neue", sans-serif` on non-Windows OSes. |
 
@@ -16,8 +16,8 @@
 
 ## 2. Documented Limitations & Current Gaps
 
-1. **Volatile In-Memory API Store:** `createApiEngine()` resets all runtime config overrides, chat read/mute states, posted messages, profile state, and workspace tasks whenever the Node server restarts or a Cloudflare Worker isolate cold-starts. No D1, KV, Postgres, or SQLite adapter is wired yet.
-2. **No Authentication / CORS Middleware:** `/api/*` endpoints assume same-origin SPA consumption and do not enforce auth tokens or emit `Access-Control-Allow-*` headers.
+1. **Zero-Config Defaults to In-Memory Until Bound:** Without `.env` (`DB_DRIVER` / `SQLITE_PATH` / `DATABASE_URL`) in Node or Cloudflare bindings (`DB` D1, `DATABASE_URL`, or `APP_STATE_KV`), `createApiEngine()` defaults safely to volatile `memory` storage.
+2. **No Authentication / Multi-Tenant ACLs:** `/api/*` endpoints assume same-origin SPA consumption and do not enforce per-user auth tokens (standard CORS/OPTIONS headers are returned via `OPTIONS /api/*`).
 3. **One-Way URL Override Reading:** `?entry=...&trg=...&view=...` parameters initialize state on boot, but in-app navigation does not update `window.location.search` via `history.pushState`.
 4. **Remote Upstream Dependency for `mode: 'auto'`:** Live profile hydration depends on outbound HTTPS access to `https://randomuser.me/api/`. Restricted environments automatically degrade to `builtin-fallback` within `appConfig.profiles.apiTimeoutMs` (`3000ms` default).
-5. **Unverified Remote `cf:deploy`:** Local `cf:build` and direct Worker `fetch()` execution are verified, while live `wrangler pages deploy dist` against a real Cloudflare account has not been executed in this sandbox.
+5. **Unverified Remote `cf:deploy`:** Local `cf:build`, Worker unit tests, and local `wrangler pages dev dist` (with `--d1 DB=messenger-db`) are verified, while live `wrangler pages deploy dist` against a remote Cloudflare account has not been executed in this sandbox.

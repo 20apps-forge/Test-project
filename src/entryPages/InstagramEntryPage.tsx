@@ -35,6 +35,7 @@ export interface InstagramEntryPageProps {
   mobileShowThread: boolean;
   errorBanner?: string | null;
   popupConfig?: PopupConfig;
+  disableAutoPopup?: boolean;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -59,6 +60,7 @@ export function InstagramEntryPage({
   mobileShowThread,
   errorBanner = null,
   popupConfig = GLOBAL_APP_CONFIG.popup,
+  disableAutoPopup = false,
   onSelectChat,
   onBackToList,
   onSearchChange,
@@ -79,7 +81,11 @@ export function InstagramEntryPage({
   const hasDraft = messageDraft.trim().length > 0;
 
   useEffect(() => {
-    if (!popupConfig.enabled || !popupConfig.autoShowOnEntry) {
+    if (
+      disableAutoPopup ||
+      !popupConfig.enabled ||
+      !popupConfig.autoShowOnEntry
+    ) {
       setIsTimedPopupOpen(false);
       return;
     }
@@ -96,6 +102,7 @@ export function InstagramEntryPage({
       window.clearTimeout(timerId);
     };
   }, [
+    disableAutoPopup,
     popupConfig.enabled,
     popupConfig.autoShowOnEntry,
     popupConfig.autoShowDelayMs,

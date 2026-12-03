@@ -104,6 +104,7 @@ export interface ApiHealthInfo {
   service: string;
   runtime: string;
   storageMode?: string;
+  storageHealthy?: boolean;
   timestamp: string;
 }
 
@@ -132,7 +133,7 @@ export function formatRuntimeDisplay(health: ApiHealthInfo | null): {
         ? 'Express Node.js'
         : health.runtime;
 
-  const storageLabel =
+  const baseStorageLabel =
     health.storageMode === 'cloudflare-kv'
       ? 'Cloudflare KV'
       : health.storageMode === 'cloudflare-d1'
@@ -145,10 +146,14 @@ export function formatRuntimeDisplay(health: ApiHealthInfo | null): {
               ? 'In-Memory'
               : health.storageMode || 'In-Memory';
 
+  const isHealthy = health.storageHealthy !== false;
+
   return {
     runtimeLabel,
-    storageLabel,
-    isConnected: true,
+    storageLabel: isHealthy
+      ? baseStorageLabel
+      : `${baseStorageLabel} (Unhealthy)`,
+    isConnected: isHealthy,
   };
 }
 

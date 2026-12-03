@@ -17,10 +17,10 @@
 ## 3. Pending Bugfixes (`Phase 01` – `Phase 04`)
 | Bug ID | Phase | Summary | Status |
 | :--- | :---: | :--- | :---: |
-| `BUG-01` | Phase 01 | `InstagramEntryPage` ignores `disableAutoPopup` | Pending |
-| `BUG-02` | Phase 01 | `SupportPage` `PAGE_ICON` missing fallback | Pending |
-| `BUG-04` | Phase 01 | `App.tsx` unsafe `topNav` access & static `CHAT_LIST` URL validation | Pending |
-| `BUG-05` | Phase 01 | `apiClient.ts` omits `storageHealthy` | Pending |
+| `BUG-01` | Phase 01 | `InstagramEntryPage` ignores `disableAutoPopup` | **Fixed** (`InstagramEntryPage.tsx`) |
+| `BUG-02` | Phase 01 | `SupportPage` `PAGE_ICON` missing fallback | **Fixed** (`SupportPage.tsx` `?? LifeBuoy`) |
+| `BUG-04` | Phase 01 | `App.tsx` unsafe `topNav` access & static `CHAT_LIST` URL validation | **Fixed** (`App.tsx` `?.topNav` + `chatsRef`) |
+| `BUG-05` | Phase 01 | `apiClient.ts` omits `storageHealthy` | **Fixed** (`apiClient.ts` `ApiHealthInfo`) |
 | `BUG-03` | Phase 02 | D1 `writeSnapshotWithD1Batch` missing stale `page_configs` delete | Pending |
 | `BUG-06` | Phase 02 | Edge multi-isolate cache staleness & non-atomic `nextId` | Pending |
 | `BUG-07` | Phase 02 | `GET /api/*` auth option when `API_AUTH_TOKEN` is configured | Pending |

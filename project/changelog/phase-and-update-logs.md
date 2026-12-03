@@ -4,6 +4,16 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 1. Production Bugfix Update — Phase 01: Critical UI, Routing & Client Telemetry Fixes (`2026-12-04`)
+- **Scope Lock (`src/entryPages/InstagramEntryPage.tsx`, `src/trgpages/SupportPage.tsx`, `src/App.tsx`, `src/core/apiClient.ts`, & Governance Docs Only — Zero `apiEngine.ts`, `sqlStateStore.ts`, `server.ts`, `functions/`, or `manage/` Changes):**
+  - **Bugs Resolved (`4`):** `BUG-01`, `BUG-02`, `BUG-04`, `BUG-05`.
+  - **Updated:**
+    - `/src/entryPages/InstagramEntryPage.tsx`: Added `disableAutoPopup?: boolean` prop and guarded timed popup `useEffect` against colliding with `autoTrgRouting`.
+    - `/src/trgpages/SupportPage.tsx`: Relaxed `PAGE_ICON` key type and added `?? LifeBuoy` fallback for newly installed target routes.
+    - `/src/App.tsx`: Added optional chaining `appConfig.pages?.[ENTRY_PAGE_IDS.chats]?.topNav` and validated `?chat=` popstate overrides against live `chatsRef.current`.
+    - `/src/core/apiClient.ts`: Added `storageHealthy?: boolean` to `ApiHealthInfo` and surfaced degraded storage status in `formatRuntimeDisplay()`.
+  - **Docs Updated:** `notes/PRODUCTION-BUGFIX-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`1 / 4` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 6. JSON Page Manager Update — Phase 06: Docs Sync & `Baseline 11` Freeze (`2026-12-04`)
 - **Scope Lock (`README.md`, `AGENTS.md`, `notes/**`, `project/changelog/phase-and-update-logs.md` — Zero Runtime Code Changes):**
   - **Updated / Added:**

@@ -40,7 +40,7 @@ export interface SupportPageProps {
   pageConfig?: SupportPageConfig;
 }
 
-const PAGE_ICON: Record<TrgPageId, typeof LifeBuoy> = {
+const PAGE_ICON: Record<string, typeof LifeBuoy> = {
   'support-help': LifeBuoy,
   'support-privacy': ShieldCheck,
   'support-account': Wrench,
@@ -58,7 +58,7 @@ export function SupportPage({
   pageConfig = SUPPORT_PAGE_CONFIG,
 }: SupportPageProps) {
   const targetRouteMeta = resolveTargetPage(activeTrgPageId);
-  const Icon = PAGE_ICON[targetRouteMeta.id];
+  const Icon = PAGE_ICON[targetRouteMeta.id] ?? LifeBuoy;
 
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');

@@ -76,7 +76,10 @@ interface UrlRoutingOverrides {
   chat?: number;
 }
 
-function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides {
+function readUrlRoutingOverrides(
+  allowUrlOverride: boolean,
+  validChats: ReadonlyArray<{ id: number }> = CHAT_LIST
+): UrlRoutingOverrides {
   if (!allowUrlOverride || typeof window === 'undefined') {
     return {};
   }
@@ -98,7 +101,7 @@ function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides
   }
   if (rawChat && /^\d+$/.test(rawChat)) {
     const parsedChatId = Number(rawChat);
-    if (CHAT_LIST.some((c) => c.id === parsedChatId)) {
+    if (validChats.some((c) => c.id === parsedChatId)) {
       overrides.chat = parsedChatId;
     }
   }
@@ -176,6 +179,8 @@ export default function App() {
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const profileReqIdRef = useRef(0);
   const hasAutoRoutedRef = useRef(false);
+  const chatsRef = useRef(state.chats);
+  chatsRef.current = state.chats;
 
   useEffect(() => {
     let cancelled = false;
@@ -348,7 +353,7 @@ export default function App() {
     }
 
     const handlePopState = () => {
-      const overrides = readUrlRoutingOverrides(true);
+      const overrides = readUrlRoutingOverrides(true, chatsRef.current);
       if (overrides.entry) {
         dispatch({ type: 'SET_ENTRY_PAGE', entryPageId: overrides.entry });
       }
@@ -665,7 +670,7 @@ export default function App() {
             activeTopTab={state.activeTopTab}
             searchQuery={state.searchQuery}
             notificationsCount={state.chats.filter((c) => c.isUnread).length}
-            config={appConfig.pages[ENTRY_PAGE_IDS.chats].topNav}
+            config={appConfig.pages?.[ENTRY_PAGE_IDS.chats]?.topNav}
             onSearchChange={(query) =>
               dispatch({ type: 'SET_SEARCH_QUERY', query })
             }

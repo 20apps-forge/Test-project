@@ -1,0 +1,27 @@
+# 003 — Phase Completion Log (`JSON-PAGE-MANAGER-UPDATE`)
+
+**Baseline Anchor:** `Baseline 10` (`fd17d7338b6d804e8c0ff02bce260733ef8e81bd`)  
+**Current Progress:** **`0 / 6` Phases Completed** (Pre-Implementation Planning Complete; Ready to Start Phase 01)
+
+---
+
+## Summary Ledger
+
+| Phase | Title | Status | Completed Date | Files Modified | Verification Gate |
+| :---: | :--- | :---: | :---: | :--- | :--- |
+| **Phase 01** | Unified `page.manifest.json` Schema & Generic Validator | `Pending` | — | — | `npm run lint && npm test` |
+| **Phase 02** | Self-Contained Page Packages & Zero-Edit Codegen | `Pending` | — | — | `npm run pages:sync && npm run lint && npm run cf:build` |
+| **Phase 03** | Dynamic Registry, Routing, Safe Removal Fallback & Contract Tests | `Pending` | — | — | `npm run lint && npm test && npm run cf:build` |
+| **Phase 04** | Dev-Only `/manage/` Route Isolation & Production Exclusion | `Pending` | — | — | `npm run lint && npm test && npm run cf:build` |
+| **Phase 05** | `/manage/` Browser-Based Page Manager & JSON Session Editor | `Pending` | — | — | `/manage/` UI check + `npm run cf:build` |
+| **Phase 06** | Final Verification, Deletion Safety Check, Docs Sync & Baseline 11 | `Pending` | — | — | Full gate + `manage/` deletion test |
+
+---
+
+## Remaining Phases Queue
+1. **Next Up — Phase 01:** Create `src/core/pageManifest.ts` + `src/core/pageManifest.test.ts` and add generic schema-driven resolver/validator support without touching UI or DB layers.
+2. **Phase 02:** Migrate 5 pages into `src/pages/{entry,trg}/<Page>/`, add `scripts/sync-pages.ts`, generate `src/generated/pages.{manifest,ui}.gen.ts`, and update `vite.config.ts`.
+3. **Phase 03:** Switch `App.Config.ts`, `entryRouting.tsx`, `trgRouting.ts`, `TrgPageRenderer.tsx`, `sqlStateStore.ts`, and tests to dynamic manifest consumption + active-page removal fallback.
+4. **Phase 04:** Wire dev-only `/manage/` serving in `server.ts` + `vite.config.ts` with production exclusion tests.
+5. **Phase 05:** Build standalone browser-based Page Manager in `manage/` with clean `.zip` export (excluding `manage/`).
+6. **Phase 06:** Verify `manage/` deletion safety, sync all docs, and freeze `Baseline 11`.

@@ -1,0 +1,25 @@
+# 005 — Actual Implementation Status (`JSON-PAGE-MANAGER-UPDATE`)
+
+**Last Verified:** `2026-12-04` (Matched to `Baseline 10`, Commit `fd17d7338b6d804e8c0ff02bce260733ef8e81bd`)
+
+---
+
+## 1. Verified Working Capabilities (`Baseline 10` — Active Now)
+- **Dual-Runtime Core:** Express (`server.ts`) and Cloudflare Pages Functions (`functions/api/[[path]].ts`) sharing `src/core/apiEngine.ts`.
+- **Multi-DB Persistence:** `db0` SQL layer (`node:sqlite`, `pg.Pool`, stateless HTTP `neon()`, Cloudflare `D1Database` `batch()`) + `APP_STATE_KV` + `memory` fallback across 6 normalized tables (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`).
+- **5-Page Entry/Target System:** `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`), `WorkspacePage` (`workspace-control`), `SupportPage` (`support-center`), and `windowsLight` (`windows-light-page`) with `EntryPopup`, `autoTrgRouting`, and URL history sync (`?view=&entry=&trg=&chat=`).
+- **Security & Testing:** Optional `API_AUTH_TOKEN`, sliding-window rate limiter, CORS, `65 / 65` passing tests across `13` suites, `0` lint errors, and clean `npm run cf:build`.
+
+---
+
+## 2. Pending Deliverables (`Phase 01` – `Phase 06` — Not Yet Implemented)
+
+| Feature / Deliverable | Target Phase | Current State |
+| :--- | :---: | :--- |
+| Generic `PageManifestJson` schema & shape-based validator (`src/core/pageManifest.ts`) | Phase 01 | Not started |
+| Self-contained `src/pages/{entry,trg}/<Page>/` packages with `page.manifest.json` | Phase 02 | Not started (currently split across 4 folders with `page.config.tsx`) |
+| Zero-edit codegen script (`scripts/sync-pages.ts` -> `src/generated/pages.*.gen.ts`) | Phase 02 | Not started |
+| Dynamic routing/renderer/DB fallback & generic contract tests | Phase 03 | Not started |
+| Dev-only `/manage/` route isolation in `server.ts` & `vite.config.ts` | Phase 04 | Not started |
+| Browser-based `/manage/` Page Manager UI + clean `.zip` exporter | Phase 05 | Not started |
+| `manage/` deletion safety check, docs sync & `Baseline 11` freeze | Phase 06 | Not started |

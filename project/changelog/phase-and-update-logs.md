@@ -4,6 +4,13 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 6. JSON Page Manager Update — Phase 06: Docs Sync & `Baseline 11` Freeze (`2026-12-04`)
+- **Scope Lock (`README.md`, `AGENTS.md`, `notes/**`, `project/changelog/phase-and-update-logs.md` — Zero Runtime Code Changes):**
+  - **Updated / Added:**
+    - `/README.md` & `/AGENTS.md`: Documented `src/pages/{entry,trg}/`, `page.manifest.json`, `npm run pages:sync`, and strict `/manage/` isolation rules.
+    - `/notes/BASELINE/11_JSON_PAGE_MANAGER_VERIFIED_BASELINE_FREEZE.md` & `/notes/BASELINE/MANIFEST.md`: Froze `Baseline 11` as the active authoritative continuation baseline (`6/6` phases complete).
+    - `/notes/MANIFEST.md` & `/notes/JSON-PAGE-MANAGER-UPDATE/{003,005}*.md`: Marked `JSON-PAGE-MANAGER-UPDATE` `6 / 6` completed.
+
 ## 5. JSON Page Manager Update — Phase 05: `/manage/` Browser-Based Page Manager & JSON Session Editor (`2026-12-04`)
 - **Scope Lock (`manage/{index.html,styles.css,zip.js,app.js}` & Governance Docs Only — Zero `src/**`, `server.ts`, `functions/`, or `package.json` Changes):**
   - **Added:**

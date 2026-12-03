@@ -4,6 +4,13 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 5. JSON Page Manager Update — Phase 05: `/manage/` Browser-Based Page Manager & JSON Session Editor (`2026-12-04`)
+- **Scope Lock (`manage/{index.html,styles.css,zip.js,app.js}` & Governance Docs Only — Zero `src/**`, `server.ts`, `functions/`, or `package.json` Changes):**
+  - **Added:**
+    - `/manage/zip.js`: Zero-dependency pure-JS browser ZIP reader (STORE + `DecompressionStream('deflate-raw')`) and CRC-32 ZIP writer.
+    - `/manage/{index.html,styles.css,app.js}`: Offline-safe, zero-CDN Page Manager supporting folder/`.zip` import, grouped `EntryPages`/`trgPages` tables, schema-protected JSON config editor, page install/remove (with last-page protection), live `/` iframe preview, in-browser `pages.{manifest,ui}.gen.ts` regeneration, and clean `.zip` export strictly excluding `manage/`, `node_modules/`, `dist/`, `.wrangler/`, `.git/`, and `data/`.
+  - **Docs Updated:** `notes/JSON-PAGE-MANAGER-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`5 / 6` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 4. JSON Page Manager Update — Phase 04: Dev-Only `/manage/` Route Isolation & Production Exclusion (`2026-12-04`)
 - **Scope Lock (`server.ts`, `vite.config.ts`, `server.test.ts`, & Governance Docs Only — Zero `src/pages/**`, `manage/`, or `functions/` Changes):**
   - **Findings Resolved (`JPM-08`):**

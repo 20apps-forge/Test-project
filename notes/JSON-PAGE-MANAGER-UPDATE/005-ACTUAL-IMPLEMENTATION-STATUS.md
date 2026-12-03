@@ -21,5 +21,5 @@
 | Zero-edit codegen script (`scripts/sync-pages.ts` -> `src/generated/pages.*.gen.ts`) | Phase 02 | **Completed** (`pages:sync` + `pre*` hooks + `vite.config.ts` asset copy) |
 | Dynamic routing/renderer/DB fallback & generic contract tests | Phase 03 | **Completed** (`App.Config.ts`, `entryRouting.tsx`, `trgRouting.ts`, `TrgPageRenderer.tsx`, `sqlStateStore.ts`, `pageConfig.test.ts`) |
 | Dev-only `/manage/` route isolation in `server.ts` & `vite.config.ts` | Phase 04 | **Completed** (`server.ts`, `vite.config.ts`, `server.test.ts`) |
-| Browser-based `/manage/` Page Manager UI + clean `.zip` exporter | Phase 05 | Not started |
+| Browser-based `/manage/` Page Manager UI + clean `.zip` exporter | Phase 05 | **Completed** (`manage/{index.html,styles.css,zip.js,app.js}`) |
 | `manage/` deletion safety check, docs sync & `Baseline 11` freeze | Phase 06 | Not started |

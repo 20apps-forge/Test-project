@@ -25,5 +25,5 @@
 | `BUG-06` | Phase 02 | Edge multi-isolate cache staleness & non-atomic `nextId` | **Fixed** (`apiEngine.ts` `forceSyncOnRead`) |
 | `BUG-07` | Phase 02 | `GET /api/*` auth option when `API_AUTH_TOKEN` is configured | **Fixed** (`apiEngine.ts` `requireAuthForReads`) |
 | `BUG-08` | Phase 02 | Unbounded `rateLimitMap` memory growth | **Fixed** (`apiEngine.ts` expired-entry pruning) |
-| `BUG-09` | Phase 03 | Standalone page package decoupling | Pending |
+| `BUG-09` | Phase 03 | Standalone page package decoupling | **Fixed** (`src/pages/{entry,trg}/*/Page.tsx` canonical + reverse barrels) |
 | `BUG-10` | Phase 04 | Demo clarity & full local verification gate | Pending |

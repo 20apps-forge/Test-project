@@ -4,7 +4,15 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Production Bugfix Update — Phase 02: D1 Batch, Edge Concurrency & Security Hardening (`2026-12-04`)
+## 1. Production Bugfix Update — Phase 03: True Standalone Page Package Decoupling (`2026-12-04`)
+- **Scope Lock (`src/pages/{entry,trg}/**`, `src/entryPages/**`, `src/trgpages/**`, & Governance Docs Only — Zero `App.tsx`, `apiEngine.ts`, `sqlStateStore.ts`, `server.ts`, `functions/`, or `manage/` Changes):**
+  - **Bugs Resolved (`1`):** `BUG-09`.
+  - **Updated:**
+    - `src/pages/entry/{ChatsPage,InstagramEntryPage,WorkspacePage}/Page.tsx` & `src/pages/trg/{SupportPage,windowsLight}/Page.tsx`: Moved canonical page implementations into `src/pages/{entry,trg}/<Page>/Page.tsx` with `../../../` relative imports and `export default` for `pages.ui.gen.ts`.
+    - `src/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}.tsx` & `src/trgpages/{SupportPage,windowsLight}.tsx`: Converted into thin compatibility barrels re-exporting from `../pages/{entry,trg}/<Page>/Page`.
+  - **Docs Updated:** `notes/PRODUCTION-BUGFIX-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`3 / 4` completed) and `project/changelog/phase-and-update-logs.md`.
+
+## 2. Production Bugfix Update — Phase 02: D1 Batch, Edge Concurrency & Security Hardening (`2026-12-04`)
 - **Scope Lock (`src/core/db/sqlStateStore.ts`, `src/core/apiEngine.ts`, & Governance Docs Only — Zero React UI, `App.tsx`, `server.ts`, `functions/`, or `manage/` Changes):**
   - **Bugs Resolved (`4`):** `BUG-03`, `BUG-06`, `BUG-07`, `BUG-08`.
   - **Updated:**

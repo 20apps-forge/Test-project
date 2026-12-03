@@ -1,3 +1,4 @@
+import { INSTALLED_TRG_MANIFESTS } from '../generated/pages.manifest.gen';
 import {
   GLOBAL_APP_CONFIG,
   RoutingConfig,
@@ -153,8 +154,30 @@ export function resolveTargetPage(
     fallbackId
   )
     ? fallbackId
-    : ACTIVE_TRG_PAGE_ID;
+    : Object.prototype.hasOwnProperty.call(
+        TRG_PAGE_REGISTRY,
+        ACTIVE_TRG_PAGE_ID
+      )
+    ? ACTIVE_TRG_PAGE_ID
+    : (TRG_PAGE_LIST[0]?.id ?? ACTIVE_TRG_PAGE_ID);
   return TRG_PAGE_REGISTRY[safeFallback];
+}
+
+// Merge any newly installed target manifests dynamically beyond the built-in routes
+for (const manifest of INSTALLED_TRG_MANIFESTS) {
+  for (const routeId of manifest.routeIds) {
+    if (!Object.prototype.hasOwnProperty.call(TRG_PAGE_REGISTRY, routeId)) {
+      (TRG_PAGE_REGISTRY as Record<string, TrgPageConfig>)[routeId] = {
+        id: routeId as TrgPageId,
+        componentPageId: manifest.pageId as TrgComponentPageId,
+        title: manifest.meta.title,
+        subtitle: manifest.meta.description,
+        category: manifest.meta.category ?? manifest.meta.label,
+        responseEta: manifest.meta.responseEta ?? 'Live',
+        topics: [],
+      };
+    }
+  }
 }
 
 export function resolveTargetByTrigger(

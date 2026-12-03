@@ -6,11 +6,11 @@ import {
   ProviderEntryPageId,
 } from '../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
-import { CHATS_ENTRY_PAGE_ID, ChatsPage } from '../entryPages/ChatsPage';
 import {
-  INSTAGRAM_ENTRY_PAGE_ID,
-  InstagramEntryPage,
-} from '../entryPages/InstagramEntryPage';
+  INSTALLED_ENTRY_MANIFESTS,
+} from '../generated/pages.manifest.gen';
+import { ENTRY_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
+import { CHATS_ENTRY_PAGE_ID } from '../entryPages/ChatsPage';
 
 export type EntryPageId = ProviderEntryPageId;
 
@@ -29,20 +29,20 @@ export interface EntryPageMeta {
 export const ACTIVE_ENTRY_PAGE_ID: EntryPageId =
   GLOBAL_APP_CONFIG.routing.activeEntryPageId;
 
-export const ENTRY_PAGE_REGISTRY: Record<EntryPageId, EntryPageMeta> = {
-  [CHATS_ENTRY_PAGE_ID]: {
-    id: CHATS_ENTRY_PAGE_ID,
-    providerName: 'Facebook Messenger',
-    label: 'Messenger Web UI',
-    description: '3-column Messenger conversations, call history, and chat info panel.',
-  },
-  [INSTAGRAM_ENTRY_PAGE_ID]: {
-    id: INSTAGRAM_ENTRY_PAGE_ID,
-    providerName: 'Instagram Direct',
-    label: 'Instagram Direct Mockup',
-    description: 'Instagram Direct inbox and thread view connected to shared conversations.',
-  },
-};
+export const ENTRY_PAGE_REGISTRY: Record<string, EntryPageMeta> =
+  Object.fromEntries(
+    INSTALLED_ENTRY_MANIFESTS.filter(
+      (m) => m.pageId !== ENTRY_PAGE_IDS.workspace
+    ).map((m) => [
+      m.pageId,
+      {
+        id: m.pageId as EntryPageId,
+        providerName: m.meta.providerName ?? m.meta.title,
+        label: m.meta.label,
+        description: m.meta.description,
+      },
+    ])
+  );
 
 export const ENTRY_PAGE_LIST: EntryPageMeta[] =
   Object.values(ENTRY_PAGE_REGISTRY);
@@ -108,37 +108,17 @@ export interface EntryPageRendererProps {
 
 export function EntryPageRenderer(props: EntryPageRendererProps) {
   const resolvedId = resolveEntryPageId(props.activeEntryPageId);
+  const PageComponent =
+    ENTRY_PAGE_COMPONENTS[resolvedId] ??
+    ENTRY_PAGE_COMPONENTS[CHATS_ENTRY_PAGE_ID] ??
+    Object.values(ENTRY_PAGE_COMPONENTS)[0];
 
-  if (resolvedId === INSTAGRAM_ENTRY_PAGE_ID) {
-    return (
-      <InstagramEntryPage
-        chats={props.chats}
-        activeChat={props.activeChat}
-        threadItems={props.threadItems}
-        searchQuery={props.searchQuery}
-        messageDraft={props.messageDraft}
-        mobileShowThread={props.mobileShowThread}
-        errorBanner={props.errorBanner}
-        popupConfig={props.popupConfig}
-        pageConfig={props.pagesConfig?.[INSTAGRAM_ENTRY_PAGE_ID]}
-        onSelectChat={props.onSelectChat}
-        onBackToList={props.onBackToList}
-        onSearchChange={props.onSearchChange}
-        onResetFilters={props.onResetFilters}
-        onMessageDraftChange={props.onMessageDraftChange}
-        onSendMessage={props.onSendMessage}
-        onSendLike={props.onSendLike}
-        onToggleMute={props.onToggleMute}
-        onDismissError={props.onDismissError}
-        onOpenWorkspace={props.onOpenWorkspace}
-        onOpenEntryPopup={props.onOpenEntryPopup}
-        onAcceptTimedEntryPopup={props.onAcceptTimedEntryPopup}
-      />
-    );
+  if (!PageComponent) {
+    return null;
   }
 
   return (
-    <ChatsPage
+    <PageComponent
       chats={props.chats}
       activeChat={props.activeChat}
       threadItems={props.threadItems}
@@ -152,7 +132,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       errorBanner={props.errorBanner}
       popupConfig={props.popupConfig}
       disableAutoPopup={props.disableAutoPopup}
-      pageConfig={props.pagesConfig?.[CHATS_ENTRY_PAGE_ID]}
+      pageConfig={props.pagesConfig?.[resolvedId]}
       onSelectChat={props.onSelectChat}
       onBackToList={props.onBackToList}
       onSearchChange={props.onSearchChange}

@@ -1,10 +1,9 @@
+import { TRG_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
 import { AppPagesConfig } from '../App.Config';
 import { ChatItem } from '../data/mockChats';
 import {
   SUPPORT_TRG_PAGE_ID,
-  SupportPage,
   WINDOWS_LIGHT_TRG_PAGE_ID,
-  WindowsLightPage,
 } from '../trgpages';
 import { resolveTargetPage, TrgPageId } from './trgRouting';
 
@@ -38,29 +37,26 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
     props.fallbackTrgPageId
   );
 
-  switch (trgConfig.componentPageId) {
-    case WINDOWS_LIGHT_TRG_PAGE_ID:
-      return (
-        <WindowsLightPage
-          pageConfig={props.pagesConfig?.[WINDOWS_LIGHT_TRG_PAGE_ID]}
-          onDecision={props.onWindowsLightDecision}
-          onBackToEntry={props.onBackToEntry}
-          onOpenWorkspace={props.onOpenWorkspace}
-        />
-      );
-    case SUPPORT_TRG_PAGE_ID:
-    default:
-      return (
-        <SupportPage
-          activeTrgPageId={trgConfig.id}
-          activeChat={props.activeChat}
-          entryProviderLabel={props.entryProviderLabel}
-          pageConfig={props.pagesConfig?.[SUPPORT_TRG_PAGE_ID]}
-          onSelectTrgPage={props.onSelectTrgPage}
-          onSubmitTicket={props.onSubmitTicket}
-          onBackToEntry={props.onBackToEntry}
-          onOpenWorkspace={props.onOpenWorkspace}
-        />
-      );
+  const PageComponent =
+    TRG_PAGE_COMPONENTS[trgConfig.componentPageId] ??
+    TRG_PAGE_COMPONENTS[SUPPORT_TRG_PAGE_ID] ??
+    Object.values(TRG_PAGE_COMPONENTS)[0];
+
+  if (!PageComponent) {
+    return null;
   }
+
+  return (
+    <PageComponent
+      activeTrgPageId={trgConfig.id}
+      activeChat={props.activeChat}
+      entryProviderLabel={props.entryProviderLabel}
+      pageConfig={props.pagesConfig?.[trgConfig.componentPageId]}
+      onDecision={props.onWindowsLightDecision}
+      onSelectTrgPage={props.onSelectTrgPage}
+      onSubmitTicket={props.onSubmitTicket}
+      onBackToEntry={props.onBackToEntry}
+      onOpenWorkspace={props.onOpenWorkspace}
+    />
+  );
 }

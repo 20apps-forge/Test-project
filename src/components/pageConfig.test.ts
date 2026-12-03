@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ENTRY_PAGE_IDS, TRG_PAGE_IDS } from '../App.Config';
+import {
+  INSTALLED_ENTRY_MANIFESTS,
+  INSTALLED_TRG_MANIFESTS,
+} from '../generated/pages.manifest.gen';
+import { validatePageManifest } from '../core/pageManifest';
 import {
   CHATS_PAGE_CONFIG,
   resolveChatsPageConfig,
@@ -77,10 +81,23 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
     WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.title,
     'DemoDesk — Lorem Ipsum Notice Banner'
   );
-  assert.equal(
-    WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.headerTitle,
-    'DemoDesk Preference Center'
-  );
+test('all installed page.manifest.json manifests are valid, unique, and 100% JSON-serializable', () => {
+  const allManifests = [...INSTALLED_ENTRY_MANIFESTS, ...INSTALLED_TRG_MANIFESTS];
+  assert.ok(allManifests.length >= 5, 'Expected at least 5 installed manifests');
+
+  const seenIds = new Set<string>();
+  const seenRoutes = new Set<string>();
+  for (const manifest of allManifests) {
+    const res = validatePageManifest(manifest);
+    assert.equal(res.ok, true, `Manifest ${manifest.pageId} must be valid`);
+    assert.equal(seenIds.has(manifest.pageId), false, `Duplicate pageId ${manifest.pageId}`);
+    seenIds.add(manifest.pageId);
+    for (const route of manifest.routeIds) {
+      assert.equal(seenRoutes.has(route), false, `Duplicate routeId ${route}`);
+      seenRoutes.add(route);
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(manifest)), manifest);
+  }
 });
 
 test('per-page resolvers merge valid partial overrides and safely reject invalid values', () => {

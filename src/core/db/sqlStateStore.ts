@@ -223,7 +223,7 @@ export function createSqlStateStore(
           const pagesPatch: Record<string, unknown> = {};
           for (const row of pageConfigRows) {
             const pageId = typeof row.page_id === 'string' ? row.page_id : '';
-            if (!pageId) continue;
+            if (!pageId || !(pageId in GLOBAL_APP_CONFIG.pages)) continue;
             if (!isSupportedSchemaVersion(row.schema_version)) {
               continue;
             }
@@ -385,8 +385,10 @@ export function createSqlStateStore(
     }
 
     const pages = snapshot.appConfig.pages ?? {};
+    const validPageIds: string[] = [];
     for (const [pageId, pageConfig] of Object.entries(pages)) {
       if (!pageConfig || typeof pageConfig !== 'object') continue;
+      validPageIds.push(pageId);
       const pageGroup = resolvePageGroup(pageId);
       const configJson = JSON.stringify(pageConfig);
       await db.sql`
@@ -398,6 +400,15 @@ export function createSqlStateStore(
           config_json = excluded.config_json,
           updated_at = excluded.updated_at
       `;
+    }
+
+    if (validPageIds.length === 0) {
+      await db.exec('DELETE FROM page_configs');
+    } else {
+      const quotedIds = validPageIds
+        .map((id) => `'${id.replace(/'/g, "''")}'`)
+        .join(', ');
+      await db.exec(`DELETE FROM page_configs WHERE page_id NOT IN (${quotedIds})`);
     }
 
     const validChatIds: number[] = [];

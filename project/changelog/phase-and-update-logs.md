@@ -4,6 +4,16 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 3. JSON Page Manager Update — Phase 03: Dynamic Registry, Routing, Safe Removal Fallback & Contract Tests (`2026-12-04`)
+- **Scope Lock (`src/App.Config.ts`, `src/runner/entryRouting.tsx`, `src/trgCore/{trgRouting.ts,TrgPageRenderer.tsx}`, `src/core/db/sqlStateStore.ts`, `src/components/pageConfig.test.ts`, & Governance Docs Only — Zero `manage/` or `functions/` Changes):**
+  - **Findings Resolved (`JPM-04`, `JPM-06`, `JPM-07`):**
+  - **Updated:**
+    - `/src/App.Config.ts`: Wired `PAGES_CONFIG`, `VALID_PROVIDER_ENTRY_IDS`, `VALID_TRG_ROUTE_IDS`, `ALLOWED_PAGE_CONFIG_IDS`, `resolveGlobalAppConfig()`, and `validateAppPagesPatch()` to consume `src/generated/pages.manifest.gen.ts` + generic `pageManifest.ts` helpers, with active-page removal fallback (`JPM-06`).
+    - `/src/runner/entryRouting.tsx`, `/src/trgCore/trgRouting.ts`, & `/src/trgCore/TrgPageRenderer.tsx`: Replaced hardcoded page switches with dynamic `ENTRY_PAGE_COMPONENTS` / `TRG_PAGE_COMPONENTS` lookup and safe fallback.
+    - `/src/core/db/sqlStateStore.ts`: Ignored orphaned `page_configs` rows on `load()` and reconciled stale `page_configs` rows on `save()`.
+    - `/src/components/pageConfig.test.ts`: Added dynamic contract test across all installed manifests.
+  - **Docs Updated:** `notes/JSON-PAGE-MANAGER-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`3 / 6` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 2. JSON Page Manager Update — Phase 02: Self-Contained Page Packages & Zero-Edit Codegen (`2026-12-04`)
 - **Scope Lock (`src/pages/{entry,trg}/**`, `scripts/sync-pages.ts`, `src/generated/*`, `package.json`, `vite.config.ts`, & Governance Docs Only — Zero `server.ts`, `functions/`, `sqlStateStore.ts`, or `manage/` Changes):**
   - **Findings Resolved (`JPM-01`, `JPM-05`):**

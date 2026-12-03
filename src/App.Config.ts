@@ -41,7 +41,16 @@ import {
   type WindowsLightPageConfig,
 } from './components/trgpages/windowsLight/page.config';
 
-export const APP_CONFIG_SCHEMA_VERSION = 1 as const;
+import {
+  DEFAULT_PAGES_CONFIG,
+  INSTALLED_ENTRY_MANIFESTS,
+  INSTALLED_TRG_ROUTE_IDS,
+  PAGE_MANIFESTS,
+} from './generated/pages.manifest.gen';
+import {
+  resolveConfigFromShape,
+  validateConfigPatchAgainstShape,
+} from './core/pageManifest';
 
 /**
  * Unique Page IDs for all files under `src/entryPages/`.
@@ -119,21 +128,21 @@ export interface ProfileDefaultsConfig {
   apiTimeoutMs: number;
 }
 
-export interface AppPagesConfig {
+export type AppPagesConfig = {
   [ENTRY_PAGE_IDS.chats]: ChatsPageConfig;
   [ENTRY_PAGE_IDS.instagram]: InstagramPageConfig;
   [ENTRY_PAGE_IDS.workspace]: WorkspacePageConfig;
   [TRG_PAGE_IDS.support]: SupportPageConfig;
   [TRG_PAGE_IDS.windowsLight]: WindowsLightPageConfig;
-}
+} & Record<string, Record<string, unknown>>;
 
-export interface PartialAppPagesConfig {
+export type PartialAppPagesConfig = {
   [ENTRY_PAGE_IDS.chats]?: PartialChatsPageConfig;
   [ENTRY_PAGE_IDS.instagram]?: PartialInstagramPageConfig;
   [ENTRY_PAGE_IDS.workspace]?: PartialWorkspacePageConfig;
   [TRG_PAGE_IDS.support]?: PartialSupportPageConfig;
   [TRG_PAGE_IDS.windowsLight]?: PartialWindowsLightPageConfig;
-}
+} & Record<string, Record<string, unknown> | undefined>;
 
 export interface GlobalAppConfig {
   schemaVersion: number;
@@ -196,12 +205,13 @@ export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
 };
 
 export const PAGES_CONFIG: AppPagesConfig = {
+  ...DEFAULT_PAGES_CONFIG,
   [ENTRY_PAGE_IDS.chats]: CHATS_PAGE_CONFIG,
   [ENTRY_PAGE_IDS.instagram]: INSTAGRAM_PAGE_CONFIG,
   [ENTRY_PAGE_IDS.workspace]: WORKSPACE_PAGE_CONFIG,
   [TRG_PAGE_IDS.support]: SUPPORT_PAGE_CONFIG,
   [TRG_PAGE_IDS.windowsLight]: WINDOWS_LIGHT_PAGE_CONFIG,
-};
+} as AppPagesConfig;
 
 export const GLOBAL_APP_CONFIG: GlobalAppConfig = {
   schemaVersion: APP_CONFIG_SCHEMA_VERSION,
@@ -216,9 +226,21 @@ export const GLOBAL_APP_CONFIG: GlobalAppConfig = {
 // DATABASE-READY VALIDATION & SAFE OVERRIDE MERGER
 // ============================================================================
 
+const DYNAMIC_PROVIDER_ENTRY_IDS = INSTALLED_ENTRY_MANIFESTS
+  .map((m) => m.pageId)
+  .filter((id) => id !== ENTRY_PAGE_IDS.workspace);
+
 const VALID_VIEWS = new Set<AppConfigView>(['chats', 'workspace', 'support']);
-const VALID_PROVIDER_ENTRY_IDS = new Set<string>(PROVIDER_ENTRY_PAGE_IDS);
-const VALID_TRG_ROUTE_IDS = new Set<string>(Object.values(TRG_ROUTE_IDS));
+const VALID_PROVIDER_ENTRY_IDS = new Set<string>(
+  DYNAMIC_PROVIDER_ENTRY_IDS.length > 0
+    ? DYNAMIC_PROVIDER_ENTRY_IDS
+    : PROVIDER_ENTRY_PAGE_IDS
+);
+const VALID_TRG_ROUTE_IDS = new Set<string>(
+  INSTALLED_TRG_ROUTE_IDS.length > 0
+    ? INSTALLED_TRG_ROUTE_IDS
+    : Object.values(TRG_ROUTE_IDS)
+);
 const VALID_PROFILE_MODES = new Set<AppProfileMode>(['default', 'auto', 'builtin']);
 const VALID_PROFILE_SCOPES = new Set<AppProfileScope>(['direct', 'all']);
 
@@ -243,6 +265,7 @@ const ALLOWED_TOP_LEVEL_KEYS = new Set([
   'pages',
 ]);
 const ALLOWED_PAGE_CONFIG_IDS = new Set<string>([
+  ...Object.keys(PAGE_MANIFESTS),
   ENTRY_PAGE_IDS.chats,
   ENTRY_PAGE_IDS.instagram,
   ENTRY_PAGE_IDS.workspace,
@@ -272,6 +295,40 @@ export function resolveGlobalAppConfig(
       ? (override.pages as PartialAppPagesConfig)
       : undefined;
 
+  const resolvedPages: Record<string, Record<string, unknown>> = {
+    [ENTRY_PAGE_IDS.chats]: resolveChatsPageConfig(
+      overridePages?.[ENTRY_PAGE_IDS.chats],
+      base.pages?.[ENTRY_PAGE_IDS.chats] ?? CHATS_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>,
+    [ENTRY_PAGE_IDS.instagram]: resolveInstagramPageConfig(
+      overridePages?.[ENTRY_PAGE_IDS.instagram],
+      base.pages?.[ENTRY_PAGE_IDS.instagram] ?? INSTAGRAM_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>,
+    [ENTRY_PAGE_IDS.workspace]: resolveWorkspacePageConfig(
+      overridePages?.[ENTRY_PAGE_IDS.workspace],
+      base.pages?.[ENTRY_PAGE_IDS.workspace] ?? WORKSPACE_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>,
+    [TRG_PAGE_IDS.support]: resolveSupportPageConfig(
+      overridePages?.[TRG_PAGE_IDS.support],
+      base.pages?.[TRG_PAGE_IDS.support] ?? SUPPORT_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>,
+    [TRG_PAGE_IDS.windowsLight]: resolveWindowsLightPageConfig(
+      overridePages?.[TRG_PAGE_IDS.windowsLight],
+      base.pages?.[TRG_PAGE_IDS.windowsLight] ?? WINDOWS_LIGHT_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>,
+  };
+
+  for (const [pageId, manifest] of Object.entries(PAGE_MANIFESTS)) {
+    if (pageId in resolvedPages) continue;
+    const baseCfg =
+      (base.pages?.[pageId] as Record<string, unknown> | undefined) ??
+      manifest.config;
+    resolvedPages[pageId] = resolveConfigFromShape(
+      baseCfg,
+      overridePages?.[pageId]
+    );
+  }
+
   const safeBase: GlobalAppConfig = {
     schemaVersion: base.schemaVersion,
     site: { ...base.site },
@@ -281,29 +338,18 @@ export function resolveGlobalAppConfig(
     },
     popup: { ...base.popup },
     profiles: { ...base.profiles },
-    pages: {
-      [ENTRY_PAGE_IDS.chats]: resolveChatsPageConfig(
-        overridePages?.[ENTRY_PAGE_IDS.chats],
-        base.pages?.[ENTRY_PAGE_IDS.chats] ?? CHATS_PAGE_CONFIG
-      ),
-      [ENTRY_PAGE_IDS.instagram]: resolveInstagramPageConfig(
-        overridePages?.[ENTRY_PAGE_IDS.instagram],
-        base.pages?.[ENTRY_PAGE_IDS.instagram] ?? INSTAGRAM_PAGE_CONFIG
-      ),
-      [ENTRY_PAGE_IDS.workspace]: resolveWorkspacePageConfig(
-        overridePages?.[ENTRY_PAGE_IDS.workspace],
-        base.pages?.[ENTRY_PAGE_IDS.workspace] ?? WORKSPACE_PAGE_CONFIG
-      ),
-      [TRG_PAGE_IDS.support]: resolveSupportPageConfig(
-        overridePages?.[TRG_PAGE_IDS.support],
-        base.pages?.[TRG_PAGE_IDS.support] ?? SUPPORT_PAGE_CONFIG
-      ),
-      [TRG_PAGE_IDS.windowsLight]: resolveWindowsLightPageConfig(
-        overridePages?.[TRG_PAGE_IDS.windowsLight],
-        base.pages?.[TRG_PAGE_IDS.windowsLight] ?? WINDOWS_LIGHT_PAGE_CONFIG
-      ),
-    },
+    pages: resolvedPages as AppPagesConfig,
   };
+
+  // Safe active-page removal fallback (JPM-06)
+  if (!VALID_PROVIDER_ENTRY_IDS.has(safeBase.routing.activeEntryPageId)) {
+    const firstEntry = DYNAMIC_PROVIDER_ENTRY_IDS[0] ?? ENTRY_PAGE_IDS.chats;
+    safeBase.routing.activeEntryPageId = firstEntry as ProviderEntryPageId;
+  }
+  if (!VALID_TRG_ROUTE_IDS.has(safeBase.routing.activeTrgPageId)) {
+    const firstTrg = INSTALLED_TRG_ROUTE_IDS[0] ?? TRG_ROUTE_IDS.windowsLight;
+    safeBase.routing.activeTrgPageId = firstTrg as TrgRouteId;
+  }
 
   if (!isPlainObject(override)) {
     return safeBase;
@@ -887,6 +933,14 @@ function validateAppPagesPatch(
       );
       if (!res.ok) return res;
       pagesPatch[TRG_PAGE_IDS.windowsLight] = res.patch;
+    } else if (PAGE_MANIFESTS[pageId]) {
+      const res = validateConfigPatchAgainstShape(
+        PAGE_MANIFESTS[pageId].config,
+        rawPage,
+        `pages.${pageId}`
+      );
+      if (!res.ok) return res;
+      pagesPatch[pageId] = res.patch;
     }
   }
   return { ok: true, patch: pagesPatch };

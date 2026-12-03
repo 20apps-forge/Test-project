@@ -21,4 +21,5 @@
 | File | `006-CLOUDFLARE-PAGES-SETUP.md` | Cloudflare Setup | Scope Lock, artifact inventory, and forensic audit proof for Cloudflare Pages & Functions readiness. |
 | File | `007-DEVELOPER-DOCS-AUDIT.md` | Developer Docs Engine | Forensic developer documentation audit & `docs/` restructuring scope log. |
 | File | `008-CLOUDFLARE-FORENSIC-AUDIT-AND-UPDATE-PLAN.md` | Cloudflare Hardening Plan | Source-verified full app + Cloudflare Pages & Functions forensic audit, exact proof of gaps/mismatches, Scope Lock, and bilingual (EN + BN) 4-phase update plan (awaiting approval). |
+| File | `010-FULL-CODEBASE-FORENSIC-AUDIT-REPORT.md` | Post-Baseline 11 Audit | Source-code-only forensic audit of all real vs demo-only features (`DEMO-01`–`DEMO-05`) and production bugs/gaps (`BUG-01`–`BUG-10`) with exact code block proofs. |
 | File | `009-PRODUCTION-FORENSIC-AUDIT-REPORT.md` | Production Audit Only | Source-verified full-codebase forensic audit (18 verified findings across DB/`db0`, Edge Workers, security/server, UI dead controls/demo flows, routing, and doc-vs-code parity) with exact file paths, lines, and code blocks (zero code edits, zero plan doc yet). |

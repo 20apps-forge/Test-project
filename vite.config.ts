@@ -50,6 +50,53 @@ export default defineConfig(() => {
       // so root-relative URLs like "/src/globalAsset/..." resolve cleanly on Cloudflare Pages,
       // while filtering out TypeScript source/test/.gitkeep files and internal reference uploads.
       {
+        name: 'serve-dev-manage-tool',
+        apply: 'serve',
+        configureServer(server) {
+          const manageDir = path.resolve(ROOT_DIR, 'manage');
+          const mimeTypes: Record<string, string> = {
+            '.html': 'text/html; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.css': 'text/css; charset=utf-8',
+            '.json': 'application/json; charset=utf-8',
+            '.svg': 'image/svg+xml',
+          };
+          server.middlewares.use('/manage', (req, res, next) => {
+            if (!fs.existsSync(manageDir)) {
+              next();
+              return;
+            }
+            const rawUrl = (req.url ?? '/').split('?')[0];
+            const rel = rawUrl === '/' || rawUrl === '' ? 'index.html' : rawUrl.replace(/^\/+/, '');
+            const target = path.resolve(manageDir, rel);
+            if (
+              target !== manageDir &&
+              !target.startsWith(manageDir + path.sep)
+            ) {
+              res.statusCode = 403;
+              res.end('Forbidden');
+              return;
+            }
+            const filePath =
+              fs.existsSync(target) && fs.statSync(target).isFile()
+                ? target
+                : path.join(manageDir, 'index.html');
+            if (!fs.existsSync(filePath)) {
+              next();
+              return;
+            }
+            const ext = path.extname(filePath).toLowerCase();
+            res.setHeader(
+              'Content-Type',
+              mimeTypes[ext] ?? 'application/octet-stream'
+            );
+            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end(fs.readFileSync(filePath));
+          });
+        },
+      },
+      {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
         closeBundle(error?: Error): void {
@@ -104,6 +151,12 @@ export default defineConfig(() => {
           const distAiStudioDir = path.resolve(distDir, 'assets', 'aistudio');
           if (fs.existsSync(distAiStudioDir)) {
             fs.rmSync(distAiStudioDir, { recursive: true, force: true });
+          }
+
+          // Never publish dev-only manage/ tooling into production dist/
+          const distManageDir = path.resolve(distDir, 'manage');
+          if (fs.existsSync(distManageDir)) {
+            fs.rmSync(distManageDir, { recursive: true, force: true });
           }
         },
       },

@@ -932,3 +932,19 @@ test('Phase 06 index.html metadata and server.ts production static cache-control
   assert.ok(serverSource.includes("res.setHeader('Cache-Control', 'no-store')"));
 });
 
+test('Phase 04 dev-only /manage/ isolation is gated to non-production and excluded from dist/', () => {
+  const serverSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'server.ts'),
+    'utf-8'
+  );
+  const viteSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'vite.config.ts'),
+    'utf-8'
+  );
+  assert.ok(serverSource.includes("app.use(\n        '/manage'"));
+  assert.ok(serverSource.indexOf("'/manage'") < serverSource.indexOf('} else {'));
+  assert.ok(viteSource.includes("name: 'serve-dev-manage-tool'"));
+  assert.ok(viteSource.includes("apply: 'serve'"));
+  assert.ok(viteSource.includes("path.resolve(distDir, 'manage')"));
+});
+

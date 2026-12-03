@@ -135,6 +135,20 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const manageDir = path.resolve(__dirname, 'manage');
+    if (fs.existsSync(manageDir)) {
+      app.use(
+        '/manage',
+        (_req, res, next) => {
+          res.setHeader('Cache-Control', 'no-store');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          next();
+        },
+        express.static(manageDir, { index: 'index.html' })
+      );
+    }
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

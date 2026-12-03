@@ -4,6 +4,15 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 4. JSON Page Manager Update — Phase 04: Dev-Only `/manage/` Route Isolation & Production Exclusion (`2026-12-04`)
+- **Scope Lock (`server.ts`, `vite.config.ts`, `server.test.ts`, & Governance Docs Only — Zero `src/pages/**`, `manage/`, or `functions/` Changes):**
+  - **Findings Resolved (`JPM-08`):**
+  - **Updated:**
+    - `/server.ts`: Mounted `<root>/manage/` at `/manage` strictly inside `if (!isProd)` with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, guarded by `fs.existsSync(manageDir)`.
+    - `/vite.config.ts`: Added `serve-dev-manage-tool` (`apply: 'serve'`) with path-traversal protection and added `dist/manage` cleanup inside `copy-unbundled-src-assets`.
+    - `/server.test.ts`: Added isolation verification test confirming `/manage` is non-production-only and excluded from `dist/`.
+  - **Docs Updated:** `notes/JSON-PAGE-MANAGER-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`4 / 6` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 3. JSON Page Manager Update — Phase 03: Dynamic Registry, Routing, Safe Removal Fallback & Contract Tests (`2026-12-04`)
 - **Scope Lock (`src/App.Config.ts`, `src/runner/entryRouting.tsx`, `src/trgCore/{trgRouting.ts,TrgPageRenderer.tsx}`, `src/core/db/sqlStateStore.ts`, `src/components/pageConfig.test.ts`, & Governance Docs Only — Zero `manage/` or `functions/` Changes):**
   - **Findings Resolved (`JPM-04`, `JPM-06`, `JPM-07`):**

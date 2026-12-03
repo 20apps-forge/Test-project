@@ -41,6 +41,17 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `randomizeOnReload` | `boolean` | `true` | Boolean. Triggers fresh randomization on every page load. |
 | `apiTimeoutMs` | `number` | `3000` | Finite number in `500..15000` (truncated via `Math.trunc`). |
 
+### `pages` (`AppPagesConfig` — Linked Per-Page `page.config.tsx` Modules)
+| Page ID Key | Source `page.config.tsx` | Validated Sections |
+| :--- | :--- | :--- |
+| `'facebook-messenger'` | `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `composer`, `infoPanel` (non-empty trimmed strings) |
+| `'instagram-direct'` | `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup`, `inbox`, `thread` (non-empty trimmed strings) |
+| `'workspace-control'` | `src/components/entryPages/WorkspacePage/page.config.tsx` | `entryPopup`, `header`, `sections` (non-empty trimmed strings) |
+| `'support-center'` | `src/components/trgpages/SupportPage/page.config.tsx` | `trgPopups` (`support-notice`, `ticket-confirm`), `header`, `overview`, `form` (non-empty trimmed strings) |
+| `'windows-light-page'` | `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup`, `mainDialogPopup`, `floatingCardNotice`, `bottomBarNotice`, `emptyState` (non-empty trimmed strings) |
+
+All `pages[pageId]` patches strictly reject unknown page IDs, `__proto__`/`constructor`/`prototype` keys, non-object sections, unknown fields, and blank strings (`400 INVALID_APP_CONFIG`), while resolving partial updates cleanly via each page's `resolve*PageConfig()`.
+
 ---
 
 ## 2. Environment Variables (`.env.example` & Runtime)
@@ -60,4 +71,4 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 - **`public/_headers`:** Sets `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on `/*`; `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`; `Cache-Control: public, max-age=86400` on `/src/globalAsset/*`; `Cache-Control: no-store` on `/api/*`.
 - **`.nvmrc` & `.node-version`:** `22` (matches `engines.node: ">=22.12.0"`).
 - **`tsconfig.json`:** Target `ES2022`, `module: "ESNext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `@/*` path alias to repo root, `exclude: ["dist", "functions", ".wrangler"]`.
-- **`functions/tsconfig.json`:** Target `ES2022`, `lib: ["ES2022"]`, `types: ["@cloudflare/workers-types"]`, `strict: true`, excludes `./**/*.test.ts`.
+- **`functions/tsconfig.json`:** Target `ES2022`, `lib: ["ES2022"]`, `jsx: "react-jsx"`, `types: ["@cloudflare/workers-types"]`, `strict: true`, excludes `./**/*.test.ts`.

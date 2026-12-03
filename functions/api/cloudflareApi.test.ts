@@ -177,18 +177,41 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
     'cloudflare-kv'
   );
 
-  // Mutate in isolate A
+  // Mutate in isolate A (including per-page config overrides)
   const patchRes = await invokePagesFunction(
     isolateA,
     '/api/config',
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ routing: { autoTrgRouting: true, autoTrgRoutingDelayMs: 1500 } }),
+      body: JSON.stringify({
+        routing: { autoTrgRouting: true, autoTrgRoutingDelayMs: 1500 },
+        pages: {
+          'windows-light-page': {
+            mainDialogPopup: { headline: 'KV Custom Headline' },
+          },
+          'support-center': {
+            trgPopups: { 'support-notice': { confirmLabel: 'Proceed KV' } },
+          },
+        },
+      }),
     },
     { APP_STATE_KV: sharedKv }
   );
   assert.equal(patchRes.status, 200);
+
+  const badPagePatchRes = await invokePagesFunction(
+    isolateA,
+    '/api/config',
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pages: { unknown: { a: 'b' } } }),
+    },
+    { APP_STATE_KV: sharedKv }
+  );
+  assert.equal(badPagePatchRes.status, 400);
+  assert.equal(((await badPagePatchRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
 
   const taskRes = await invokePagesFunction(
     isolateA,
@@ -210,10 +233,25 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
     { APP_STATE_KV: sharedKv }
   );
   const cfgB = (await cfgBRes.json()) as {
-    config: { routing: { autoTrgRouting: boolean; autoTrgRoutingDelayMs: number } };
+    config: {
+      routing: { autoTrgRouting: boolean; autoTrgRoutingDelayMs: number };
+      pages: {
+        'windows-light-page': { mainDialogPopup: { headline: string; confirmLabel: string } };
+        'support-center': { trgPopups: { 'support-notice': { confirmLabel: string } } };
+      };
+    };
   };
   assert.equal(cfgB.config.routing.autoTrgRouting, true);
   assert.equal(cfgB.config.routing.autoTrgRoutingDelayMs, 1500);
+  assert.equal(
+    cfgB.config.pages['windows-light-page'].mainDialogPopup.headline,
+    'KV Custom Headline'
+  );
+  assert.equal(cfgB.config.pages['windows-light-page'].mainDialogPopup.confirmLabel, 'Confirm');
+  assert.equal(
+    cfgB.config.pages['support-center'].trgPopups['support-notice'].confirmLabel,
+    'Proceed KV'
+  );
 
   const tasksBRes = await invokePagesFunction(
     isolateB,

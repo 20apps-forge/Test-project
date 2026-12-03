@@ -14,6 +14,10 @@ import {
   IconButton,
   SearchInput,
 } from '../components/entryPages/InstagramEntryPage/ui';
+import {
+  INSTAGRAM_PAGE_CONFIG,
+  type InstagramPageConfig,
+} from '../components/entryPages/InstagramEntryPage/page.config';
 import { FormEvent } from 'react';
 
 export const INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct' as const;
@@ -34,6 +38,7 @@ export interface InstagramEntryPageProps {
   onSendLike: () => void;
   onOpenWorkspace: () => void;
   onOpenEntryPopup?: (sourceTrigger?: string) => void;
+  pageConfig?: InstagramPageConfig;
 }
 
 export function InstagramEntryPage({
@@ -52,6 +57,7 @@ export function InstagramEntryPage({
   onSendLike,
   onOpenWorkspace,
   onOpenEntryPopup,
+  pageConfig = INSTAGRAM_PAGE_CONFIG,
 }: InstagramEntryPageProps) {
   const hasDraft = messageDraft.trim().length > 0;
 
@@ -74,7 +80,7 @@ export function InstagramEntryPage({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-xl font-bold text-neutral-900 tracking-tight">
-                Direct Messages
+                {pageConfig.inbox.title}
               </h1>
               <p className="text-xs text-neutral-500">
                 Instagram Entry · {chats.length} conversations
@@ -88,7 +94,7 @@ export function InstagramEntryPage({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-800 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <LifeBuoy className="w-3.5 h-3.5" />
-                  Support
+                  {pageConfig.inbox.supportButtonLabel}
                 </button>
               )}
             </div>
@@ -97,8 +103,8 @@ export function InstagramEntryPage({
           <SearchInput
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search Direct"
-            aria-label="Search Direct"
+            placeholder={pageConfig.inbox.searchPlaceholder}
+            aria-label={pageConfig.inbox.searchPlaceholder}
           />
         </div>
 
@@ -106,14 +112,14 @@ export function InstagramEntryPage({
           {chats.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center px-4 py-10 gap-3">
               <p className="text-sm text-neutral-500">
-                No Direct threads match your search.
+                {pageConfig.inbox.emptySearchMessage}
               </p>
               <button
                 type="button"
                 onClick={onResetFilters}
                 className="px-4 py-1.5 rounded-lg bg-neutral-100 text-neutral-800 text-xs font-semibold hover:bg-neutral-200 cursor-pointer transition-colors"
               >
-                Reset search
+                {pageConfig.inbox.resetSearchLabel}
               </button>
             </div>
           ) : (
@@ -192,7 +198,9 @@ export function InstagramEntryPage({
                   {activeChat.name}
                 </h2>
                 <p className="text-xs text-neutral-500 truncate">
-                  {activeChat.isActive ? 'Active now' : 'Instagram Direct'}
+                  {activeChat.isActive
+                    ? pageConfig.thread.activeSubtitle
+                    : pageConfig.thread.inactiveSubtitle}
                 </p>
               </div>
             </div>
@@ -205,7 +213,7 @@ export function InstagramEntryPage({
                   className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-800 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <LifeBuoy className="w-3.5 h-3.5" />
-                  Support Center
+                  {pageConfig.thread.supportCenterLabel}
                 </button>
               )}
               <IconButton size="auto" variant="ghost" aria-label="Voice call">
@@ -232,7 +240,7 @@ export function InstagramEntryPage({
                 {activeChat.name}
               </h3>
               <p className="text-xs text-neutral-500">
-                Instagram Direct · {threadItems.length} messages
+                {pageConfig.thread.inactiveSubtitle} · {threadItems.length} messages
               </p>
             </div>
 
@@ -271,7 +279,7 @@ export function InstagramEntryPage({
                 type="text"
                 value={messageDraft}
                 onChange={(e) => onMessageDraftChange(e.target.value)}
-                placeholder="Message..."
+                placeholder={pageConfig.thread.composerPlaceholder}
                 aria-label="Instagram Direct message"
                 className="flex-1 bg-transparent text-sm focus:outline-none placeholder-neutral-500"
               />
@@ -282,7 +290,7 @@ export function InstagramEntryPage({
                   className="text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer inline-flex items-center gap-1"
                 >
                   <SendHorizontal className="w-4 h-4" />
-                  Send
+                  {pageConfig.thread.sendLabel}
                 </button>
               ) : (
                 <button
@@ -300,7 +308,7 @@ export function InstagramEntryPage({
       ) : (
         <main className="hidden md:flex flex-1 items-center justify-center p-6">
           <p className="text-sm text-neutral-500">
-            Select a Direct thread to view messages.
+            {pageConfig.thread.emptySelectionMessage}
           </p>
         </main>
       )}

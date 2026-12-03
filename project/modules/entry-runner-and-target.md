@@ -2,9 +2,9 @@
 
 ## 1. Provider Entry Pages (`src/entryPages/`)
 Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
-- `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, and `ChatInfoPanel` as the default Facebook Messenger 3-column interface, and syncs `<link rel="icon">` to `src/globalAsset/entryPages/ChatsPage/photos/logo.webp` on mount.
-- `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
-- `WorkspacePage.tsx` (`WORKSPACE_ENTRY_PAGE_ID = 'workspace-control'`): Non-modal **Task & Workspace Control** hub managing:
+- `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, `ChatInfoPanel`, and timed `ChatsEntryPopup` using optional `pageConfig?: ChatsPageConfig` (defaulting 1:1 to `CHATS_PAGE_CONFIG`), and syncs `<link rel="icon">` to `src/globalAsset/entryPages/ChatsPage/photos/logo.webp` on mount.
+- `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template accepting optional `pageConfig?: InstagramPageConfig` (`INSTAGRAM_PAGE_CONFIG` fallback), sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
+- `WorkspacePage.tsx` (`WORKSPACE_ENTRY_PAGE_ID = 'workspace-control'`): Non-modal **Task & Workspace Control** hub (accepting optional `pageConfig?: WorkspacePageConfig` or reading `appConfig.pages['workspace-control']` with `WORKSPACE_PAGE_CONFIG` fallback) managing:
   - **Entry & Target Support Runner:** Select `activeEntryPageId` (`runner/entryRouting`) and `activeTrgPageId` (`trgCore/trgRouting`), trigger `EntryPopup`, or jump directly to the target page (`Open Support Page`).
   - **Runtime & `App.Config` Control:** Live backend runtime telemetry (`GET /api/health` -> `Express Node.js` / `Cloudflare Pages Functions` + `storageMode`) and persistent `PATCH /api/config` form (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `popup.enabled`, `popup.autoShowOnEntry`, `popup.autoShowDelayMs`, and active entry/target defaults).
   - **Mockup Chat Profiles:** Switch `Profile Source Mode` (`auto` / `builtin` / `default`) and `Profile Scope` (`direct` / `all`), run `Shuffle Profiles` or `Reset Default` via `POST /api/chats/profiles` (with client-side offline built-in fallback), and view live `Active Source` status.
@@ -15,7 +15,7 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
 ## 2. Entry Runner & Popup (`src/runner/`)
 - `entryRouting.tsx`:
   - Exports `ACTIVE_ENTRY_PAGE_ID = 'facebook-messenger'` (sourced from `GLOBAL_APP_CONFIG.routing.activeEntryPageId`).
-  - Exports `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `resolveEntryPageId(requestedId)`, `getEntryPageMeta(entryPageId)`, and `<EntryPageRenderer />`.
+  - Exports `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `resolveEntryPageId(requestedId)`, `getEntryPageMeta(entryPageId)`, and `<EntryPageRenderer />` (forwarding optional `pagesConfig` slices to `ChatsPage` and `InstagramEntryPage`).
 - `entryPopup.tsx`:
   - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId, popupConfig, routingConfig })`: Computes dialog copy, default target `TrgPageId`, and enabled footer actions (`showTargetSelector`, `showWorkspaceShortcut`).
   - `<EntryPopup />`: Renders `role="dialog"` overlay with Destination Target Page dropdown, `"Cancel"`, `"Workspace"` shortcut, and `"Continue"` button invoking `onContinue(selectedTrgId)` -> renders target via `TrgPageRenderer`.
@@ -28,11 +28,11 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
   - `resolveTargetPage(requestedId, fallbackId)`: Returns `TrgPageConfig` with safe fallback to `ACTIVE_TRG_PAGE_ID`.
   - `resolveTargetByTrigger(sourceTrigger, routingConfig)`: Routes `'privacy-support'` -> `'support-privacy'`, `'account-help'` -> `'support-account'`, `'instagram-support'` -> `'support-help'`, `'manual'` -> `'windows-light'`.
 - `src/trgCore/TrgPageRenderer.tsx`:
-  - Switches on `trgConfig.componentPageId` to mount either `<WindowsLightPage />` (`WINDOWS_LIGHT_TRG_PAGE_ID = 'windows-light-page'`) or `<SupportPage />` (`SUPPORT_TRG_PAGE_ID = 'support-center'`).
+  - Switches on `trgConfig.componentPageId` to mount either `<WindowsLightPage />` (`WINDOWS_LIGHT_TRG_PAGE_ID = 'windows-light-page'`) or `<SupportPage />` (`SUPPORT_TRG_PAGE_ID = 'support-center'`), forwarding optional `pagesConfig` slices.
 - `src/trgpages/SupportPage.tsx`:
-  - Displays Support Center header (`Back to Entry`, `Workspace Tasks`), target variant switcher (`General Support`, `Privacy & Safety`, `Account Diagnostics`), 3 context-aware help topic cards, and a **Submit a Support Request** form whose tickets save to Workspace Tasks via `onSubmitTicket` -> `POST /api/workspace/tasks`.
+  - Displays Support Center header (`Back to Entry`, `Workspace Tasks`), target variant switcher (`General Support`, `Privacy & Safety`, `Account Diagnostics`), 3 context-aware help topic cards, and a **Submit a Support Request** form (driven optionally by `pageConfig?: SupportPageConfig` defaulting 1:1 to `SUPPORT_PAGE_CONFIG`) whose tickets save to Workspace Tasks via `onSubmitTicket` -> `POST /api/workspace/tasks`.
 - `src/trgpages/windowsLight.tsx`:
-  - Full-viewport light mockup target view (`WINDOWS_LIGHT_TRG_PAGE_ID`) with fixed responsive `<img data-bg-layer="windows-light">` background (auto-discovering `/src/globalAsset/trgpages/windowsLight/{,photos/}bg.<ext>` via `resolveWindowsLightBackground()` with remote fallback), compact stacked `TopBannerTrgPopup` & `MainDialogTrgPopup`, `FloatingCardNoticeModel`, and `BottomBarNoticeModel` (`Back` / `Workspace` / `Reopen All`).
+  - Full-viewport light mockup target view (`WINDOWS_LIGHT_TRG_PAGE_ID`, driven optionally by `pageConfig?: WindowsLightPageConfig` defaulting 1:1 to `WINDOWS_LIGHT_PAGE_CONFIG`) with fixed responsive `<img data-bg-layer="windows-light">` background (auto-discovering `/src/globalAsset/trgpages/windowsLight/{,photos/}bg.<ext>` via `resolveWindowsLightBackground()` with remote fallback), compact stacked `TopBannerTrgPopup` & `MainDialogTrgPopup`, `FloatingCardNoticeModel`, and `BottomBarNoticeModel` (`Back` / `Workspace` / `Reopen All`).
 
 ---
 

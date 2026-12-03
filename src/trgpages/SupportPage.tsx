@@ -17,6 +17,10 @@ import {
 } from '../trgCore/trgRouting';
 import { TRG_PAGE_IDS } from '../App.Config';
 import { Card, PillTab } from '../components/trgpages/SupportPage/ui';
+import {
+  SUPPORT_PAGE_CONFIG,
+  type SupportPageConfig,
+} from '../components/trgpages/SupportPage/page.config';
 
 export const SUPPORT_TRG_PAGE_ID = TRG_PAGE_IDS.support;
 
@@ -28,6 +32,7 @@ export interface SupportPageProps {
   onSubmitTicket: (title: string, linkedChatId?: number) => void;
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
+  pageConfig?: SupportPageConfig;
 }
 
 const PAGE_ICON: Record<TrgPageId, typeof LifeBuoy> = {
@@ -45,9 +50,10 @@ export function SupportPage({
   onSubmitTicket,
   onBackToEntry,
   onOpenWorkspace,
+  pageConfig = SUPPORT_PAGE_CONFIG,
 }: SupportPageProps) {
-  const pageConfig = resolveTargetPage(activeTrgPageId);
-  const Icon = PAGE_ICON[pageConfig.id];
+  const targetRouteMeta = resolveTargetPage(activeTrgPageId);
+  const Icon = PAGE_ICON[targetRouteMeta.id];
 
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');
@@ -58,11 +64,11 @@ export function SupportPage({
     e.preventDefault();
     const trimmed = subject.trim();
     if (!trimmed) {
-      setErrorMsg('Please enter a support subject before submitting.');
+      setErrorMsg(pageConfig.form.emptySubjectError);
       return;
     }
     setErrorMsg('');
-    const ticketTitle = `[Support: ${pageConfig.category}] ${trimmed}`;
+    const ticketTitle = `[Support: ${targetRouteMeta.category}] ${trimmed}`;
     onSubmitTicket(ticketTitle, activeChat?.id);
     setSubmittedTitle(ticketTitle);
     setSubject('');
@@ -76,12 +82,15 @@ export function SupportPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-gray-500">
-              Support Center · {entryProviderLabel} · {pageConfig.category}
+              {pageConfig.header.sectionPrefix} · {entryProviderLabel} ·{' '}
+              {targetRouteMeta.category}
             </p>
             <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-              {pageConfig.title}
+              {targetRouteMeta.title}
             </h1>
-            <p className="text-sm text-gray-600 mt-1">{pageConfig.subtitle}</p>
+            <p className="text-sm text-gray-600 mt-1">
+              {targetRouteMeta.subtitle}
+            </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
@@ -89,7 +98,7 @@ export function SupportPage({
               onClick={onOpenWorkspace}
               className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700 cursor-pointer whitespace-nowrap transition-colors"
             >
-              Workspace Tasks
+              {pageConfig.header.workspaceTasksLabel}
             </button>
             <button
               type="button"
@@ -97,7 +106,7 @@ export function SupportPage({
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-sm font-semibold text-white cursor-pointer whitespace-nowrap transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Entry
+              {pageConfig.header.backToEntryLabel}
             </button>
           </div>
         </div>
@@ -111,7 +120,7 @@ export function SupportPage({
           {TRG_PAGE_LIST.map((variant) => (
             <PillTab
               key={variant.id}
-              active={variant.id === pageConfig.id}
+              active={variant.id === targetRouteMeta.id}
               onClick={() => {
                 onSelectTrgPage(variant.id);
                 setSubmittedTitle(null);
@@ -130,17 +139,17 @@ export function SupportPage({
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-semibold text-gray-900">
-                Recommended Help Topics
+                {pageConfig.overview.topicsHeading}
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                {pageConfig.responseEta}
+                {targetRouteMeta.responseEta}
                 {activeChat ? ` · Active conversation: ${activeChat.name}` : ''}
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {pageConfig.topics.map((topic) => (
+            {targetRouteMeta.topics.map((topic) => (
               <div
                 key={topic.id}
                 className="p-3 rounded-lg bg-fb-bg flex flex-col gap-1.5"
@@ -161,10 +170,10 @@ export function SupportPage({
         <Card variant="surface" className="flex flex-col gap-4">
           <div>
             <h2 className="text-base font-semibold text-gray-900">
-              Submit a Support Request
+              {pageConfig.form.heading}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Logged requests appear automatically inside Task & Workspace Control.
+              {pageConfig.form.description}
             </p>
           </div>
 
@@ -176,7 +185,7 @@ export function SupportPage({
                 setSubject(e.target.value);
                 if (errorMsg) setErrorMsg('');
               }}
-              placeholder="Summarize your issue (e.g. Missed call notifications)"
+              placeholder={pageConfig.form.subjectPlaceholder}
               aria-label="Support request subject"
               className="w-full bg-fb-bg rounded-xl px-4 py-2.5 text-sm focus:outline-none placeholder-gray-500"
             />
@@ -184,7 +193,7 @@ export function SupportPage({
               rows={3}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              placeholder="Optional context or steps to reproduce..."
+              placeholder={pageConfig.form.detailsPlaceholder}
               aria-label="Support request details"
               className="w-full bg-fb-bg rounded-xl px-4 py-2.5 text-sm focus:outline-none placeholder-gray-500 resize-none"
             />
@@ -207,7 +216,7 @@ export function SupportPage({
                   onClick={onOpenWorkspace}
                   className="text-green-700 font-semibold underline cursor-pointer flex-shrink-0"
                 >
-                  View in Workspace
+                  {pageConfig.form.viewInWorkspaceLabel}
                 </button>
               </div>
             )}
@@ -217,7 +226,7 @@ export function SupportPage({
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
               >
                 <Send className="w-4 h-4" />
-                Submit Support Ticket
+                {pageConfig.form.submitLabel}
               </button>
             </div>
           </form>

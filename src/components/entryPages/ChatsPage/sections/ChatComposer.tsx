@@ -1,9 +1,11 @@
 import { FormEvent } from 'react';
 import { SendHorizontal, ThumbsUp } from 'lucide-react';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { IconButton } from '../ui';
 
 export interface ChatComposerProps {
   messageDraft: string;
+  config?: ChatsPageConfig['composer'];
   onMessageDraftChange: (value: string) => void;
   onSendMessage: (text: string) => void;
   onSendLike: () => void;
@@ -11,6 +13,7 @@ export interface ChatComposerProps {
 
 export function ChatComposer({
   messageDraft,
+  config = CHATS_PAGE_CONFIG.composer,
   onMessageDraftChange,
   onSendMessage,
   onSendLike,
@@ -91,7 +94,7 @@ export function ChatComposer({
           type="text"
           value={messageDraft}
           onChange={(e) => onMessageDraftChange(e.target.value)}
-          placeholder="Aa"
+          placeholder={config.placeholder}
           aria-label="Message"
           className="bg-transparent w-full focus:outline-none text-[13.5px] xl:text-[15px] text-[#050505] placeholder-[#65676b] min-w-0"
         />
@@ -114,7 +117,7 @@ export function ChatComposer({
       {hasDraft ? (
         <button
           type="submit"
-          aria-label="Send message"
+          aria-label={config.sendAriaLabel}
           className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 transition-colors"
         >
           <SendHorizontal className="w-[19px] h-[19px] xl:w-5 xl:h-5 fill-current" />
@@ -123,7 +126,7 @@ export function ChatComposer({
         <button
           type="button"
           onClick={onSendLike}
-          aria-label="Send a like"
+          aria-label={config.likeAriaLabel}
           className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 transition-colors"
         >
           <ThumbsUp className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px] fill-current" />

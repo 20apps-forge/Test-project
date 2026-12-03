@@ -8,12 +8,17 @@ import {
   resolveWindowsLightBackground,
   TopBannerTrgPopup,
 } from '../components/trgpages/windowsLight';
+import {
+  WINDOWS_LIGHT_PAGE_CONFIG,
+  type WindowsLightPageConfig,
+} from '../components/trgpages/windowsLight/page.config';
 
 export const WINDOWS_LIGHT_TRG_PAGE_ID = TRG_PAGE_IDS.windowsLight;
 
 export interface WindowsLightPageProps {
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
+  pageConfig?: WindowsLightPageConfig;
 }
 
 const LOCAL_BG_MODULES: Record<string, string> =
@@ -27,6 +32,7 @@ const LOCAL_BG_MODULES: Record<string, string> =
 export function WindowsLightPage({
   onBackToEntry,
   onOpenWorkspace,
+  pageConfig = WINDOWS_LIGHT_PAGE_CONFIG,
 }: WindowsLightPageProps) {
   const [isTopBannerOpen, setIsTopBannerOpen] = useState(true);
   const [isMainDialogOpen, setIsMainDialogOpen] = useState(true);
@@ -68,17 +74,19 @@ export function WindowsLightPage({
           <div className="w-full max-w-[460px] flex flex-col gap-2.5">
             <TopBannerTrgPopup
               isOpen={isTopBannerOpen}
+              config={pageConfig.topBannerPopup}
               onClose={() => setIsTopBannerOpen(false)}
             />
             <MainDialogTrgPopup
               isOpen={isMainDialogOpen}
               overlapBanner={false}
               actionFeedback={actionFeedback}
+              config={pageConfig.mainDialogPopup}
               onDeny={() => {
-                setActionFeedback('Lorem ipsum: selection declined (demo).');
+                setActionFeedback(pageConfig.mainDialogPopup.denyFeedback);
               }}
               onAllow={() => {
-                setActionFeedback('Lorem ipsum: selection confirmed (demo).');
+                setActionFeedback(pageConfig.mainDialogPopup.allowFeedback);
               }}
               onClose={() => setIsMainDialogOpen(false)}
             />
@@ -86,7 +94,7 @@ export function WindowsLightPage({
         ) : (
           <div className="w-full max-w-[360px] bg-white border border-[#dadce0] rounded-[4px] px-4 py-3 flex items-center justify-between gap-3">
             <span className="text-[12.5px] text-[#202124] font-normal">
-              All mockup popups are closed.
+              {pageConfig.emptyState.closedMessage}
             </span>
             <button
               type="button"
@@ -94,7 +102,7 @@ export function WindowsLightPage({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#0078d4] hover:bg-[#006cbd] text-white text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Reopen
+              {pageConfig.emptyState.reopenLabel}
             </button>
           </div>
         )}
@@ -102,6 +110,7 @@ export function WindowsLightPage({
         {/* NoticeModel #1: Compact Floating Notice Card (in-flow on <lg, fixed bottom-right on lg+) */}
         <FloatingCardNoticeModel
           isOpen={isFloatingNoticeOpen}
+          config={pageConfig.floatingCardNotice}
           onActionClick={onOpenWorkspace}
           onClose={() => setIsFloatingNoticeOpen(false)}
         />
@@ -110,6 +119,7 @@ export function WindowsLightPage({
       {/* NoticeModel #2: Fixed Bottom Status Bar */}
       <BottomBarNoticeModel
         isOpen={true}
+        config={pageConfig.bottomBarNotice}
         onBackToEntry={onBackToEntry}
         onOpenWorkspace={onOpenWorkspace}
       />

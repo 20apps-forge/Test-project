@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from './page.config';
 
 export interface ChatsEntryPopupProps {
   isOpen: boolean;
+  config?: ChatsPageConfig['entryPopup'];
   onAccept: () => void;
   onIgnore: () => void;
 }
 
 export function ChatsEntryPopup({
   isOpen,
+  config = CHATS_PAGE_CONFIG.entryPopup,
   onAccept,
   onIgnore,
 }: ChatsEntryPopupProps) {
@@ -45,7 +48,7 @@ export function ChatsEntryPopup({
         <button
           type="button"
           onClick={onIgnore}
-          aria-label="Close popup"
+          aria-label={config.closeAriaLabel}
           className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#65676b] hover:bg-[#f0f2f5] hover:text-[#1c1e21] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877f2]/40"
         >
           <X className="w-4 h-4" />
@@ -56,14 +59,12 @@ export function ChatsEntryPopup({
             id="chats-entry-popup-logo"
             className="text-[#1877f2] text-[26px] sm:text-[28px] font-semibold tracking-[-0.03em] leading-none m-0 select-none"
           >
-            facebook.
+            {config.brandTitle}
           </h2>
         </div>
 
         <p className="text-[#4b4f56] text-[14px] sm:text-[14.5px] leading-[1.55] font-normal mb-5 px-1">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
-          eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad
-          minim veniam.
+          {config.message}
         </p>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -72,14 +73,14 @@ export function ChatsEntryPopup({
             onClick={onAccept}
             className="h-[40px] px-4 text-[14px] font-medium rounded-lg bg-[#1877f2] hover:bg-[#166fe5] active:bg-[#1565d8] text-white cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877f2]/40 focus-visible:ring-offset-1"
           >
-            Accept
+            {config.acceptLabel}
           </button>
           <button
             type="button"
             onClick={onIgnore}
             className="h-[40px] px-4 text-[14px] font-medium rounded-lg bg-[#e4e6eb] hover:bg-[#d8dadf] active:bg-[#ced0d4] text-[#1c1e21] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65676b]/30 focus-visible:ring-offset-1"
           >
-            Ignore
+            {config.ignoreLabel}
           </button>
         </div>
       </div>

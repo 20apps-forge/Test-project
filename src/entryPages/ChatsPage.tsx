@@ -3,6 +3,10 @@ import { GLOBAL_APP_CONFIG, PopupConfig } from '../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
 import { ChatsEntryPopup } from '../components/entryPages/ChatsPage/entryPopup';
 import {
+  CHATS_PAGE_CONFIG,
+  type ChatsPageConfig,
+} from '../components/entryPages/ChatsPage/page.config';
+import {
   ChatArea,
   ChatInfoPanel,
   ChatSidebar,
@@ -24,6 +28,7 @@ export interface ChatsPageProps {
   inChatSearchQuery: string;
   errorBanner: string | null;
   popupConfig?: PopupConfig;
+  pageConfig?: ChatsPageConfig;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -55,6 +60,7 @@ export function ChatsPage({
   inChatSearchQuery,
   errorBanner,
   popupConfig = GLOBAL_APP_CONFIG.popup,
+  pageConfig = CHATS_PAGE_CONFIG,
   onSelectChat,
   onBackToList,
   onSearchChange,
@@ -136,6 +142,7 @@ export function ChatsPage({
         searchQuery={searchQuery}
         activeFilter={activeFilter}
         mobileShowThread={mobileShowThread}
+        config={pageConfig.sidebar}
         onSelectChat={onSelectChat}
         onSearchChange={onSearchChange}
         onFilterChange={onFilterChange}
@@ -150,6 +157,8 @@ export function ChatsPage({
         isInChatSearchOpen={isInChatSearchOpen}
         inChatSearchQuery={inChatSearchQuery}
         errorBanner={errorBanner}
+        config={pageConfig.chatArea}
+        composerConfig={pageConfig.composer}
         onMessageDraftChange={onMessageDraftChange}
         onSendMessage={onSendMessage}
         onSendLike={onSendLike}
@@ -162,6 +171,7 @@ export function ChatsPage({
         activeChat={activeChat}
         threadItems={threadItems}
         openAccordions={openAccordions}
+        config={pageConfig.infoPanel}
         onToggleMute={onToggleMute}
         onToggleInChatSearch={onToggleInChatSearch}
         onToggleAccordion={onToggleAccordion}
@@ -170,6 +180,7 @@ export function ChatsPage({
       />
       <ChatsEntryPopup
         isOpen={isTimedPopupOpen}
+        config={pageConfig.entryPopup}
         onAccept={handleAcceptTimedPopup}
         onIgnore={handleIgnoreTimedPopup}
       />

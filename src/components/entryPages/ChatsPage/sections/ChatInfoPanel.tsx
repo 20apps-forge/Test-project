@@ -1,11 +1,13 @@
 import { Bell, BellOff, Search, User } from 'lucide-react';
 import { ACCORDION_TITLES, ChatItem, ThreadItem } from '../../../../data/mockChats';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { Accordion, Avatar } from '../ui';
 
 export interface ChatInfoPanelProps {
   activeChat: ChatItem | null;
   threadItems?: ThreadItem[];
   openAccordions?: string[];
+  config?: ChatsPageConfig['infoPanel'];
   onToggleMute?: (chatId: number) => void;
   onToggleInChatSearch?: () => void;
   onToggleAccordion?: (title: string) => void;
@@ -17,6 +19,7 @@ export function ChatInfoPanel({
   activeChat,
   threadItems = [],
   openAccordions = [],
+  config = CHATS_PAGE_CONFIG.infoPanel,
   onToggleMute,
   onToggleInChatSearch,
   onToggleAccordion,
@@ -43,7 +46,7 @@ export function ChatInfoPanel({
       case 'Customize chat':
         return (
           <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex items-center justify-between">
-            <span>Theme accent: Classic Blue</span>
+            <span>{config.themeAccentText}</span>
             {onOpenWorkspace && (
               <button
                 type="button"
@@ -59,7 +62,7 @@ export function ChatInfoPanel({
         return (
           <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex flex-col gap-1">
             {links.length === 0 ? (
-              <span>No shared media or links yet.</span>
+              <span>{config.emptyMediaText}</span>
             ) : (
               links.map((item) => (
                 <span key={item.id} className="truncate text-blue-600">
@@ -90,7 +93,7 @@ export function ChatInfoPanel({
                 onClick={() => onOpenSupportPopup('privacy-support')}
                 className="w-full py-1.5 rounded-md bg-white border border-gray-200 text-blue-600 font-semibold hover:bg-gray-50 cursor-pointer transition-colors"
               >
-                Open Support Center
+                {config.openSupportLabel}
               </button>
             )}
           </div>
@@ -128,7 +131,7 @@ export function ChatInfoPanel({
             <User className="w-4 h-4 xl:w-[18px] xl:h-[18px] fill-current" strokeWidth={1.8} />
           </div>
           <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
-            Profile
+            {config.profileLabel}
           </span>
         </button>
         <button
@@ -151,7 +154,7 @@ export function ChatInfoPanel({
             )}
           </div>
           <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
-            {isMuted ? 'Muted' : 'Mute'}
+            {isMuted ? config.mutedLabel : config.muteLabel}
           </span>
         </button>
         <button
@@ -163,7 +166,7 @@ export function ChatInfoPanel({
             <Search className="w-4 h-4 xl:w-[18px] xl:h-[18px]" strokeWidth={2.2} />
           </div>
           <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
-            Search
+            {config.searchLabel}
           </span>
         </button>
       </div>

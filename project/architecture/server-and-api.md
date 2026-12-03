@@ -20,7 +20,7 @@ Both Node.js Express (`/server.ts`) and Cloudflare Pages Functions (`/functions/
 | `HEAD /api/health` | Lightweight edge/uptime probe | Always `200` empty body (`no-store`) | Load balancers / uptime checks |
 | `GET /api/health` | Health probe (`{ ok: true, service, runtime, storageMode, timestamp }`) | Always `200` | Manual / runtime checks |
 | `GET /api/config` | Returns `{ config }` resolved from `GLOBAL_APP_CONFIG` + live updates | Always `200` | `fetchAppConfig()` |
-| `PATCH /api/config` | Validates & updates runtime `GlobalAppConfig` (`routing`, `entry`, `trg`, `workspace`, `metadata`) | `400 INVALID_CONFIG_PATCH` / `400 INVALID_JSON` | `patchAppConfig(patch)` |
+| `PATCH /api/config` | Validates & updates runtime `GlobalAppConfig` (`site`, `routing`, `popup`, `profiles`, `pages`) | `400 INVALID_APP_CONFIG` / `400 INVALID_JSON` | `updateAppConfig(patch)` |
 | `GET /api/chats` | Returns `{ chats, threadsByChatId, profileConfig }` | Always `200` | `fetchChats()` on `App.tsx` mount |
 | `POST /api/chats/profiles` | Applies Hybrid USA Girls profiles (`mode: 'default' \| 'auto' \| 'builtin'`, `scope: 'direct' \| 'all'`, optional `seed`). `'auto'` calls `randomuser.me` (`3000ms` timeout) and degrades cleanly to `builtin-fallback` (`200 OK`) | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE` | `applyChatProfiles(input)` |
 | `GET /api/chats/:id/messages` | Returns `{ chatId, items }` for one conversation | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` | `fetchChatMessages(chatId)` |

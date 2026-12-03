@@ -1,15 +1,21 @@
 import { useEffect } from 'react';
+import {
+  WORKSPACE_PAGE_CONFIG,
+  type WorkspacePageConfig,
+} from './page.config';
 
 export interface WorkspaceEntryPopupProps {
   isOpen: boolean;
   onAccept: () => void;
   onIgnore: () => void;
+  config?: WorkspacePageConfig['entryPopup'];
 }
 
 export function WorkspaceEntryPopup({
   isOpen,
   onAccept,
   onIgnore,
+  config = WORKSPACE_PAGE_CONFIG.entryPopup,
 }: WorkspaceEntryPopupProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -37,13 +43,12 @@ export function WorkspaceEntryPopup({
             id="workspace-entry-popup-logo"
             className="text-[#3b5998] text-[28px] font-extrabold tracking-[-0.5px] m-0 leading-none"
           >
-            Workspace
+            {config.brandTitle}
           </h2>
         </div>
 
         <p className="font-serif text-[#1c1e21] text-[17px] sm:text-[19px] leading-[1.5] mb-[30px] px-2 sm:px-[15px]">
-          Continue to open the configured Support destination or dismiss to stay
-          inside Task &amp; Workspace Control.
+          {config.message}
         </p>
 
         <div className="flex justify-center gap-[15px]">
@@ -52,14 +57,14 @@ export function WorkspaceEntryPopup({
             onClick={onAccept}
             className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#7da5ff] text-white cursor-pointer transition-opacity hover:opacity-90"
           >
-            Accept
+            {config.acceptLabel}
           </button>
           <button
             type="button"
             onClick={onIgnore}
             className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#f2f2f2] text-[#4b4f56] cursor-pointer transition-opacity hover:opacity-90"
           >
-            Ignore
+            {config.ignoreLabel}
           </button>
         </div>
       </div>

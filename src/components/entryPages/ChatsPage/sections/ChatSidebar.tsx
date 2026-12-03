@@ -1,5 +1,6 @@
 import { Edit, MoreHorizontal } from 'lucide-react';
 import { ChatFilter, ChatItem } from '../../../../data/mockChats';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { IconButton, PillTab, SearchInput } from '../ui';
 import { ChatListItem } from './ChatListItem';
 
@@ -11,6 +12,7 @@ export interface ChatSidebarProps {
   searchQuery: string;
   activeFilter: ChatFilter;
   mobileShowThread?: boolean;
+  config?: ChatsPageConfig['sidebar'];
   onSelectChat: (id: number) => void;
   onSearchChange: (query: string) => void;
   onFilterChange: (filter: ChatFilter) => void;
@@ -24,6 +26,7 @@ export function ChatSidebar({
   searchQuery,
   activeFilter,
   mobileShowThread = false,
+  config = CHATS_PAGE_CONFIG.sidebar,
   onSelectChat,
   onSearchChange,
   onFilterChange,
@@ -40,7 +43,7 @@ export function ChatSidebar({
       <div className="p-2 pb-1.5 lg:p-3 lg:pb-2 xl:p-4 xl:pb-2 flex flex-col gap-2.5 lg:gap-3 xl:gap-3.5">
         <div className="flex items-center justify-between gap-1 px-0.5">
           <h1 className="text-lg lg:text-xl xl:text-[22px] font-semibold text-[#050505]">
-            Chats
+            {config.title}
           </h1>
           <div className="flex gap-1.5 xl:gap-2">
             <IconButton
@@ -60,8 +63,8 @@ export function ChatSidebar({
         <SearchInput
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search Messenger"
-          aria-label="Search Messenger"
+          placeholder={config.searchPlaceholder}
+          aria-label={config.searchPlaceholder}
         />
 
         <div className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5 text-[11px] lg:text-xs xl:text-sm font-semibold overflow-x-auto pb-0.5">
@@ -81,7 +84,7 @@ export function ChatSidebar({
         {chats.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center px-4 py-10 gap-3">
             <p className="text-sm text-gray-500">
-              No conversations match your filter.
+              {config.emptyFilterMessage}
             </p>
             {onResetFilters && (
               <button
@@ -89,7 +92,7 @@ export function ChatSidebar({
                 onClick={onResetFilters}
                 className="px-4 py-1.5 rounded-full bg-fb-active text-blue-600 text-xs font-semibold hover:bg-blue-100 cursor-pointer transition-colors"
               >
-                Reset filters
+                {config.resetFiltersLabel}
               </button>
             )}
           </div>

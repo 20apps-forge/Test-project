@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { ChatItem, ThreadItem } from '../../../../data/mockChats';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { Avatar, Card, IconButton, SearchInput } from '../ui';
 import { ChatComposer } from './ChatComposer';
 
@@ -19,6 +20,8 @@ export interface ChatAreaProps {
   isInChatSearchOpen?: boolean;
   inChatSearchQuery?: string;
   errorBanner?: string | null;
+  config?: ChatsPageConfig['chatArea'];
+  composerConfig?: ChatsPageConfig['composer'];
   onMessageDraftChange: (value: string) => void;
   onSendMessage: (text: string) => void;
   onSendLike: () => void;
@@ -36,6 +39,8 @@ export function ChatArea({
   isInChatSearchOpen = false,
   inChatSearchQuery = '',
   errorBanner = null,
+  config = CHATS_PAGE_CONFIG.chatArea,
+  composerConfig,
   onMessageDraftChange,
   onSendMessage,
   onSendLike,
@@ -72,7 +77,7 @@ export function ChatArea({
         } flex-1 items-center justify-center bg-white min-w-0 p-6`}
       >
         <p className="text-sm text-gray-500">
-          Select a conversation to view messages.
+          {config.emptySelectionMessage}
         </p>
       </main>
     );
@@ -168,8 +173,8 @@ export function ChatArea({
             wrapperClassName="flex-1"
             value={inChatSearchQuery}
             onChange={(e) => onInChatSearchChange?.(e.target.value)}
-            placeholder="Search in conversation"
-            aria-label="Search in conversation"
+            placeholder={config.inChatSearchPlaceholder}
+            aria-label={config.inChatSearchPlaceholder}
           />
           <IconButton
             size="md"
@@ -194,7 +199,7 @@ export function ChatArea({
               onClick={onDismissError}
               className="underline cursor-pointer"
             >
-              Dismiss
+              {config.dismissErrorLabel}
             </button>
           )}
         </div>
@@ -221,7 +226,7 @@ export function ChatArea({
 
         {visibleItems.length === 0 ? (
           <p className="text-center text-xs xl:text-sm text-gray-500 py-6">
-            No matching messages in this conversation.
+            {config.emptyInChatSearchMessage}
           </p>
         ) : (
           visibleItems.map((item) => {
@@ -294,6 +299,7 @@ export function ChatArea({
 
       <ChatComposer
         messageDraft={messageDraft}
+        config={composerConfig}
         onMessageDraftChange={onMessageDraftChange}
         onSendMessage={onSendMessage}
         onSendLike={onSendLike}

@@ -33,6 +33,10 @@ import {
   PartialGlobalAppConfig,
 } from '../App.Config';
 import { Card, PillTab } from '../components/entryPages/WorkspacePage/ui';
+import {
+  WORKSPACE_PAGE_CONFIG,
+  type WorkspacePageConfig,
+} from '../components/entryPages/WorkspacePage/page.config';
 
 export const WORKSPACE_ENTRY_PAGE_ID = ENTRY_PAGE_IDS.workspace;
 
@@ -62,6 +66,7 @@ export interface WorkspacePageProps {
     seed?: number;
   }) => void;
   onUpdateAppConfig?: (patch: PartialGlobalAppConfig) => void;
+  pageConfig?: WorkspacePageConfig;
 }
 
 const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
@@ -99,7 +104,12 @@ export function WorkspacePage({
   onOpenSupportDirect,
   onApplyProfiles,
   onUpdateAppConfig,
+  pageConfig,
 }: WorkspacePageProps) {
+  const resolvedPageConfig =
+    pageConfig ??
+    appConfig.pages?.[WORKSPACE_ENTRY_PAGE_ID] ??
+    WORKSPACE_PAGE_CONFIG;
   const [newTitle, setNewTitle] = useState('');
   const [linkedChatId, setLinkedChatId] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | WorkspaceTaskStatus>(
@@ -201,10 +211,10 @@ export function WorkspacePage({
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              Task & Workspace Control
+              {resolvedPageConfig.header.title}
             </h1>
             <p className="text-sm text-gray-600">
-              Manage conversation follow-ups, entry providers, and target pages without modals.
+              {resolvedPageConfig.header.subtitle}
             </p>
           </div>
           <button
@@ -213,7 +223,7 @@ export function WorkspacePage({
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-800 cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Chats
+            {resolvedPageConfig.header.backToChatsLabel}
           </button>
         </div>
 
@@ -223,7 +233,7 @@ export function WorkspacePage({
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-blue-600" />
               <h2 className="text-sm font-semibold text-gray-900">
-                Entry Provider & Target Support Runner
+                {resolvedPageConfig.sections.runnerTitle}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -233,7 +243,7 @@ export function WorkspacePage({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fb-active text-blue-600 text-xs font-semibold hover:bg-blue-100 cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Trigger Entry Popup
+                {resolvedPageConfig.sections.triggerPopupLabel}
               </button>
               <button
                 type="button"
@@ -241,7 +251,7 @@ export function WorkspacePage({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 text-gray-800 text-xs font-semibold hover:bg-gray-200 cursor-pointer transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Open Support Page
+                {resolvedPageConfig.sections.openSupportLabel}
               </button>
             </div>
           </div>
@@ -298,7 +308,7 @@ export function WorkspacePage({
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-blue-600" />
                 <h2 className="text-sm font-semibold text-gray-900">
-                  Runtime &amp; App.Config Control
+                  {resolvedPageConfig.sections.runtimeConfigTitle}
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -429,7 +439,7 @@ export function WorkspacePage({
                   </p>
                 ) : (
                   <span className="text-gray-500">
-                    Saves routing, popup flags &amp; selected entry/target defaults via PATCH /api/config.
+                    {resolvedPageConfig.sections.runtimeSaveNotice}
                   </span>
                 )}
               </div>
@@ -440,7 +450,9 @@ export function WorkspacePage({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Check className="w-3.5 h-3.5" />
-                {isSavingConfig ? 'Saving...' : 'Save Runtime Config'}
+                {isSavingConfig
+                  ? 'Saving...'
+                  : resolvedPageConfig.sections.saveRuntimeConfigLabel}
               </button>
             </div>
           </form>
@@ -452,7 +464,7 @@ export function WorkspacePage({
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-600" />
               <h2 className="text-sm font-semibold text-gray-900">
-                Mockup Chat Profiles
+                {resolvedPageConfig.sections.profilesTitle}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -575,7 +587,7 @@ export function WorkspacePage({
                   setNewTitle(e.target.value);
                   if (errorMsg) setErrorMsg('');
                 }}
-                placeholder="Add follow-up task..."
+                placeholder={resolvedPageConfig.sections.taskPlaceholder}
                 aria-label="Workspace task title"
                 className="flex-1 bg-fb-bg rounded-full px-4 py-2 text-[15px] focus:outline-none placeholder-gray-500"
               />
@@ -597,7 +609,7 @@ export function WorkspacePage({
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                Add Task
+                {resolvedPageConfig.sections.addTaskLabel}
               </button>
             </div>
             {errorMsg && (

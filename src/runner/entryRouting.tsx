@@ -1,4 +1,5 @@
 import {
+  AppPagesConfig,
   ENTRY_PAGE_IDS,
   GLOBAL_APP_CONFIG,
   PopupConfig,
@@ -82,6 +83,10 @@ export interface EntryPageRendererProps {
   inChatSearchQuery: string;
   errorBanner: string | null;
   popupConfig?: PopupConfig;
+  pagesConfig?: Pick<
+    AppPagesConfig,
+    typeof CHATS_ENTRY_PAGE_ID | typeof INSTAGRAM_ENTRY_PAGE_ID
+  >;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -112,6 +117,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
         searchQuery={props.searchQuery}
         messageDraft={props.messageDraft}
         mobileShowThread={props.mobileShowThread}
+        pageConfig={props.pagesConfig?.[INSTAGRAM_ENTRY_PAGE_ID]}
         onSelectChat={props.onSelectChat}
         onBackToList={props.onBackToList}
         onSearchChange={props.onSearchChange}
@@ -139,6 +145,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       inChatSearchQuery={props.inChatSearchQuery}
       errorBanner={props.errorBanner}
       popupConfig={props.popupConfig}
+      pageConfig={props.pagesConfig?.[CHATS_ENTRY_PAGE_ID]}
       onSelectChat={props.onSelectChat}
       onBackToList={props.onBackToList}
       onSearchChange={props.onSearchChange}

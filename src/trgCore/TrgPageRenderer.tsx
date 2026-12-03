@@ -1,3 +1,4 @@
+import { AppPagesConfig } from '../App.Config';
 import { ChatItem } from '../data/mockChats';
 import {
   SUPPORT_TRG_PAGE_ID,
@@ -12,6 +13,10 @@ export interface TrgPageRendererProps {
   fallbackTrgPageId?: TrgPageId;
   activeChat: ChatItem | null;
   entryProviderLabel: string;
+  pagesConfig?: Pick<
+    AppPagesConfig,
+    typeof SUPPORT_TRG_PAGE_ID | typeof WINDOWS_LIGHT_TRG_PAGE_ID
+  >;
   onSelectTrgPage: (id: TrgPageId) => void;
   onSubmitTicket: (title: string, linkedChatId?: number) => void;
   onBackToEntry: () => void;
@@ -32,6 +37,7 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
     case WINDOWS_LIGHT_TRG_PAGE_ID:
       return (
         <WindowsLightPage
+          pageConfig={props.pagesConfig?.[WINDOWS_LIGHT_TRG_PAGE_ID]}
           onBackToEntry={props.onBackToEntry}
           onOpenWorkspace={props.onOpenWorkspace}
         />
@@ -43,6 +49,7 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
           activeTrgPageId={trgConfig.id}
           activeChat={props.activeChat}
           entryProviderLabel={props.entryProviderLabel}
+          pageConfig={props.pagesConfig?.[SUPPORT_TRG_PAGE_ID]}
           onSelectTrgPage={props.onSelectTrgPage}
           onSubmitTicket={props.onSubmitTicket}
           onBackToEntry={props.onBackToEntry}

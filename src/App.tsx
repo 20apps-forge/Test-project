@@ -512,6 +512,7 @@ export default function App() {
             activeView={state.activeView}
             activeTopTab={state.activeTopTab}
             searchQuery={state.searchQuery}
+            config={appConfig.pages[ENTRY_PAGE_IDS.chats].topNav}
             onSearchChange={(query) =>
               dispatch({ type: 'SET_SEARCH_QUERY', query })
             }
@@ -577,6 +578,7 @@ export default function App() {
           profileNotice={profileNotice}
           onApplyProfiles={handleApplyProfiles}
           appConfig={appConfig}
+          pageConfig={appConfig.pages[ENTRY_PAGE_IDS.workspace]}
           runtimeHealth={runtimeHealth}
           isSavingConfig={isSavingConfig}
           configNotice={configNotice}
@@ -588,6 +590,7 @@ export default function App() {
           fallbackTrgPageId={appConfig.routing.activeTrgPageId}
           activeChat={activeChat}
           entryProviderLabel={entryMeta.providerName}
+          pagesConfig={appConfig.pages}
           onSelectTrgPage={(trgPageId) =>
             dispatch({ type: 'SET_TRG_PAGE', trgPageId })
           }
@@ -612,6 +615,7 @@ export default function App() {
           inChatSearchQuery={state.inChatSearchQuery}
           errorBanner={state.errorBanner}
           popupConfig={appConfig.popup}
+          pagesConfig={appConfig.pages}
           onSelectChat={handleSelectChat}
           onBackToList={() =>
             dispatch({ type: 'SET_MOBILE_THREAD', show: false })

@@ -181,3 +181,133 @@ test('validateAppConfigPatch accepts valid patches and rejects unregistered Page
   });
   assert.equal(badTriggerKey.ok, false);
 });
+
+test('GLOBAL_APP_CONFIG.pages links all five per-page configs and resolveGlobalAppConfig safely merges/falls back', () => {
+  assert.equal(GLOBAL_APP_CONFIG.pages['facebook-messenger'].entryPopup.brandTitle, 'facebook.');
+  assert.equal(GLOBAL_APP_CONFIG.pages['instagram-direct'].inbox.title, 'Direct Messages');
+  assert.equal(
+    GLOBAL_APP_CONFIG.pages['workspace-control'].header.title,
+    'Task & Workspace Control'
+  );
+  assert.equal(
+    GLOBAL_APP_CONFIG.pages['support-center'].trgPopups['support-notice'].confirmLabel,
+    'Continue'
+  );
+  assert.equal(
+    GLOBAL_APP_CONFIG.pages['windows-light-page'].mainDialogPopup.confirmLabel,
+    'Confirm'
+  );
+
+  const merged = resolveGlobalAppConfig({
+    pages: {
+      'facebook-messenger': {
+        entryPopup: { brandTitle: '  Meta Messenger  ' },
+        composer: { placeholder: 'Write a message...' },
+      },
+      'support-center': {
+        trgPopups: {
+          'support-notice': { title: 'Custom Support Notice' },
+        },
+      },
+      'windows-light-page': {
+        mainDialogPopup: { confirmLabel: 'Allow Demo' },
+      },
+    },
+  });
+
+  assert.equal(merged.pages['facebook-messenger'].entryPopup.brandTitle, 'Meta Messenger');
+  assert.equal(merged.pages['facebook-messenger'].entryPopup.acceptLabel, 'Accept');
+  assert.equal(merged.pages['facebook-messenger'].composer.placeholder, 'Write a message...');
+  assert.equal(
+    merged.pages['support-center'].trgPopups['support-notice'].title,
+    'Custom Support Notice'
+  );
+  assert.equal(
+    merged.pages['support-center'].trgPopups['ticket-confirm'].title,
+    'Confirm Request'
+  );
+  assert.equal(
+    merged.pages['windows-light-page'].mainDialogPopup.confirmLabel,
+    'Allow Demo'
+  );
+
+  // Corrupt / blank / prototype overrides fall back safely
+  const fallback = resolveGlobalAppConfig({
+    pages: JSON.parse(
+      '{"__proto__":{"evil":"x"},"facebook-messenger":{"entryPopup":{"brandTitle":"   ","acceptLabel":123}}}'
+    ),
+  });
+  assert.deepEqual(fallback, GLOBAL_APP_CONFIG);
+});
+
+test('validateAppConfigPatch validates nested pages patches and rejects invalid page IDs, fields, or empty strings', () => {
+  const validPatch = validateAppConfigPatch({
+    pages: {
+      'facebook-messenger': {
+        entryPopup: { acceptLabel: '  Continue  ' },
+      },
+      'instagram-direct': {
+        thread: { sendLabel: 'Reply' },
+      },
+      'workspace-control': {
+        sections: { addTaskLabel: 'Create Task' },
+      },
+      'support-center': {
+        trgPopups: {
+          'ticket-confirm': { confirmLabel: 'Submit Now' },
+        },
+      },
+      'windows-light-page': {
+        bottomBarNotice: { workspaceLabel: 'Console' },
+      },
+    },
+  });
+  assert.equal(validPatch.ok, true);
+  if (validPatch.ok) {
+    assert.equal(
+      validPatch.patch.pages?.['facebook-messenger']?.entryPopup?.acceptLabel,
+      'Continue'
+    );
+    assert.equal(
+      validPatch.patch.pages?.['support-center']?.trgPopups?.['ticket-confirm']?.confirmLabel,
+      'Submit Now'
+    );
+  }
+
+  assert.equal(validateAppConfigPatch({ pages: 'not-object' }).ok, false);
+  assert.equal(validateAppConfigPatch({ pages: { 'unknown-page': {} } }).ok, false);
+  assert.equal(
+    validateAppConfigPatch(JSON.parse('{"pages":{"__proto__":{"entryPopup":{}}}}')).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'facebook-messenger': { unknownSection: { x: 'y' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'facebook-messenger': { entryPopup: { unknownField: 'abc' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'facebook-messenger': { entryPopup: { acceptLabel: '   ' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'support-center': { trgPopups: { 'bogus-popup': { title: 'Hi' } } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'support-center': { trgPopups: { 'support-notice': { id: 'other' } } } },
+    }).ok,
+    false
+  );
+});

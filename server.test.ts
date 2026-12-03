@@ -358,3 +358,71 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
     assert.equal(badJson.code, 'INVALID_APP_CONFIG');
   });
 });
+
+test('GET and PATCH /api/config support per-page config overrides, persistence, and 400 validation', async () => {
+  await withServer(async (baseUrl) => {
+    const patchRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pages: {
+          'facebook-messenger': {
+            entryPopup: { brandTitle: 'Messenger Beta', acceptLabel: 'Agree' },
+          },
+          'support-center': {
+            trgPopups: {
+              'ticket-confirm': { title: 'Send Ticket?' },
+            },
+          },
+          'windows-light-page': {
+            mainDialogPopup: { confirmLabel: 'Authorize' },
+          },
+        },
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+
+    const getRes = await fetch(`${baseUrl}/api/config`);
+    assert.equal(getRes.status, 200);
+    const getJson = (await getRes.json()) as {
+      config: {
+        pages: {
+          'facebook-messenger': { entryPopup: { brandTitle: string; acceptLabel: string; ignoreLabel: string } };
+          'support-center': { trgPopups: { 'ticket-confirm': { title: string } } };
+          'windows-light-page': { mainDialogPopup: { confirmLabel: string } };
+        };
+      };
+    };
+    assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.brandTitle, 'Messenger Beta');
+    assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.acceptLabel, 'Agree');
+    assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.ignoreLabel, 'Ignore');
+    assert.equal(
+      getJson.config.pages['support-center'].trgPopups['ticket-confirm'].title,
+      'Send Ticket?'
+    );
+    assert.equal(
+      getJson.config.pages['windows-light-page'].mainDialogPopup.confirmLabel,
+      'Authorize'
+    );
+
+    const badPageIdRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pages: { 'nonexistent-page': { entryPopup: { brandTitle: 'X' } } },
+      }),
+    });
+    assert.equal(badPageIdRes.status, 400);
+    assert.equal(((await badPageIdRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
+
+    const badEmptyFieldRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pages: { 'facebook-messenger': { entryPopup: { acceptLabel: '   ' } } },
+      }),
+    });
+    assert.equal(badEmptyFieldRes.status, 400);
+    assert.equal(((await badEmptyFieldRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
+  });
+});

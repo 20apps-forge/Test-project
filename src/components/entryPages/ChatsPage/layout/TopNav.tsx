@@ -2,6 +2,7 @@ import { Bell, Gamepad2, Grid, Home, Store, Tv, Users } from 'lucide-react';
 import { AppView, TopNavTabId } from '../../../../core/config';
 import { CURRENT_USER_AVATAR } from '../../../../data/mockChats';
 import facebookLogo from '../../../../globalAsset/entryPages/ChatsPage/photos/logo.webp';
+import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { Avatar, IconButton, SearchInput } from '../ui';
 
 const NAV_TABS: ReadonlyArray<{
@@ -20,6 +21,7 @@ export interface TopNavProps {
   activeView?: AppView;
   activeTopTab?: TopNavTabId;
   searchQuery?: string;
+  config?: ChatsPageConfig['topNav'];
   onSearchChange?: (query: string) => void;
   onSelectTopTab?: (tab: TopNavTabId) => void;
   onToggleWorkspace?: () => void;
@@ -30,6 +32,7 @@ export function TopNav({
   activeView = 'chats',
   activeTopTab = 'home',
   searchQuery = '',
+  config = CHATS_PAGE_CONFIG.topNav,
   onSearchChange,
   onSelectTopTab,
   onToggleWorkspace,
@@ -51,8 +54,8 @@ export function TopNav({
           wrapperClassName="flex-1 min-w-0 max-w-[240px] hidden md:block"
           value={searchQuery}
           onChange={(e) => onSearchChange?.(e.target.value)}
-          placeholder="Search Facebook"
-          aria-label="Search Facebook"
+          placeholder={config.searchPlaceholder}
+          aria-label={config.searchPlaceholder}
         />
       </div>
 
@@ -110,7 +113,7 @@ export function TopNav({
           size="lg"
           variant="neutral"
           badgeCount={13}
-          aria-label="Notifications, 13 unread"
+          aria-label={config.notificationsLabel}
         >
           <Bell className="w-4 h-4 xl:w-5 xl:h-5" />
         </IconButton>

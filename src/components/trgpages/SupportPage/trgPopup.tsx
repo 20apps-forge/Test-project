@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import {
+  SUPPORT_PAGE_CONFIG,
+  type SupportPageConfig,
+} from './page.config';
 
 /**
  * Page-scoped popup IDs for `SupportPage`.
@@ -18,40 +22,25 @@ export interface SupportTrgPopupDefinition {
 export const SUPPORT_TRG_POPUPS: Record<
   SupportTrgPopupId,
   SupportTrgPopupDefinition
-> = {
-  'support-notice': {
-    id: 'support-notice',
-    title: 'Support Notice',
-    message:
-      'Review the selected support details before continuing with your request.',
-    confirmLabel: 'Continue',
-    cancelLabel: 'Close',
-  },
-  'ticket-confirm': {
-    id: 'ticket-confirm',
-    title: 'Confirm Request',
-    message:
-      'Your support request will be logged inside Workspace Tasks for follow-up.',
-    confirmLabel: 'Confirm',
-    cancelLabel: 'Cancel',
-  },
-};
+> = SUPPORT_PAGE_CONFIG.trgPopups;
 
 export function resolveSupportTrgPopup(
-  popupId?: string | null
+  popupId?: string | null,
+  registry: SupportPageConfig['trgPopups'] = SUPPORT_PAGE_CONFIG.trgPopups
 ): SupportTrgPopupDefinition {
   if (
     popupId &&
-    Object.prototype.hasOwnProperty.call(SUPPORT_TRG_POPUPS, popupId)
+    Object.prototype.hasOwnProperty.call(registry, popupId)
   ) {
-    return SUPPORT_TRG_POPUPS[popupId as SupportTrgPopupId];
+    return registry[popupId as SupportTrgPopupId];
   }
-  return SUPPORT_TRG_POPUPS['support-notice'];
+  return registry['support-notice'];
 }
 
 export interface SupportTrgPopupProps {
   isOpen: boolean;
   popupId?: SupportTrgPopupId;
+  trgPopupsConfig?: SupportPageConfig['trgPopups'];
   title?: string;
   message?: string;
   confirmLabel?: string;
@@ -63,6 +52,7 @@ export interface SupportTrgPopupProps {
 export function SupportTrgPopup({
   isOpen,
   popupId = 'support-notice',
+  trgPopupsConfig = SUPPORT_PAGE_CONFIG.trgPopups,
   title,
   message,
   confirmLabel,
@@ -71,7 +61,7 @@ export function SupportTrgPopup({
   onClose,
 }: SupportTrgPopupProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const preset = resolveSupportTrgPopup(popupId);
+  const preset = resolveSupportTrgPopup(popupId, trgPopupsConfig);
 
   const resolvedTitle = title ?? preset.title;
   const resolvedMessage = message ?? preset.message;

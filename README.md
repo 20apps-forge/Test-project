@@ -14,11 +14,11 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 ## Key Features
 
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
-- **Central Config & Workspace Control (`src/App.Config.ts` & `src/entryPages/WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) supporting `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
+- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
 - **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, and 2 notice models).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
 - **Dual Backend Runtimes (`src/core/apiEngine.ts`, `server.ts`, `functions/api/[[path]].ts`):** Shared zero-Node Web Standard API engine powering both Express (`0.0.0.0:3000`) and Cloudflare Pages Functions (with optional `APP_STATE_KV` persistence via `functions/api/kvStateStore.ts`).
-- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **44 automated unit, HTTP, and Worker tests across 11 suites**.
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **50 automated unit, HTTP, and Worker tests across 12 suites**.
 
 ---
 
@@ -60,11 +60,11 @@ npm test
 | `src/core/apiEngine.ts` | Shared Web Standard API router (`createApiEngine`), JSON validation, `OPTIONS`/`HEAD` handling, and optional `ApiStatePersistence` hooks |
 | `server.ts` | Node.js Express adapter proxying `/api/*` to `createApiEngine` + Vite dev middleware / `dist/` static serving on port `3000` |
 | `functions/api/` | Cloudflare Pages Functions catch-all handler (`[[path]].ts`), KV state adapter (`kvStateStore.ts`), and Worker tests (`cloudflareApi.test.ts`) |
-| `src/App.Config.ts` | Single source of truth for site metadata, entry/target routing (`autoTrgRouting`), popup flags, and profile defaults |
+| `src/App.Config.ts` | Single source of truth for site metadata, entry/target routing (`autoTrgRouting`), popup flags, profile defaults, and per-page `pages` cascade |
 | `src/core/` | Centralized `workspaceReducer` store, `apiClient.ts` (`fetchApiHealth`, `updateAppConfig`, chat/task APIs), keyboard `Escape` handler, and initial task config |
 | `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |
-| `src/components/entryPages/` | Page-isolated UI/layout/sections and `entryPopup.tsx` for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` |
-| `src/components/trgpages/` | Page-isolated UI/layout/sections, `trgPopup.tsx`, and notice models for `SupportPage/` and `windowsLight/` |
+| `src/components/entryPages/` | Page-isolated UI/layout/sections, `entryPopup.tsx`, and pure-JSON `page.config.tsx` for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` |
+| `src/components/trgpages/` | Page-isolated UI/layout/sections, `trgPopup.tsx`, notice models, and pure-JSON `page.config.tsx` for `SupportPage/` and `windowsLight/` |
 | `src/entryPages/` | Provider inbox views (`ChatsPage`, `InstagramEntryPage`) and `WorkspacePage` dashboard |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
 | `src/trgCore/` & `src/trgpages/` | Dynamic target page controller (`trgRouting.ts`, `TrgPageRenderer.tsx`) and views (`SupportPage.tsx`, `windowsLight.tsx`) |

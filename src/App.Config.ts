@@ -8,6 +8,39 @@
  *   changing any page or router code.
  */
 
+import {
+  CHATS_PAGE_CONFIG,
+  resolveChatsPageConfig,
+  type ChatsPageConfig,
+  type PartialChatsPageConfig,
+} from './components/entryPages/ChatsPage/page.config';
+import {
+  INSTAGRAM_PAGE_CONFIG,
+  resolveInstagramPageConfig,
+  type InstagramPageConfig,
+  type PartialInstagramPageConfig,
+} from './components/entryPages/InstagramEntryPage/page.config';
+import {
+  WORKSPACE_PAGE_CONFIG,
+  resolveWorkspacePageConfig,
+  type PartialWorkspacePageConfig,
+  type WorkspacePageConfig,
+} from './components/entryPages/WorkspacePage/page.config';
+import {
+  SUPPORT_PAGE_CONFIG,
+  resolveSupportPageConfig,
+  type PartialSupportPageConfig,
+  type SupportConfigPopupId,
+  type SupportPageConfig,
+  type SupportPopupCopyConfig,
+} from './components/trgpages/SupportPage/page.config';
+import {
+  WINDOWS_LIGHT_PAGE_CONFIG,
+  resolveWindowsLightPageConfig,
+  type PartialWindowsLightPageConfig,
+  type WindowsLightPageConfig,
+} from './components/trgpages/windowsLight/page.config';
+
 export const APP_CONFIG_SCHEMA_VERSION = 1 as const;
 
 /**
@@ -86,12 +119,29 @@ export interface ProfileDefaultsConfig {
   apiTimeoutMs: number;
 }
 
+export interface AppPagesConfig {
+  [ENTRY_PAGE_IDS.chats]: ChatsPageConfig;
+  [ENTRY_PAGE_IDS.instagram]: InstagramPageConfig;
+  [ENTRY_PAGE_IDS.workspace]: WorkspacePageConfig;
+  [TRG_PAGE_IDS.support]: SupportPageConfig;
+  [TRG_PAGE_IDS.windowsLight]: WindowsLightPageConfig;
+}
+
+export interface PartialAppPagesConfig {
+  [ENTRY_PAGE_IDS.chats]?: PartialChatsPageConfig;
+  [ENTRY_PAGE_IDS.instagram]?: PartialInstagramPageConfig;
+  [ENTRY_PAGE_IDS.workspace]?: PartialWorkspacePageConfig;
+  [TRG_PAGE_IDS.support]?: PartialSupportPageConfig;
+  [TRG_PAGE_IDS.windowsLight]?: PartialWindowsLightPageConfig;
+}
+
 export interface GlobalAppConfig {
   schemaVersion: number;
   site: SiteConfig;
   routing: RoutingConfig;
   popup: PopupConfig;
   profiles: ProfileDefaultsConfig;
+  pages: AppPagesConfig;
 }
 
 export interface PartialGlobalAppConfig {
@@ -102,6 +152,7 @@ export interface PartialGlobalAppConfig {
   };
   popup?: Partial<PopupConfig>;
   profiles?: Partial<ProfileDefaultsConfig>;
+  pages?: PartialAppPagesConfig;
 }
 
 // ============================================================================
@@ -144,12 +195,21 @@ export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
   apiTimeoutMs: 3000,
 };
 
+export const PAGES_CONFIG: AppPagesConfig = {
+  [ENTRY_PAGE_IDS.chats]: CHATS_PAGE_CONFIG,
+  [ENTRY_PAGE_IDS.instagram]: INSTAGRAM_PAGE_CONFIG,
+  [ENTRY_PAGE_IDS.workspace]: WORKSPACE_PAGE_CONFIG,
+  [TRG_PAGE_IDS.support]: SUPPORT_PAGE_CONFIG,
+  [TRG_PAGE_IDS.windowsLight]: WINDOWS_LIGHT_PAGE_CONFIG,
+};
+
 export const GLOBAL_APP_CONFIG: GlobalAppConfig = {
   schemaVersion: APP_CONFIG_SCHEMA_VERSION,
   site: SITE_CONFIG,
   routing: ROUTING_CONFIG,
   popup: POPUP_CONFIG,
   profiles: PROFILE_CONFIG_DEFAULTS,
+  pages: PAGES_CONFIG,
 };
 
 // ============================================================================
@@ -175,7 +235,24 @@ export function isAppConfigView(value: unknown): value is AppConfigView {
 }
 
 const FORBIDDEN_MAP_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const ALLOWED_TOP_LEVEL_KEYS = new Set(['site', 'routing', 'popup', 'profiles']);
+const ALLOWED_TOP_LEVEL_KEYS = new Set([
+  'site',
+  'routing',
+  'popup',
+  'profiles',
+  'pages',
+]);
+const ALLOWED_PAGE_CONFIG_IDS = new Set<string>([
+  ENTRY_PAGE_IDS.chats,
+  ENTRY_PAGE_IDS.instagram,
+  ENTRY_PAGE_IDS.workspace,
+  TRG_PAGE_IDS.support,
+  TRG_PAGE_IDS.windowsLight,
+]);
+const SUPPORT_POPUP_IDS = new Set<SupportConfigPopupId>([
+  'support-notice',
+  'ticket-confirm',
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -190,6 +267,11 @@ export function resolveGlobalAppConfig(
   override?: PartialGlobalAppConfig | null,
   base: GlobalAppConfig = GLOBAL_APP_CONFIG
 ): GlobalAppConfig {
+  const overridePages =
+    isPlainObject(override) && isPlainObject(override.pages)
+      ? (override.pages as PartialAppPagesConfig)
+      : undefined;
+
   const safeBase: GlobalAppConfig = {
     schemaVersion: base.schemaVersion,
     site: { ...base.site },
@@ -199,6 +281,28 @@ export function resolveGlobalAppConfig(
     },
     popup: { ...base.popup },
     profiles: { ...base.profiles },
+    pages: {
+      [ENTRY_PAGE_IDS.chats]: resolveChatsPageConfig(
+        overridePages?.[ENTRY_PAGE_IDS.chats],
+        base.pages?.[ENTRY_PAGE_IDS.chats] ?? CHATS_PAGE_CONFIG
+      ),
+      [ENTRY_PAGE_IDS.instagram]: resolveInstagramPageConfig(
+        overridePages?.[ENTRY_PAGE_IDS.instagram],
+        base.pages?.[ENTRY_PAGE_IDS.instagram] ?? INSTAGRAM_PAGE_CONFIG
+      ),
+      [ENTRY_PAGE_IDS.workspace]: resolveWorkspacePageConfig(
+        overridePages?.[ENTRY_PAGE_IDS.workspace],
+        base.pages?.[ENTRY_PAGE_IDS.workspace] ?? WORKSPACE_PAGE_CONFIG
+      ),
+      [TRG_PAGE_IDS.support]: resolveSupportPageConfig(
+        overridePages?.[TRG_PAGE_IDS.support],
+        base.pages?.[TRG_PAGE_IDS.support] ?? SUPPORT_PAGE_CONFIG
+      ),
+      [TRG_PAGE_IDS.windowsLight]: resolveWindowsLightPageConfig(
+        overridePages?.[TRG_PAGE_IDS.windowsLight],
+        base.pages?.[TRG_PAGE_IDS.windowsLight] ?? WINDOWS_LIGHT_PAGE_CONFIG
+      ),
+    },
   };
 
   if (!isPlainObject(override)) {
@@ -545,5 +649,245 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     patch.profiles = profilesPatch;
   }
 
+  if (input.pages !== undefined) {
+    const pagesResult = validateAppPagesPatch(input.pages);
+    if (!pagesResult.ok) {
+      return pagesResult;
+    }
+    patch.pages = pagesResult.patch;
+  }
+
   return { ok: true, patch };
+}
+
+function validateTextSectionPatch<T extends { [K in keyof T]: string }>(
+  rawSection: unknown,
+  baseSection: T,
+  pathPrefix: string
+): { ok: true; patch: Partial<T> } | { ok: false; error: string } {
+  if (!isPlainObject(rawSection)) {
+    return { ok: false, error: `${pathPrefix} must be an object.` };
+  }
+  const allowedKeys = new Set<string>(Object.keys(baseSection));
+  const sectionPatch: Partial<T> = {};
+  for (const [fieldKey, fieldValue] of Object.entries(rawSection)) {
+    if (FORBIDDEN_MAP_KEYS.has(fieldKey) || !allowedKeys.has(fieldKey)) {
+      return {
+        ok: false,
+        error: `Unknown config field "${pathPrefix}.${fieldKey}".`,
+      };
+    }
+    if (fieldValue === undefined) {
+      continue;
+    }
+    if (typeof fieldValue !== 'string' || !fieldValue.trim()) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+  }
+  return { ok: true, patch: sectionPatch };
+}
+
+function validateSimpleSectionsPage<
+  T extends { [S in keyof T]: { [K in keyof T[S]]: string } }
+>(
+  rawPage: unknown,
+  baseSections: T,
+  pageId: string
+): { ok: true; patch: { [K in keyof T]?: Partial<T[K]> } } | { ok: false; error: string } {
+  if (!isPlainObject(rawPage)) {
+    return { ok: false, error: `pages.${pageId} must be an object.` };
+  }
+  const allowedSections = new Set<string>(Object.keys(baseSections));
+  const pagePatch: { [K in keyof T]?: Partial<T[K]> } = {};
+  for (const [sectionKey, rawSection] of Object.entries(rawPage)) {
+    if (FORBIDDEN_MAP_KEYS.has(sectionKey) || !allowedSections.has(sectionKey)) {
+      return {
+        ok: false,
+        error: `Unknown page section "pages.${pageId}.${sectionKey}".`,
+      };
+    }
+    if (rawSection === undefined) {
+      continue;
+    }
+    const sectionKeyTyped = sectionKey as keyof T;
+    const sectionRes = validateTextSectionPatch(
+      rawSection,
+      baseSections[sectionKeyTyped],
+      `pages.${pageId}.${sectionKey}`
+    );
+    if (!sectionRes.ok) {
+      return sectionRes;
+    }
+    pagePatch[sectionKeyTyped] = sectionRes.patch;
+  }
+  return { ok: true, patch: pagePatch };
+}
+
+function validateSupportPagePatch(
+  rawPage: unknown
+): { ok: true; patch: PartialSupportPageConfig } | { ok: false; error: string } {
+  if (!isPlainObject(rawPage)) {
+    return {
+      ok: false,
+      error: `pages.${TRG_PAGE_IDS.support} must be an object.`,
+    };
+  }
+  const allowedSections = new Set<string>(['trgPopups', 'header', 'overview', 'form']);
+  const pagePatch: PartialSupportPageConfig = {};
+  for (const [sectionKey, rawSection] of Object.entries(rawPage)) {
+    if (FORBIDDEN_MAP_KEYS.has(sectionKey) || !allowedSections.has(sectionKey)) {
+      return {
+        ok: false,
+        error: `Unknown page section "pages.${TRG_PAGE_IDS.support}.${sectionKey}".`,
+      };
+    }
+    if (rawSection === undefined) {
+      continue;
+    }
+    if (sectionKey === 'trgPopups') {
+      if (!isPlainObject(rawSection)) {
+        return {
+          ok: false,
+          error: `pages.${TRG_PAGE_IDS.support}.trgPopups must be an object.`,
+        };
+      }
+      const trgPopupsPatch: NonNullable<PartialSupportPageConfig['trgPopups']> = {};
+      for (const [popupId, rawPopup] of Object.entries(rawSection)) {
+        if (
+          FORBIDDEN_MAP_KEYS.has(popupId) ||
+          !SUPPORT_POPUP_IDS.has(popupId as SupportConfigPopupId)
+        ) {
+          return {
+            ok: false,
+            error: `Unknown support popup ID "pages.${TRG_PAGE_IDS.support}.trgPopups.${popupId}".`,
+          };
+        }
+        if (rawPopup === undefined) {
+          continue;
+        }
+        const basePopup = SUPPORT_PAGE_CONFIG.trgPopups[popupId as SupportConfigPopupId];
+        const basePopupCopy: Omit<SupportPopupCopyConfig, 'id'> = {
+          title: basePopup.title,
+          message: basePopup.message,
+          confirmLabel: basePopup.confirmLabel,
+          cancelLabel: basePopup.cancelLabel,
+        };
+        const popupRes = validateTextSectionPatch(
+          rawPopup,
+          basePopupCopy,
+          `pages.${TRG_PAGE_IDS.support}.trgPopups.${popupId}`
+        );
+        if (!popupRes.ok) {
+          return popupRes;
+        }
+        trgPopupsPatch[popupId as SupportConfigPopupId] = popupRes.patch;
+      }
+      pagePatch.trgPopups = trgPopupsPatch;
+    } else if (sectionKey === 'header') {
+      const res = validateTextSectionPatch(
+        rawSection,
+        SUPPORT_PAGE_CONFIG.header,
+        `pages.${TRG_PAGE_IDS.support}.header`
+      );
+      if (!res.ok) return res;
+      pagePatch.header = res.patch;
+    } else if (sectionKey === 'overview') {
+      const res = validateTextSectionPatch(
+        rawSection,
+        SUPPORT_PAGE_CONFIG.overview,
+        `pages.${TRG_PAGE_IDS.support}.overview`
+      );
+      if (!res.ok) return res;
+      pagePatch.overview = res.patch;
+    } else if (sectionKey === 'form') {
+      const res = validateTextSectionPatch(
+        rawSection,
+        SUPPORT_PAGE_CONFIG.form,
+        `pages.${TRG_PAGE_IDS.support}.form`
+      );
+      if (!res.ok) return res;
+      pagePatch.form = res.patch;
+    }
+  }
+  return { ok: true, patch: pagePatch };
+}
+
+function validateAppPagesPatch(
+  rawPages: unknown
+): { ok: true; patch: PartialAppPagesConfig } | { ok: false; error: string } {
+  if (!isPlainObject(rawPages)) {
+    return { ok: false, error: 'pages must be an object.' };
+  }
+  const pagesPatch: PartialAppPagesConfig = {};
+  for (const [pageId, rawPage] of Object.entries(rawPages)) {
+    if (FORBIDDEN_MAP_KEYS.has(pageId) || !ALLOWED_PAGE_CONFIG_IDS.has(pageId)) {
+      return { ok: false, error: `Unknown page config ID "${pageId}".` };
+    }
+    if (rawPage === undefined) {
+      continue;
+    }
+    if (pageId === ENTRY_PAGE_IDS.chats) {
+      const res = validateSimpleSectionsPage(
+        rawPage,
+        {
+          entryPopup: CHATS_PAGE_CONFIG.entryPopup,
+          topNav: CHATS_PAGE_CONFIG.topNav,
+          sidebar: CHATS_PAGE_CONFIG.sidebar,
+          chatArea: CHATS_PAGE_CONFIG.chatArea,
+          composer: CHATS_PAGE_CONFIG.composer,
+          infoPanel: CHATS_PAGE_CONFIG.infoPanel,
+        },
+        pageId
+      );
+      if (!res.ok) return res;
+      pagesPatch[ENTRY_PAGE_IDS.chats] = res.patch;
+    } else if (pageId === ENTRY_PAGE_IDS.instagram) {
+      const res = validateSimpleSectionsPage(
+        rawPage,
+        {
+          entryPopup: INSTAGRAM_PAGE_CONFIG.entryPopup,
+          inbox: INSTAGRAM_PAGE_CONFIG.inbox,
+          thread: INSTAGRAM_PAGE_CONFIG.thread,
+        },
+        pageId
+      );
+      if (!res.ok) return res;
+      pagesPatch[ENTRY_PAGE_IDS.instagram] = res.patch;
+    } else if (pageId === ENTRY_PAGE_IDS.workspace) {
+      const res = validateSimpleSectionsPage(
+        rawPage,
+        {
+          entryPopup: WORKSPACE_PAGE_CONFIG.entryPopup,
+          header: WORKSPACE_PAGE_CONFIG.header,
+          sections: WORKSPACE_PAGE_CONFIG.sections,
+        },
+        pageId
+      );
+      if (!res.ok) return res;
+      pagesPatch[ENTRY_PAGE_IDS.workspace] = res.patch;
+    } else if (pageId === TRG_PAGE_IDS.support) {
+      const res = validateSupportPagePatch(rawPage);
+      if (!res.ok) return res;
+      pagesPatch[TRG_PAGE_IDS.support] = res.patch;
+    } else if (pageId === TRG_PAGE_IDS.windowsLight) {
+      const res = validateSimpleSectionsPage(
+        rawPage,
+        {
+          topBannerPopup: WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup,
+          mainDialogPopup: WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup,
+          floatingCardNotice: WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
+          bottomBarNotice: WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
+          emptyState: WINDOWS_LIGHT_PAGE_CONFIG.emptyState,
+        },
+        pageId
+      );
+      if (!res.ok) return res;
+      pagesPatch[TRG_PAGE_IDS.windowsLight] = res.patch;
+    }
+  }
+  return { ok: true, patch: pagesPatch };
 }

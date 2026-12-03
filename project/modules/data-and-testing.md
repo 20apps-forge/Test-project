@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Automated Test Suites (`44` Passing Tests Across `11` Files)
+## 3. Automated Test Suites (`50` Passing Tests Across `12` Files)
 
 Run all suites together with:
 ```bash
@@ -36,10 +36,11 @@ npm test
 
 | Test File | Tests | What It Verifies |
 | :--- | :---: | :--- |
-| `server.test.ts` | 8 | `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS /api/config`, `GET`/`PATCH /api/config`, `/api/chats` (with `profileConfig`), invalid IDs/blank body/`/api` 404 JSON errors, workspace task POST/PATCH, chat message POST & read/mute PATCH, and `POST /api/chats/profiles`. |
-| `functions/api/cloudflareApi.test.ts` | 4 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS` `204`, `HEAD /api/health` `200`, `storageMode: 'memory' \| 'cloudflare-kv'`, `/api/chats`), cross-isolate `APP_STATE_KV` state persistence across two Worker isolates, and corrupt/throwing KV graceful degradation. |
+| `server.test.ts` | 9 | `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS /api/config`, `GET`/`PATCH /api/config` (including per-page `pages` persistence & `400` validation), `/api/chats` (with `profileConfig`), invalid IDs/blank body/`/api` 404 JSON errors, workspace task POST/PATCH, chat message POST & read/mute PATCH, and `POST /api/chats/profiles`. |
+| `functions/api/cloudflareApi.test.ts` | 4 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS` `204`, `HEAD /api/health` `200`, `storageMode: 'memory' \| 'cloudflare-kv'`, `/api/chats`), cross-isolate `APP_STATE_KV` state persistence (including per-page `pages` overrides & `400` validation), and corrupt/throwing KV graceful degradation. |
 | `src/core/workspaceStore.test.ts` | 8 | Initial state defaults (including `profileConfig`), task add/validation/cycle, message append/mute/accordions/reset filters, `Escape` priority, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `SET_PROFILE_CONFIG`, `clampRuntimeDelayMs`, and `formatRuntimeDisplay`. |
-| `src/App.Config.test.ts` | 4 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`), `resolveGlobalAppConfig`, `validateAppConfigPatch` bounds/types, and runtime routing behavior. |
+| `src/App.Config.test.ts` | 6 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `pages` linked to all 5 `page.config.tsx` modules), `resolveGlobalAppConfig` (including per-page merge/fallback), `validateAppConfigPatch` bounds/types/nested `pages` schema, and runtime routing behavior. |
+| `src/components/pageConfig.test.ts` | 3 | Existence, zero-import/zero-JSX/zero-DOM pure-JSON compliance, JSON roundtrip parity, 1:1 default string parity, and safe `resolve*PageConfig()` fallback across all 5 `page.config.tsx` files. |
 | `src/data/mockChats.test.ts` | 4 | 9 seeded chats, `filterChats` across all 4 chips + search, null-safe `getActiveChat([])`, per-chat `getThreadItems`. |
 | `src/data/profileGenerator.test.ts` | 5 | 10,000-name pool uniqueness, seeded generation, `direct` vs `all` scope + `all->direct` restoration, default restore preserving user edits, `randomuser.me` HTTPS parser & partial fallback merge. |
 | `src/components/trgpages/windowsLight/windowsLight.test.ts` | 3 | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |

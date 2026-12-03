@@ -1,15 +1,21 @@
 import { useEffect } from 'react';
+import {
+  INSTAGRAM_PAGE_CONFIG,
+  type InstagramPageConfig,
+} from './page.config';
 
 export interface InstagramEntryPopupProps {
   isOpen: boolean;
   onAccept: () => void;
   onIgnore: () => void;
+  config?: InstagramPageConfig['entryPopup'];
 }
 
 export function InstagramEntryPopup({
   isOpen,
   onAccept,
   onIgnore,
+  config = INSTAGRAM_PAGE_CONFIG.entryPopup,
 }: InstagramEntryPopupProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -37,13 +43,12 @@ export function InstagramEntryPopup({
             id="instagram-entry-popup-logo"
             className="text-[#1c1e21] text-[30px] font-extrabold tracking-[-0.5px] m-0 leading-none"
           >
-            Instagram
+            {config.brandTitle}
           </h2>
         </div>
 
         <p className="font-serif text-[#1c1e21] text-[17px] sm:text-[19px] leading-[1.5] mb-[30px] px-2 sm:px-[15px]">
-          Continue to review Direct Messaging notifications, account support
-          options, and conversation settings.
+          {config.message}
         </p>
 
         <div className="flex justify-center gap-[15px]">
@@ -52,14 +57,14 @@ export function InstagramEntryPopup({
             onClick={onAccept}
             className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#7da5ff] text-white cursor-pointer transition-opacity hover:opacity-90"
           >
-            Accept
+            {config.acceptLabel}
           </button>
           <button
             type="button"
             onClick={onIgnore}
             className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#f2f2f2] text-[#4b4f56] cursor-pointer transition-opacity hover:opacity-90"
           >
-            Ignore
+            {config.ignoreLabel}
           </button>
         </div>
       </div>

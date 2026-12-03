@@ -6,6 +6,7 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"],
     "strict": true,
+    "jsx": "react-jsx",
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true

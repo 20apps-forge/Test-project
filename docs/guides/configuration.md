@@ -49,7 +49,7 @@ Send a partial payload matching `PartialGlobalAppConfig`:
 ```bash
 curl -sS -X PATCH http://127.0.0.1:3000/api/config \
   -H 'Content-Type: application/json' \
-  -d '{"routing":{"autoTrgRouting":true,"autoTrgRoutingDelayMs":1500}}'
+  -d '{"routing":{"autoTrgRouting":true,"autoTrgRoutingDelayMs":1500},"pages":{"windows-light-page":{"mainDialogPopup":{"headerTitle":"Custom Help Desk"}}}}'
 ```
 
-Invalid section names, invalid page/route IDs, prototype-pollution keys (`__proto__`, `constructor`, `prototype`), or out-of-range delays/timeouts (`autoShowDelayMs` outside `0..120000`, `apiTimeoutMs` outside `500..15000`) are rejected with HTTP `400` `INVALID_APP_CONFIG`.
+Each page also owns an independent pure-JSON `page.config.tsx` module (`CHATS_PAGE_CONFIG`, `INSTAGRAM_PAGE_CONFIG`, `WORKSPACE_PAGE_CONFIG`, `SUPPORT_PAGE_CONFIG`, `WINDOWS_LIGHT_PAGE_CONFIG`) consumed optionally via `appConfig.pages` with automatic 1:1 component fallbacks. Invalid section names, invalid page/route IDs, unknown nested fields, empty strings, prototype-pollution keys (`__proto__`, `constructor`, `prototype`), or out-of-range delays/timeouts (`autoShowDelayMs` outside `0..120000`, `apiTimeoutMs` outside `500..15000`) are rejected with HTTP `400` `INVALID_APP_CONFIG`.

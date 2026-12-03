@@ -20,8 +20,8 @@ Verified layout of application source, edge functions, static config, and build 
 | `src/entryPages/` | Provider & workspace entry containers: `ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx` | Browser |
 | `src/trgpages/` | Target destination containers: `SupportPage.tsx`, `windowsLight.tsx` | Browser |
 | `src/components/shared/` | Shared cross-page wrapper (`ErrorBoundary.tsx`) | Browser |
-| `src/components/entryPages/<Page>/` | Page-isolated `{layout, sections, ui, entryPopup.tsx}` per entry page | Browser |
-| `src/components/trgpages/<Page>/` | Page-isolated `{sections, ui, trgPopup.tsx, backgroundResolver.ts}` per target page | Browser |
+| `src/components/entryPages/<Page>/` | Page-isolated `{layout, sections, ui, entryPopup.tsx, page.config.tsx}` per entry page | Browser + Shared Pure Config |
+| `src/components/trgpages/<Page>/` | Page-isolated `{sections, ui, trgPopup.tsx, backgroundResolver.ts, page.config.tsx}` per target page | Browser + Shared Pure Config |
 | `functions/api/[[path]].ts` | Cloudflare Pages Functions catch-all `/api/*` route handler (`functions/tsconfig.json`) | Cloudflare Workers |
 | `server.ts` | Express 4 HTTP adapter, dev Vite middleware host, and production `dist/` static server | Node.js `>=22.12.0` |
 | `public/` | Static pass-through files (`_routes.json`, `_headers`, internal `assets/aistudio/` ignored on build) | Vite Public Dir |

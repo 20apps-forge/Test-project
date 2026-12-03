@@ -9,7 +9,8 @@ import {
 function invokePagesFunction(
   handler: PagesFunction<CloudflarePagesEnv>,
   path: string,
-  init?: RequestInit
+  init?: RequestInit,
+  env: CloudflarePagesEnv = {}
 ): Promise<Response> {
   const request = new Request(`https://example.pages.dev${path}`, init);
   const context = {
@@ -18,7 +19,7 @@ function invokePagesFunction(
     waitUntil: () => {},
     passThroughOnException: () => {},
     next: async () => new Response('Not Found', { status: 404 }),
-    env: {},
+    env,
     params: {},
     data: {},
   } as unknown as Parameters<PagesFunction<CloudflarePagesEnv>>[0];
@@ -26,7 +27,35 @@ function invokePagesFunction(
   return Promise.resolve(handler(context)) as unknown as Promise<Response>;
 }
 
-test('Cloudflare Pages Function default onRequest handles /api/health and /api/chats', async () => {
+function createMockKvNamespace(initialStore: Record<string, string> = {}): KVNamespace {
+  const store = new Map<string, string>(Object.entries(initialStore));
+  return {
+    async get(key: string, type?: string) {
+      const value = store.get(key) ?? null;
+      if (value !== null && type === 'json') {
+        return JSON.parse(value);
+      }
+      return value;
+    },
+    async put(key: string, value: string) {
+      store.set(key, value);
+    },
+  } as unknown as KVNamespace;
+}
+
+test('Cloudflare Pages Function default onRequest handles /api/health, HEAD, OPTIONS, and /api/chats', async () => {
+  const optionsRes = await invokePagesFunction(onRequest, '/api/config', {
+    method: 'OPTIONS',
+  });
+  assert.equal(optionsRes.status, 204);
+  assert.match(optionsRes.headers.get('allow') ?? '', /PATCH/);
+
+  const headRes = await invokePagesFunction(onRequest, '/api/health', {
+    method: 'HEAD',
+  });
+  assert.equal(headRes.status, 200);
+  assert.equal(await headRes.text(), '');
+
   const healthRes = await invokePagesFunction(onRequest, '/api/health');
   assert.equal(healthRes.status, 200);
   assert.equal(healthRes.headers.get('cache-control'), 'no-store');
@@ -34,10 +63,12 @@ test('Cloudflare Pages Function default onRequest handles /api/health and /api/c
     ok: boolean;
     service: string;
     runtime: string;
+    storageMode: string;
   };
   assert.equal(health.ok, true);
   assert.equal(health.service, 'messenger-clone-api');
   assert.equal(health.runtime, 'cloudflare-pages-functions');
+  assert.equal(health.storageMode, 'memory');
 
   const chatsRes = await invokePagesFunction(onRequest, '/api/chats');
   assert.equal(chatsRes.status, 200);
@@ -127,6 +158,89 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
     ((await taskCycleRes.json()) as { task: { status: string } }).task.status,
     'in_progress'
   );
+});
+
+test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV and survives corrupt KV data', async () => {
+  const sharedKv = createMockKvNamespace();
+  const isolateA = createPagesApiHandler();
+  const isolateB = createPagesApiHandler();
+
+  const kvHealthRes = await invokePagesFunction(
+    isolateA,
+    '/api/health',
+    undefined,
+    { APP_STATE_KV: sharedKv }
+  );
+  assert.equal(kvHealthRes.status, 200);
+  assert.equal(
+    ((await kvHealthRes.json()) as { storageMode: string }).storageMode,
+    'cloudflare-kv'
+  );
+
+  // Mutate in isolate A
+  const patchRes = await invokePagesFunction(
+    isolateA,
+    '/api/config',
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ routing: { autoTrgRouting: true, autoTrgRoutingDelayMs: 1500 } }),
+    },
+    { APP_STATE_KV: sharedKv }
+  );
+  assert.equal(patchRes.status, 200);
+
+  const taskRes = await invokePagesFunction(
+    isolateA,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'KV Cross-Isolate Task' }),
+    },
+    { APP_STATE_KV: sharedKv }
+  );
+  assert.equal(taskRes.status, 201);
+
+  // Read back from separate isolate B using same KV namespace
+  const cfgBRes = await invokePagesFunction(
+    isolateB,
+    '/api/config',
+    undefined,
+    { APP_STATE_KV: sharedKv }
+  );
+  const cfgB = (await cfgBRes.json()) as {
+    config: { routing: { autoTrgRouting: boolean; autoTrgRoutingDelayMs: number } };
+  };
+  assert.equal(cfgB.config.routing.autoTrgRouting, true);
+  assert.equal(cfgB.config.routing.autoTrgRoutingDelayMs, 1500);
+
+  const tasksBRes = await invokePagesFunction(
+    isolateB,
+    '/api/workspace/tasks',
+    undefined,
+    { APP_STATE_KV: sharedKv }
+  );
+  const tasksB = (await tasksBRes.json()) as { tasks: Array<{ title: string }> };
+  assert.equal(tasksB.tasks[0]?.title, 'KV Cross-Isolate Task');
+
+  // Failing / throwing KV should still degrade safely to baseline defaults
+  const brokenKv = {
+    async get() {
+      throw new Error('KV read outage');
+    },
+    async put() {
+      throw new Error('KV write outage');
+    },
+  } as unknown as KVNamespace;
+
+  const fallbackRes = await invokePagesFunction(
+    createPagesApiHandler(),
+    '/api/chats',
+    undefined,
+    { APP_STATE_KV: brokenKv }
+  );
+  assert.equal(fallbackRes.status, 200);
 });
 
 test('Cloudflare Pages Function guards malformed JSON, oversized payloads, invalid IDs, and unknown routes', async () => {

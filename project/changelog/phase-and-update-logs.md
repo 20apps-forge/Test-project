@@ -4,6 +4,28 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 1. Cloudflare Production Update — Phase 04: Governance Sync & Live Dual-Runtime Sign-Off (2026-12-03)
+- **Scope Lock (Phase 04 Documentation & Sign-Off Only — Zero Application Source, UI, `server.ts`, `functions/*`, or `package.json` Edits):**
+  - **Synced:** `/README.md`, `/AGENTS.md`, `/project/architecture/{state-and-routing.md,MANIFEST.md}`, `/project/modules/{entry-runner-and-target.md,ui-layout-and-sections.md,MANIFEST.md}`, `/project/changelog/{phase-and-update-logs.md,MANIFEST.md}`, `/notes/{README.md,MANIFEST.md,003-PHASE-COMPLETION-LOG.md,005-ACTUAL-IMPLEMENTATION-STATUS.md}`, and `/notes/CLOUDFLARE-PRODUCTION-UPDATE/{MANIFEST.md,003-PHASE-COMPLETION-LOG.md,005-ACTUAL-IMPLEMENTATION-STATUS.md}`.
+- **Final Production Sign-Off Proof:** `npm run lint` (`0` errors), `npm test` (`44/44` passing across `11` suites), `npm run cf:build` (`vite build` `698ms`, `22` clean `dist/` files with `0` `.ts`/`.gitkeep`/`aistudio` leaks; compiled Worker `66,412 B` with `0` `node:` imports), `npm ci --dry-run` OK, `bun install --frozen-lockfile --dry-run` OK (`11ms`), `bun audit` (`0` vulnerabilities across `291` packages), `README.md` + `MANIFEST.md` parity verified across all `17/17` governed directories (`notes/`, `project/`, `docs/`), and live HTTP probes passed on both `NODE_ENV=production` Express (`GET /` `200`, `HEAD /api/health` `200`, `OPTIONS /api/config` `204`, `GET /api/health` `express-node`/`memory`, `/api/config`, `/api/chats`) and `wrangler pages dev dist` (`GET /` `200`, `HEAD /api/health` `200`, `OPTIONS /api/config` `204`, `GET /api/health` `cloudflare-pages-functions`/`memory`, `/api/config`, `/api/chats`).
+
+## 1. Cloudflare Production Update — Phase 03: Workspace Runtime Health & `App.Config` Control Card (2026-12-03)
+- **Scope Lock (Phase 03 Workspace Runtime & Config Wiring Only — Zero Settings Modal, Zero Entry/Target UI Changes):**
+  - **Modified:** `/src/core/apiClient.ts` (`ApiHealthInfo`, `fetchApiHealth`, `clampRuntimeDelayMs`, `formatRuntimeDisplay`), `/src/App.tsx` (boot `/api/health` probe, `handleUpdateAppConfig` via `PATCH /api/config`), `/src/entryPages/WorkspacePage.tsx` (compact **Runtime & App.Config Control** `<Card variant="surface">` with backend/storage telemetry, `autoTrgRouting` & popup controls, delay validation, and save action), and `/src/core/workspaceStore.test.ts` (`+2` tests).
+- **Verified:** `npm run lint` (`0` errors), `npm test` (`44/44` passing across `11` suites), `npm run cf:build` (`616ms`), `compile_applet`, `lint_applet`, and live Chromium checks on both Express (`0.0.0.0:3000`) and `wrangler pages dev dist` (`127.0.0.1:8788`) confirming reload persistence, `390x844` `overflowX: 0`, and `0` console errors.
+
+## 1. Cloudflare Production Update — Phase 02: CI Lockfile Parity & `wrangler.toml` Finalization (2026-12-03)
+- **Scope Lock (Phase 02 Build/CI Config Only — Zero App Source, UI, or `package.json` Touched):**
+  - **Created:** `/package-lock.json` (`lockfileVersion: 3`, `192` packages, `54,888 B`, generated via `npm install --package-lock-only` without altering `package.json` or `bun.lock`).
+  - **Modified:** `/wrangler.toml` (preserved `name`, `compatibility_date = "2026-11-29"`, `pages_build_output_dir = "dist"` and appended commented optional `[[kv_namespaces]]` `APP_STATE_KV` binding instructions).
+- **Verified:** `npm ci --dry-run` OK, `bun install --frozen-lockfile --dry-run` OK (`12.00ms`), `npm run lint` (`0` errors), `npm test` (`42/42` passing), `npm run cf:build` (`vite build` `708ms`, Worker `66,411 B`, `0` `node:` imports), `compile_applet`, and `lint_applet` passed.
+
+## 1. Cloudflare Production Update — Phase 01: Core API Engine & Cloudflare Edge Adapter Hardening (2026-12-03)
+- **Scope Lock (Phase 01 Backend/Edge Only — Zero UI or Frontend Files Touched):**
+  - **Modified:** `/src/core/apiEngine.ts` (added `ApiIncomingRequest`, `ApiStorageMode`, `ApiEngineStateSnapshot`, `ApiStatePersistence`, `syncFromPersistence`/`persistState` lifecycle, `OPTIONS /api/*` `204`, `HEAD /api/health` `200`, `storageMode` in `/api/health`, graceful KV read/write fallbacks), `/functions/api/[[path]].ts` (typed `CloudflarePagesEnv` with `APP_STATE_KV?: KVNamespace`, per-binding `WeakMap` KV engine cache with stateless memory fallback, cast-free `handleRequest(context.request)`), `/functions/api/cloudflareApi.test.ts`, and `/server.test.ts`.
+  - **Created:** `/functions/api/kvStateStore.ts` (`CLOUDFLARE_KV_STATE_KEY`, `isKvNamespaceLike`, `createKvStateStore` with `try/catch` and JSON object shape validation).
+- **Verified:** `npm run lint` (`0` errors across app + `functions/`), `npm test` (`42/42` passing across `11` suites), and `npm run cf:build` (`vite build` `568ms`, `22` files in `dist/`; `.wrangler/functions-dist/index.js` `66,412 B` with `0` `node:` imports).
+
 ## 1. Universal Developer Documentation Engine (`docs/`) (2026-12-01)
 - **Scope Lock (Docs-Only):** Zero source code, config, test, or `package.json` modifications. Audited all TypeScript exports, `apiEngine` routes, `App.Config` schemas, and runtime builds; retired obsolete end-user pages; generated full Developer Documentation across `docs/` (`getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`, `coverage-and-qa-report.md`) with `README.md` + `MANIFEST.md` in every folder; and logged `/notes/007-DEVELOPER-DOCS-AUDIT.md`.
 - **Verified:** All relative Markdown links resolved on disk, `AGENTS.md` manifest parity verified across all `8` `docs/` folders, live `tsx` SDK/engine/config examples passed, `npm run lint` (`0` errors), `npm test` (`41/41`), and `npm run build` succeeded.

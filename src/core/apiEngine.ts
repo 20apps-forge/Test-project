@@ -37,15 +37,41 @@ export interface ApiErrorBody {
   code: string;
 }
 
+export type ApiStorageMode = 'memory' | 'cloudflare-kv' | 'custom';
+
+export interface ApiEngineStateSnapshot {
+  appConfig: GlobalAppConfig;
+  chats: ChatItem[];
+  profileConfig: ProfileConfig;
+  tasks: WorkspaceTask[];
+  messagesByChatId: Record<number, ServerThreadItem[]>;
+}
+
+export interface ApiStatePersistence {
+  load: () => Promise<Partial<ApiEngineStateSnapshot> | null>;
+  save: (snapshot: ApiEngineStateSnapshot) => Promise<void>;
+}
+
 export interface CreateApiEngineOptions {
   fetchRandomUsers?: (count: number) => Promise<unknown>;
   randomUserTimeoutMs?: number;
   initialAppConfig?: PartialGlobalAppConfig;
   runtimeLabel?: string;
+  storageLabel?: ApiStorageMode;
+  persistence?: ApiStatePersistence;
+}
+
+export interface ApiIncomingRequest {
+  method: string;
+  url: string;
+  headers: {
+    get: (name: string) => string | null;
+  };
+  text: () => Promise<string>;
 }
 
 export interface ApiEngine {
-  handleRequest: (request: Request) => Promise<Response>;
+  handleRequest: (request: ApiIncomingRequest) => Promise<Response>;
 }
 
 const MAX_JSON_BODY_BYTES = 100 * 1024;
@@ -104,7 +130,7 @@ type ParsedJsonResult =
   | { ok: true; value: Record<string, unknown> }
   | { ok: false; response: Response };
 
-async function readJsonBody(request: Request): Promise<ParsedJsonResult> {
+async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResult> {
   const declaredLength = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
     return {
@@ -177,7 +203,7 @@ export function createApiEngine(
 
   let chats: ChatItem[] = CHAT_LIST.map((chat) => ({ ...chat }));
   let profileConfig: ProfileConfig = createDefaultProfileConfig();
-  const tasks: WorkspaceTask[] = INITIAL_WORKSPACE_TASKS.map((task) => ({
+  let tasks: WorkspaceTask[] = INITIAL_WORKSPACE_TASKS.map((task) => ({
     ...task,
   }));
   const messagesByChatId = new Map<number, ServerThreadItem[]>();
@@ -189,21 +215,118 @@ export function createApiEngine(
     );
   }
 
-  async function handleRequest(request: Request): Promise<Response> {
+  const persistence = options.persistence;
+  const resolvedStorageMode: ApiStorageMode =
+    options.storageLabel ?? (persistence ? 'custom' : 'memory');
+
+  function buildThreadsRecord(): Record<number, ServerThreadItem[]> {
+    const threadsByChatId: Record<number, ServerThreadItem[]> = {};
+    for (const [id, items] of messagesByChatId.entries()) {
+      threadsByChatId[id] = items;
+    }
+    return threadsByChatId;
+  }
+
+  async function syncFromPersistence(): Promise<void> {
+    if (!persistence) return;
+    try {
+      const snapshot = await persistence.load();
+      if (!snapshot || typeof snapshot !== 'object') return;
+
+      if (snapshot.appConfig && typeof snapshot.appConfig === 'object') {
+        appConfig = resolveGlobalAppConfig(snapshot.appConfig, GLOBAL_APP_CONFIG);
+      }
+      if (Array.isArray(snapshot.chats) && snapshot.chats.length > 0) {
+        chats = snapshot.chats.map((chat) => ({ ...chat }));
+      }
+      if (
+        snapshot.profileConfig &&
+        typeof snapshot.profileConfig === 'object' &&
+        VALID_PROFILE_MODES.has(snapshot.profileConfig.mode) &&
+        VALID_PROFILE_SCOPES.has(snapshot.profileConfig.scope)
+      ) {
+        profileConfig = { ...snapshot.profileConfig };
+      }
+      if (Array.isArray(snapshot.tasks)) {
+        tasks = snapshot.tasks.map((task) => ({ ...task }));
+      }
+      if (
+        snapshot.messagesByChatId &&
+        typeof snapshot.messagesByChatId === 'object' &&
+        !Array.isArray(snapshot.messagesByChatId)
+      ) {
+        for (const [rawChatId, rawItems] of Object.entries(
+          snapshot.messagesByChatId
+        )) {
+          const parsedChatId = parsePositiveId(rawChatId);
+          if (parsedChatId && Array.isArray(rawItems)) {
+            messagesByChatId.set(
+              parsedChatId,
+              rawItems.map((item) => ({ ...item }))
+            );
+          }
+        }
+      }
+    } catch {
+      // Keep current in-memory baseline resilient if storage read fails
+    }
+  }
+
+  async function persistState(): Promise<void> {
+    if (!persistence) return;
+    try {
+      await persistence.save({
+        appConfig,
+        chats,
+        profileConfig,
+        tasks,
+        messagesByChatId: buildThreadsRecord(),
+      });
+    } catch {
+      // Preserve successful API response if storage write fails
+    }
+  }
+
+  async function handleRequest(request: ApiIncomingRequest): Promise<Response> {
     try {
       const method = request.method.toUpperCase();
       const url = new URL(request.url);
       const pathname =
         url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
+      if (method === 'OPTIONS' && pathname.startsWith('/api/')) {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            Allow: 'GET, POST, PATCH, HEAD, OPTIONS',
+            'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
+      if (method === 'HEAD' && pathname === '/api/health') {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
       if (method === 'GET' && pathname === '/api/health') {
         return jsonResponse({
           ok: true,
           service: 'messenger-clone-api',
           runtime: options.runtimeLabel ?? 'web-standard',
+          storageMode: resolvedStorageMode,
           timestamp: new Date().toISOString(),
         });
       }
+
+      await syncFromPersistence();
 
       if (pathname === '/api/config') {
         if (method === 'GET') {
@@ -221,16 +344,17 @@ export function createApiEngine(
             return errorResponse(400, validation.error, 'INVALID_APP_CONFIG');
           }
           appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+          await persistState();
           return jsonResponse({ config: appConfig });
         }
       }
 
       if (method === 'GET' && pathname === '/api/chats') {
-        const threadsByChatId: Record<number, ServerThreadItem[]> = {};
-        for (const [id, items] of messagesByChatId.entries()) {
-          threadsByChatId[id] = items;
-        }
-        return jsonResponse({ chats, threadsByChatId, profileConfig });
+        return jsonResponse({
+          chats,
+          threadsByChatId: buildThreadsRecord(),
+          profileConfig,
+        });
       }
 
       if (method === 'POST' && pathname === '/api/chats/profiles') {
@@ -284,6 +408,7 @@ export function createApiEngine(
             seed: resolvedSeed,
             updatedAt,
           };
+          await persistState();
           return jsonResponse({ chats, profileConfig });
         }
 
@@ -301,6 +426,7 @@ export function createApiEngine(
             seed: resolvedSeed,
             updatedAt,
           };
+          await persistState();
           return jsonResponse({ chats, profileConfig });
         }
 
@@ -334,6 +460,7 @@ export function createApiEngine(
           seed: resolvedSeed,
           updatedAt,
         };
+        await persistState();
         return jsonResponse({ chats, profileConfig });
       }
 
@@ -403,6 +530,7 @@ export function createApiEngine(
           chat.hasBlueDot = false;
           chat.isMissedCall = false;
 
+          await persistState();
           return jsonResponse({ item: newItem, chat }, 201);
         }
 
@@ -416,6 +544,7 @@ export function createApiEngine(
           }
           chat.isUnread = false;
           chat.hasBlueDot = false;
+          await persistState();
           return jsonResponse({ chat });
         }
 
@@ -428,6 +557,7 @@ export function createApiEngine(
             return errorResponse(404, 'Chat not found', 'CHAT_NOT_FOUND');
           }
           chat.isMuted = !chat.isMuted;
+          await persistState();
           return jsonResponse({ chat });
         }
       }
@@ -473,6 +603,7 @@ export function createApiEngine(
             priority: 'normal',
           };
           tasks.unshift(created);
+          await persistState();
           return jsonResponse({ task: created }, 201);
         }
       }
@@ -488,6 +619,7 @@ export function createApiEngine(
           return errorResponse(404, 'Task not found', 'TASK_NOT_FOUND');
         }
         task.status = NEXT_STATUS[task.status];
+        await persistState();
         return jsonResponse({ task });
       }
 

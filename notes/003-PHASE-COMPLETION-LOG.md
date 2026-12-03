@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Production Ready + Documentation & Open-Source Audit Complete`  
-**Completed Phases:** `6 / 6 + Entry/Runner/Target Architecture + Open-Source Docs Audit`  
-**Remaining Phases:** `0`  
-**Next Scheduled Phase:** `None`
+**Current Active Stage:** `CLOUDFLARE-PRODUCTION-UPDATE: Completed (Phase 04 Final Signed Off — Production Ready)`  
+**Completed Phases:** `Baseline 01–06 + Entry/Runner/Target + App.Config + USA Girls + Cloudflare Base + Developer Docs` · `CLOUDFLARE-PRODUCTION-UPDATE: 4 / 4` (`Phase 01`, `Phase 02`, `Phase 03`, `Phase 04`)  
+**Remaining Phases:** `0` (`CLOUDFLARE-PRODUCTION-UPDATE` 100% Complete)  
+**Next Scheduled Phase:** *None — All Phases Complete & Verified*
 
 ---
 
@@ -22,6 +22,24 @@
 ---
 
 ## Detailed Execution Records
+
+### Cloudflare Production Update — Phase 04: Governance Sync & Live Dual-Runtime Sign-Off (Completed) (2026-12-03T06:50:00-08:00)
+- **Strict Scope Lock Verified (Docs & Verification Only):** Zero modifications to `src/`, `server.ts`, `functions/`, `public/`, `wrangler.toml`, `vite.config.ts`, or `package.json`. Synced `/README.md`, `/AGENTS.md`, `/project/architecture/*`, `/project/modules/*`, `/project/changelog/*`, `/notes/*`, and `/notes/CLOUDFLARE-PRODUCTION-UPDATE/*` with verified live behavior and current counts.
+- **Final Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`44/44` passing across `11` suites), `npm run cf:build` (`vite build` `698ms`, `22` clean `dist/` files, `0` leaked artifacts; Worker `66,412 B`, `0` `node:` imports), `npm ci --dry-run` OK, `bun install --frozen-lockfile --dry-run` OK (`11ms`), `bun audit` (`0` vulnerabilities across `291` packages), `README.md` + `MANIFEST.md` verified across all `17/17` directories (`notes/` `5`, `project/` `4`, `docs/` `8`), and live HTTP checks passed on both `NODE_ENV=production` Express (`GET /` `200`, `HEAD /api/health` `200`, `OPTIONS /api/config` `204`, `/api/health` `express-node`, `/api/config`, `/api/chats`) and `wrangler pages dev dist` (`GET /` `200`, `HEAD /api/health` `200`, `OPTIONS /api/config` `204`, `/api/health` `cloudflare-pages-functions`, `/api/config`, `/api/chats`).
+
+### Cloudflare Production Update — Phase 03: Workspace Runtime Health & `App.Config` Control Card (Completed) (2026-12-03T06:44:00-08:00)
+- **Strict Scope Lock Verified:** Modified only `/src/core/apiClient.ts`, `/src/App.tsx`, `/src/entryPages/WorkspacePage.tsx`, and `/src/core/workspaceStore.test.ts` (zero Settings modal dialogs; zero changes to `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`, `ChatsEntryPopup`, `TopNav`, `App.Config.ts`, `server.ts`, `functions/*`, or `package.json`).
+- **Implemented Additions:** Added `ApiHealthInfo`, `fetchApiHealth()`, `clampRuntimeDelayMs()`, and `formatRuntimeDisplay()` in `apiClient.ts`; hydrated `/api/health` and wired `handleUpdateAppConfig` (`PATCH /api/config`) in `App.tsx`; added compact inline **Runtime & App.Config Control** card inside `WorkspacePage.tsx` with backend/storage telemetry, `autoTrgRouting` & popup controls, `0..120000` delay validation, and reload persistence.
+- **Verification Proof:** `npm run lint` (`0` errors), `npm test` (`44/44` passing), `npm run cf:build` (`616ms`), `compile_applet`, `lint_applet`, plus Playwright live browser checks against both Express (`http://localhost:3000/?view=workspace`) and `wrangler pages dev dist` (`http://127.0.0.1:8788/?view=workspace`) with `/api/config` reload persistence, `390x844` `overflowX: 0`, and `0` console errors.
+
+### Cloudflare Production Update — Phase 02: CI Lockfile Parity & `wrangler.toml` Finalization (Completed) (2026-12-03T06:38:30-08:00)
+- **Strict Scope Lock Verified:** Created only `/package-lock.json` (via `npm install --package-lock-only`) and updated `/wrangler.toml` (appended commented optional `[[kv_namespaces]]` `APP_STATE_KV` binding guide without changing `name`, `compatibility_date`, or `pages_build_output_dir`). Zero changes to `package.json`, `bun.lock`, `public/*`, `server.ts`, `functions/*`, `src/*`, or React UI.
+- **Verification Proof:** `npm ci --dry-run` (`up to date`), `bun install --frozen-lockfile --dry-run` (`12.00ms`), `npm run lint` (`0` errors), `npm test` (`42/42` passing), `npm run cf:build` (`vite build` `708ms`, Worker `66,411 B`, `0` `node:` imports), `compile_applet`, and `lint_applet` all passed.
+
+### Cloudflare Production Update — Phase 01: Core API Engine & Cloudflare Edge Adapter Hardening (Completed) (2026-12-03T06:35:00-08:00)
+- **Strict Scope Lock Verified:** Modified only `/src/core/apiEngine.ts`, `/functions/api/[[path]].ts`, `/functions/api/cloudflareApi.test.ts`, `/server.test.ts`, and created `/functions/api/kvStateStore.ts` (zero UI, `App.Config.ts`, `apiClient.ts`, `server.ts`, `vite.config.ts`, or `package.json` edits).
+- **Implemented Additions:** Added optional `APP_STATE_KV` (`KVNamespace`) persistence via `createKvStateStore()` with corrupt/outage fallback, narrow structural `ApiIncomingRequest` bridge eliminating `as unknown as Request`, `OPTIONS /api/*` (`204`), `HEAD /api/health` (`200`), and `storageMode` (`'memory' | 'cloudflare-kv' | 'custom'`) in `GET /api/health`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`42/42` passing), `npm run cf:build` (`vite build` `568ms`, `22` files in `dist/`, compiled Worker `0` `node:` imports), `compile_applet`, and `lint_applet` all passed.
 
 ### Universal Developer Documentation Engine — Complete `docs/` Suite (Completed) (2026-12-01T12:12:00-08:00)
 - **Strict Scope Lock Verified (Docs-Only):** Zero changes to `src/`, `functions/`, `server.ts`, tests, `package.json`, or build configs. Audited all exported modules, interfaces, `/api/*` routes, and build/test commands, executed live `tsx` SDK/engine/config verification examples, replaced legacy end-user `docs/` files with a complete Developer Documentation Suite across `8` directories (`docs/` root + `getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`, `45` files total, each folder containing `README.md` + `MANIFEST.md`), and created `/notes/007-DEVELOPER-DOCS-AUDIT.md`.

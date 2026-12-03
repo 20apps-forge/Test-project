@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  clampRuntimeDelayMs,
+  formatRuntimeDisplay,
+} from './apiClient';
 import { resolveEscapeAction } from './keyboard';
 import {
   createInitialWorkspaceState,
@@ -154,5 +158,41 @@ test('workspaceReducer updates profileConfig via SET_PROFILE_CONFIG without muta
   assert.equal(next.profileConfig.seed, 4242);
   assert.equal(next.activeChatId, initial.activeChatId);
   assert.equal(next.tasks.length, initial.tasks.length);
+});
+
+test('clampRuntimeDelayMs bounds delays between 0 and 120000 and handles non-finite input', () => {
+  assert.equal(clampRuntimeDelayMs(-500), 0);
+  assert.equal(clampRuntimeDelayMs(2500.9), 2500);
+  assert.equal(clampRuntimeDelayMs(999999), 120000);
+  assert.equal(clampRuntimeDelayMs(Number.NaN), 0);
+});
+
+test('formatRuntimeDisplay formats Cloudflare Pages, Express Node, and offline fallback states', () => {
+  const cf = formatRuntimeDisplay({
+    ok: true,
+    service: 'messenger-clone-api',
+    runtime: 'cloudflare-pages-functions',
+    storageMode: 'cloudflare-kv',
+    timestamp: '2026-12-03T00:00:00.000Z',
+  });
+  assert.equal(cf.runtimeLabel, 'Cloudflare Pages Functions');
+  assert.equal(cf.storageLabel, 'Cloudflare KV');
+  assert.equal(cf.isConnected, true);
+
+  const express = formatRuntimeDisplay({
+    ok: true,
+    service: 'messenger-clone-api',
+    runtime: 'express-node',
+    storageMode: 'memory',
+    timestamp: '2026-12-03T00:00:00.000Z',
+  });
+  assert.equal(express.runtimeLabel, 'Express Node.js');
+  assert.equal(express.storageLabel, 'In-Memory');
+  assert.equal(express.isConnected, true);
+
+  const offline = formatRuntimeDisplay(null);
+  assert.equal(offline.runtimeLabel, 'Offline / Local Fallback');
+  assert.equal(offline.storageLabel, 'Browser Memory');
+  assert.equal(offline.isConnected, false);
 });
 

@@ -47,9 +47,16 @@ Tracks **only verified, actually working behavior** from the current source file
 | Feature / Check | Current Verified State | Verification Gate |
 | :--- | :--- | :--- |
 | Cloudflare Pages & Functions Build (`npm run cf:build`) | **Verified** (`vite build` `0` warnings, `22` clean `dist/` files, `0` leaked artifacts; `wrangler pages functions build` `61.6 kB` Worker with `0` `node:` imports; live Worker + Express `8/8` probes passed) | Cloudflare Setup Audit |
-| Automated Test Suite (`npm test`) | **41 / 41 Passing** across `11` test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `SupportPage/trgPopup`, `windowsLight`, `server`, `functions/api/cloudflareApi`) | Continuous |
+| Automated Test Suite (`npm test`) | **44 / 44 Passing** across `11` test files (`App.Config`, `mockChats`, `profileGenerator`, `workspaceStore`, `trgRouting`, `entryRouting`, `globalAsset`, `SupportPage/trgPopup`, `windowsLight`, `server`, `functions/api/cloudflareApi`) | Continuous |
 | TypeScript Lint (`npm run lint`) | **0 Errors** (`tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit`) | Continuous |
 | Lockfile & Security Audit | **Verified** (`bun install --frozen-lockfile --dry-run` OK; `bun audit` `0` vulnerabilities across `291` packages) | Continuous |
+| Cloudflare KV Persistence, `OPTIONS`/`HEAD /api/health` & `storageMode` | **Implemented & Verified (`Phase 01`)** (`functions/api/kvStateStore.ts`, `functions/api/[[path]].ts`, `src/core/apiEngine.ts`, cross-isolate + outage tests passing) | `CLOUDFLARE-PRODUCTION-UPDATE` Phase 01 |
+| Dual CI Lockfile (`package-lock.json` + `bun.lock`) & `wrangler.toml` KV Guide | **Implemented & Verified (`Phase 02`)** (`package-lock.json` `54,888 B`, `npm ci --dry-run` + `bun install --frozen-lockfile --dry-run` passing, optional `APP_STATE_KV` comments in `wrangler.toml`) | `CLOUDFLARE-PRODUCTION-UPDATE` Phase 02 |
+| `WorkspacePage` Runtime Health & `App.Config` Control Card (No Modal) | **Implemented & Verified (`Phase 03`)** (`fetchApiHealth`, `updateAppConfig`, Express + Cloudflare Pages Dev verified live, reload persistence + `390x844` `overflowX: 0`) | `CLOUDFLARE-PRODUCTION-UPDATE` Phase 03 |
+| Root, Engineering & Governance Docs Parity + Dual E2E Gate | **Completed & Verified (`Phase 04`)** (`README.md`, `AGENTS.md`, `project/**`, `notes/**` synced; `17/17` folders `README.md` + `MANIFEST.md` verified; `44/44` tests; live `NODE_ENV=production` Express + `wrangler pages dev dist` verified) | `CLOUDFLARE-PRODUCTION-UPDATE` Phase 04 |
+
+### Remaining Pending Items (`CLOUDFLARE-PRODUCTION-UPDATE`)
+- *None (`4 / 4` phases complete — see [`notes/CLOUDFLARE-PRODUCTION-UPDATE/005-ACTUAL-IMPLEMENTATION-STATUS.md`](./CLOUDFLARE-PRODUCTION-UPDATE/005-ACTUAL-IMPLEMENTATION-STATUS.md)).*
 
 ---
 

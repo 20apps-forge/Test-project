@@ -5,33 +5,44 @@
 - `/` (Root)
   - `README.md` — GitHub & SEO-friendly project overview, quick start, feature matrix, and documentation links.
   - `LICENSE` — Open-source MIT License.
-  - `server.ts` — Single-origin Node.js HTTP + Express server (API `/api/*` + `vite.middlewares` in dev or `dist/` static files in production) on port `3000`.
-  - `server.test.ts` — HTTP integration tests for `/api/health`, `/api/chats`, `/api/chats/:id/messages`, `/api/chats/:id/read`, `/api/chats/:id/mute`, `/api/workspace/tasks`, and JSON validation/404 handling.
-  - `package.json` — Scripts (`dev`, `start`, `build`, `preview`, `clean`, `lint`) and runtime/dev packages.
-  - `vite.config.ts` — Vite 8 React + `@tailwindcss/vite` config + production `src/assets` copy hook + `DISABLE_HMR` watch control.
-  - `tsconfig.json` — TypeScript `ES2022` bundler config (`allowImportingTsExtensions: true`, `noEmit: true`).
+  - `server.ts` — Single-origin Node.js HTTP + Express adapter delegating `/api/*` to shared `createApiEngine` + `vite.middlewares` in dev or `dist/` static files in production on port `3000`.
+  - `server.test.ts` — HTTP integration tests (`8` tests) for `/api/health` (`GET` & `HEAD`), `OPTIONS`, `/api/config`, `/api/chats`, `/api/chats/:id/messages`, `/api/chats/:id/read`, `/api/chats/:id/mute`, `/api/workspace/tasks`, and JSON validation/404 handling.
+  - `wrangler.toml` — Cloudflare Pages config (`pages_build_output_dir = "dist"`, `compatibility_date = "2026-11-29"`, commented optional `[[kv_namespaces]]` `APP_STATE_KV` binding guide).
+  - `.nvmrc` & `.node-version` — Pinned Node.js `22.12.0` runtime alignment for CI/local tooling.
+  - `package.json`, `package-lock.json`, & `bun.lock` — Scripts (`dev`, `start`, `build`, `preview`, `clean`, `lint`, `lint:app`, `lint:functions`, `test`, `cf:build`, `cf:dev`, `cf:deploy`), `engines.node: >=22.12.0`, and dual npm/Bun CI lockfiles.
+  - `vite.config.ts` — Vite 8 React + `@tailwindcss/vite` config + deployable `src/assets` copy hook + `dist/assets/aistudio` cleanup + vendor chunk splitting.
+  - `tsconfig.json` — TypeScript `ES2022` bundler config excluding `functions/` and `.wrangler/` (`noEmit: true`).
   - `index.html` — Root HTML document (`Messenger Clone`, OpenGraph & Twitter meta tags) loading `/src/main.tsx`.
   - `metadata.json` — Applet metadata (`name: "Messenger Clone"`).
-  - `.env.example` — Documents runtime env variables (`GEMINI_API_KEY`, `APP_URL`); no secrets committed.
+  - `.env.example` — Documents optional local `PORT=3000` (no secrets committed).
   - `AGENTS.md` — Mandatory rules for `notes/`, `project/`, `docs/`, `README.md`, and `MANIFEST.md`.
-  - `docs/` — End-user & operator documentation tree (`getting-started/`, `guides/`, `workflows/`, `settings/`, `help/`).
+  - `docs/` — Universal Developer Documentation Suite (`getting-started/`, `guides/`, `api/`, `architecture/`, `reference/`, `development/`, `help/`, `coverage-and-qa-report.md`).
   - `project/` — Permanent engineering architecture, module inventory, and changelog reference.
-  - `notes/` — Development-time baseline freeze, audits, roadmap, and phase logs.
+  - `notes/` — Development-time baseline freezes, audits, roadmap (`CLOUDFLARE-PRODUCTION-UPDATE/`), and phase logs.
+- `functions/` (Cloudflare Pages Functions)
+  - `tsconfig.json` — Isolated TypeScript config with `@cloudflare/workers-types` (`noEmit: true`).
+  - `api/[[path]].ts` — Catch-all Cloudflare Pages `/api/*` adapter (`onRequest`, `createPagesApiHandler`) supporting optional `APP_STATE_KV` cross-isolate persistence with automatic memory fallback.
+  - `api/kvStateStore.ts` — Safe KV persistence adapter (`createKvStateStore`, `isKvNamespaceLike`) with `try/catch` guards and shape validation.
+  - `api/cloudflareApi.test.ts` — Pages Function API test suite (`4` tests) covering `OPTIONS`, `HEAD /api/health`, `storageMode`, cross-isolate `APP_STATE_KV` state persistence, and corrupt/throwing KV degradation.
+- `public/`
+  - `_routes.json` — Cloudflare Pages routing (`include: ["/api/*"]`, `exclude: []`).
+  - `_headers` — Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and `Cache-Control` rules for static/API assets.
+  - `assets/aistudio/msg_9769a4b7.html` — Preserved original HTML import reference (excluded from production `dist/`).
 - `src/`
   - `main.tsx` — Mounts `<ErrorBoundary><App /></ErrorBoundary>` into `#root`.
-  - `App.tsx` — Root orchestrator connecting `workspaceReducer`, Express hydration via `apiClient.ts`, `Escape` keyboard handler, `EntryPageRenderer`, `WorkspacePage`, `SupportPage`, and `EntryPopup`.
+  - `App.tsx` — Root orchestrator connecting `workspaceReducer`, API hydration via `apiClient.ts`, `Escape` keyboard handler, timed auto target routing, `EntryPageRenderer`, `WorkspacePage`, `SupportPage`, `WindowsLightPage`, and `EntryPopup`.
+  - `App.Config.ts` & `App.Config.test.ts` — Central configuration (`GLOBAL_APP_CONFIG`, `routing.autoTrgRouting`, `routing.autoTrgRoutingDelayMs`, `validateAppConfigPatch`, `resolveGlobalAppConfig`).
   - `index.css` — `@import "tailwindcss";`, `@theme` tokens (`--color-fb-bg: #f0f2f5`, `--color-fb-active: #ebf5ff`, `--color-call-accent: #8b5cf6`), and custom scrollbar styles.
   - `components/shared/` — Cross-page resilience wrappers (`ErrorBoundary.tsx`, `index.ts`).
   - `components/entryPages/` — Page-isolated UI/layout/sections (`ChatsPage/{layout,sections,ui}/`, `InstagramEntryPage/{layout,sections,ui}/`, `WorkspacePage/{layout,sections,ui}/`, `index.ts`).
-  - `components/trgpages/` — Page-isolated Support components (`SupportPage/{layout,sections,ui}/`, `index.ts`).
-  - `core/` — Client config, state store, Escape logic, and API client (`config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`, `apiClient.ts`).
+  - `components/trgpages/` — Page-isolated target components (`SupportPage/{layout,sections,ui,trgPopup.tsx,trgPopup.test.ts}/`, `windowsLight/{backgroundResolver.ts,trgPopup.tsx,sections/,windowsLight.test.ts}`, `index.ts`).
+  - `core/` — Client/shared engine (`apiEngine.ts`, `apiClient.ts`, `config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`).
   - `data/` — Conversation & timeline datasets, selectors, and pure USA girls profile generator (`mockChats.ts`, `mockChats.test.ts`, `profileGenerator.ts`, `profileGenerator.test.ts`).
   - `entryPages/` — Provider entry surfaces + Workspace Control (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `WorkspacePage.tsx`, `index.ts`).
-  - `trgpages/` — Target Support Center UI views (`SupportPage.tsx`, `index.ts`).
-  - `globalAsset/` — Centralized page media directories (`entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}/{photos,videos,audio}`, `trgpages/SupportPage/{photos,videos,audio}`, plus `ChatsPage/photos/avatars/girl-{01..12}.jpg` offline portrait pool) + typed registry (`index.ts` exporting `CHATS_LOCAL_AVATAR_POOL` & `getChatsAvatarPool`, `globalAsset.test.ts`).
-  - `trgCore/` — Target page routing controller (`trgRouting.ts`, `trgRouting.test.ts`).
+  - `trgpages/` — Target UI views (`SupportPage.tsx`, `windowsLight.tsx`, `index.ts`).
+  - `globalAsset/` — Centralized page media directories (`entryPages/...`, `trgpages/{SupportPage,windowsLight}/{photos,videos,audio}`, plus `ChatsPage/photos/avatars/girl-{01..12}.jpg`) + typed registry (`index.ts`, `globalAsset.test.ts`).
+  - `trgCore/` — Target page routing controller (`trgRouting.ts`, `TrgPageRenderer.tsx`, `trgRouting.test.ts`).
   - `runner/` — Entry provider routing + entry popup controller (`entryRouting.tsx`, `entryPopup.tsx`, `entryRouting.test.ts`, `index.ts`).
-- `public/assets/aistudio/` — Preserved original HTML import reference (`msg_9769a4b7.html`).
 
 ---
 
@@ -39,8 +50,10 @@
 
 | Command | Underlying Action | Where Configured | Purpose |
 | :--- | :--- | :--- | :--- |
-| `npm run dev` | `tsx server.ts` | `/package.json` line 7 | Starts Express API + Vite dev middleware on `http://0.0.0.0:3000`. |
-| `npm run build` | `vite build` | `/package.json` line 9 | Bundles frontend React app into `dist/`. |
-| `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 8 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
-| `npm run lint` | `tsc --noEmit` | `/package.json` line 12 | Runs strict TypeScript typechecking across the codebase. |
-| `npx --yes tsx --test <files>` | Node test runner via `tsx` | Direct CLI | Executes `.test.ts` unit and Express HTTP integration suites. |
+| `npm run dev` | `tsx server.ts` | `/package.json` line 10 | Starts Express API + Vite dev middleware on `http://0.0.0.0:3000`. |
+| `npm run build` | `vite build` | `/package.json` line 12 | Bundles frontend React app into `dist/`. |
+| `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 11 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
+| `npm run lint` | `tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit` | `/package.json` lines 15–17 | Runs strict TypeScript typechecking across app and Cloudflare `functions/`. |
+| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts'` | `/package.json` line 18 | Executes all `11` `.test.ts` unit, HTTP, and Cloudflare Worker test suites (`42` tests). |
+| `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | `/package.json` line 19 | Produces production `dist/` assets + zero-Node Cloudflare Worker bundle. |
+| `npm run cf:dev` | `wrangler pages dev dist` | `/package.json` line 20 | Runs local Cloudflare Pages + Functions preview against `dist/`. |

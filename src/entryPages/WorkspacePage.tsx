@@ -1,6 +1,7 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Circle,
   Clock,
@@ -9,9 +10,12 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Server,
+  Sliders,
   Sparkles,
   Users,
 } from 'lucide-react';
+import { ApiHealthInfo, formatRuntimeDisplay } from '../core/apiClient';
 import { WorkspaceTask, WorkspaceTaskStatus } from '../core/config';
 import { ChatItem } from '../data/mockChats';
 import {
@@ -22,7 +26,12 @@ import {
 } from '../data/profileGenerator';
 import { ENTRY_PAGE_LIST, EntryPageId } from '../runner/entryRouting';
 import { TRG_PAGE_LIST, TrgPageId } from '../trgCore/trgRouting';
-import { ENTRY_PAGE_IDS } from '../App.Config';
+import {
+  ENTRY_PAGE_IDS,
+  GLOBAL_APP_CONFIG,
+  GlobalAppConfig,
+  PartialGlobalAppConfig,
+} from '../App.Config';
 import { Card, PillTab } from '../components/entryPages/WorkspacePage/ui';
 
 export const WORKSPACE_ENTRY_PAGE_ID = ENTRY_PAGE_IDS.workspace;
@@ -35,6 +44,10 @@ export interface WorkspacePageProps {
   profileConfig: ProfileConfig;
   isUpdatingProfiles?: boolean;
   profileNotice?: string | null;
+  appConfig?: GlobalAppConfig;
+  runtimeHealth?: ApiHealthInfo | null;
+  isSavingConfig?: boolean;
+  configNotice?: { type: 'success' | 'error'; text: string } | null;
   onAddTask: (title: string, linkedChatId?: number) => void;
   onCycleTaskStatus: (taskId: number) => void;
   onOpenChat: (chatId: number) => void;
@@ -48,6 +61,7 @@ export interface WorkspacePageProps {
     scope: ProfileScope;
     seed?: number;
   }) => void;
+  onUpdateAppConfig?: (patch: PartialGlobalAppConfig) => void;
 }
 
 const STATUS_LABEL: Record<WorkspaceTaskStatus, string> = {
@@ -71,6 +85,10 @@ export function WorkspacePage({
   profileConfig,
   isUpdatingProfiles = false,
   profileNotice = null,
+  appConfig = GLOBAL_APP_CONFIG,
+  runtimeHealth = null,
+  isSavingConfig = false,
+  configNotice = null,
   onAddTask,
   onCycleTaskStatus,
   onOpenChat,
@@ -80,6 +98,7 @@ export function WorkspacePage({
   onTriggerEntryPopup,
   onOpenSupportDirect,
   onApplyProfiles,
+  onUpdateAppConfig,
 }: WorkspacePageProps) {
   const [newTitle, setNewTitle] = useState('');
   const [linkedChatId, setLinkedChatId] = useState<string>('');
@@ -87,6 +106,77 @@ export function WorkspacePage({
     'all'
   );
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [autoTrgRouting, setAutoTrgRouting] = useState(
+    appConfig.routing.autoTrgRouting
+  );
+  const [autoTrgDelayDraft, setAutoTrgDelayDraft] = useState(
+    String(appConfig.routing.autoTrgRoutingDelayMs)
+  );
+  const [popupEnabled, setPopupEnabled] = useState(appConfig.popup.enabled);
+  const [popupAutoShow, setPopupAutoShow] = useState(
+    appConfig.popup.autoShowOnEntry
+  );
+  const [popupDelayDraft, setPopupDelayDraft] = useState(
+    String(appConfig.popup.autoShowDelayMs)
+  );
+  const [configError, setConfigError] = useState('');
+
+  useEffect(() => {
+    setAutoTrgRouting(appConfig.routing.autoTrgRouting);
+    setAutoTrgDelayDraft(String(appConfig.routing.autoTrgRoutingDelayMs));
+    setPopupEnabled(appConfig.popup.enabled);
+    setPopupAutoShow(appConfig.popup.autoShowOnEntry);
+    setPopupDelayDraft(String(appConfig.popup.autoShowDelayMs));
+  }, [
+    appConfig.routing.autoTrgRouting,
+    appConfig.routing.autoTrgRoutingDelayMs,
+    appConfig.popup.enabled,
+    appConfig.popup.autoShowOnEntry,
+    appConfig.popup.autoShowDelayMs,
+  ]);
+
+  const runtimeInfo = formatRuntimeDisplay(runtimeHealth);
+
+  const handleSaveRuntimeConfig = (e: FormEvent) => {
+    e.preventDefault();
+    const parsedAutoDelay = Number(autoTrgDelayDraft.trim());
+    const parsedPopupDelay = Number(popupDelayDraft.trim());
+    if (
+      !autoTrgDelayDraft.trim() ||
+      !Number.isFinite(parsedAutoDelay) ||
+      parsedAutoDelay < 0 ||
+      parsedAutoDelay > 120000
+    ) {
+      setConfigError(
+        'Auto routing delay must be a number between 0 and 120000 ms.'
+      );
+      return;
+    }
+    if (
+      !popupDelayDraft.trim() ||
+      !Number.isFinite(parsedPopupDelay) ||
+      parsedPopupDelay < 0 ||
+      parsedPopupDelay > 120000
+    ) {
+      setConfigError('Popup delay must be a number between 0 and 120000 ms.');
+      return;
+    }
+    setConfigError('');
+    onUpdateAppConfig?.({
+      routing: {
+        activeEntryPageId,
+        activeTrgPageId,
+        autoTrgRouting,
+        autoTrgRoutingDelayMs: Math.trunc(parsedAutoDelay),
+      },
+      popup: {
+        enabled: popupEnabled,
+        autoShowOnEntry: popupAutoShow,
+        autoShowDelayMs: Math.trunc(parsedPopupDelay),
+      },
+    });
+  };
 
   const visibleTasks =
     statusFilter === 'all'
@@ -199,6 +289,161 @@ export function WorkspacePage({
               </select>
             </div>
           </div>
+        </Card>
+
+        {/* Live Runtime Telemetry & Persistent App.Config Control (No Settings Modal) */}
+        <Card variant="surface" className="flex flex-col gap-3">
+          <form onSubmit={handleSaveRuntimeConfig} className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-semibold text-gray-900">
+                  Runtime &amp; App.Config Control
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-fb-bg text-gray-800 font-medium">
+                  <Server
+                    className={`w-3.5 h-3.5 ${
+                      runtimeInfo.isConnected ? 'text-green-600' : 'text-amber-600'
+                    }`}
+                  />
+                  {runtimeInfo.runtimeLabel}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 font-medium">
+                  Storage: {runtimeInfo.storageLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-3 text-sm">
+              <label
+                htmlFor="config-auto-trg-routing"
+                className="flex items-center justify-between gap-2 bg-fb-bg rounded-xl px-3 h-[34px] cursor-pointer"
+              >
+                <span className="text-xs font-medium text-gray-800">
+                  Auto Target Routing
+                </span>
+                <input
+                  id="config-auto-trg-routing"
+                  type="checkbox"
+                  checked={autoTrgRouting}
+                  onChange={(e) => setAutoTrgRouting(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 cursor-pointer"
+                />
+              </label>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="config-auto-trg-delay"
+                  className="text-xs font-medium text-gray-600"
+                >
+                  Auto Routing Delay (ms)
+                </label>
+                <input
+                  id="config-auto-trg-delay"
+                  type="number"
+                  min={0}
+                  max={120000}
+                  step={100}
+                  value={autoTrgDelayDraft}
+                  onChange={(e) => {
+                    setAutoTrgDelayDraft(e.target.value);
+                    if (configError) setConfigError('');
+                  }}
+                  className="bg-fb-bg rounded-xl px-3 h-[34px] text-sm text-gray-800 focus:outline-none"
+                />
+              </div>
+
+              <label
+                htmlFor="config-popup-enabled"
+                className="flex items-center justify-between gap-2 bg-fb-bg rounded-xl px-3 h-[34px] cursor-pointer"
+              >
+                <span className="text-xs font-medium text-gray-800">
+                  Enable Entry Popup
+                </span>
+                <input
+                  id="config-popup-enabled"
+                  type="checkbox"
+                  checked={popupEnabled}
+                  onChange={(e) => setPopupEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 cursor-pointer"
+                />
+              </label>
+
+              <label
+                htmlFor="config-popup-autoshow"
+                className="flex items-center justify-between gap-2 bg-fb-bg rounded-xl px-3 h-[34px] cursor-pointer"
+              >
+                <span className="text-xs font-medium text-gray-800">
+                  Auto-Show Popup on Entry
+                </span>
+                <input
+                  id="config-popup-autoshow"
+                  type="checkbox"
+                  checked={popupAutoShow}
+                  onChange={(e) => setPopupAutoShow(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 cursor-pointer"
+                />
+              </label>
+
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <label
+                  htmlFor="config-popup-delay"
+                  className="text-xs font-medium text-gray-600"
+                >
+                  Entry Popup Auto-Show Delay (ms)
+                </label>
+                <input
+                  id="config-popup-delay"
+                  type="number"
+                  min={0}
+                  max={120000}
+                  step={100}
+                  value={popupDelayDraft}
+                  onChange={(e) => {
+                    setPopupDelayDraft(e.target.value);
+                    if (configError) setConfigError('');
+                  }}
+                  className="bg-fb-bg rounded-xl px-3 h-[34px] text-sm text-gray-800 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100">
+              <div className="min-h-[18px] text-xs">
+                {configError ? (
+                  <p role="alert" className="text-red-600 font-medium">
+                    {configError}
+                  </p>
+                ) : configNotice ? (
+                  <p
+                    role={configNotice.type === 'error' ? 'alert' : 'status'}
+                    className={
+                      configNotice.type === 'error'
+                        ? 'text-red-600 font-medium'
+                        : 'text-green-700 font-medium'
+                    }
+                  >
+                    {configNotice.text}
+                  </p>
+                ) : (
+                  <span className="text-gray-500">
+                    Saves routing, popup flags &amp; selected entry/target defaults via PATCH /api/config.
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSavingConfig || !onUpdateAppConfig}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Check className="w-3.5 h-3.5" />
+                {isSavingConfig ? 'Saving...' : 'Save Runtime Config'}
+              </button>
+            </div>
+          </form>
         </Card>
 
         {/* Hybrid USA Girls Mockup Chat Profiles Control (No Settings Modal) */}

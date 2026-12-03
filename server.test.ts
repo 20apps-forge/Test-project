@@ -21,12 +21,24 @@ async function withServer(
   }
 }
 
-test('GET /api/health and /api/chats return valid baseline payloads', async () => {
+test('GET /api/health, HEAD, OPTIONS, and /api/chats return valid baseline payloads', async () => {
   await withServer(async (baseUrl) => {
+    const optionsRes = await fetch(`${baseUrl}/api/config`, { method: 'OPTIONS' });
+    assert.equal(optionsRes.status, 204);
+
+    const headRes = await fetch(`${baseUrl}/api/health`, { method: 'HEAD' });
+    assert.equal(headRes.status, 200);
+
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
-    const healthJson = (await healthRes.json()) as { ok: boolean };
+    const healthJson = (await healthRes.json()) as {
+      ok: boolean;
+      runtime: string;
+      storageMode: string;
+    };
     assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.runtime, 'express-node');
+    assert.equal(healthJson.storageMode, 'memory');
 
     const chatsRes = await fetch(`${baseUrl}/api/chats`);
     assert.equal(chatsRes.status, 200);

@@ -64,6 +64,57 @@ async function requestJson<T>(
   }
 }
 
+export interface ApiHealthInfo {
+  ok: boolean;
+  service: string;
+  runtime: string;
+  storageMode?: string;
+  timestamp: string;
+}
+
+export function clampRuntimeDelayMs(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(120000, Math.max(0, Math.trunc(value)));
+}
+
+export function formatRuntimeDisplay(health: ApiHealthInfo | null): {
+  runtimeLabel: string;
+  storageLabel: string;
+  isConnected: boolean;
+} {
+  if (!health || !health.ok) {
+    return {
+      runtimeLabel: 'Offline / Local Fallback',
+      storageLabel: 'Browser Memory',
+      isConnected: false,
+    };
+  }
+
+  const runtimeLabel =
+    health.runtime === 'cloudflare-pages-functions'
+      ? 'Cloudflare Pages Functions'
+      : health.runtime === 'express-node'
+        ? 'Express Node.js'
+        : health.runtime;
+
+  const storageLabel =
+    health.storageMode === 'cloudflare-kv'
+      ? 'Cloudflare KV'
+      : health.storageMode === 'memory'
+        ? 'In-Memory'
+        : health.storageMode || 'In-Memory';
+
+  return {
+    runtimeLabel,
+    storageLabel,
+    isConnected: true,
+  };
+}
+
+export function fetchApiHealth() {
+  return requestJson<ApiHealthInfo>('/api/health');
+}
+
 export function fetchAppConfig() {
   return requestJson<{ config: GlobalAppConfig }>('/api/config');
 }

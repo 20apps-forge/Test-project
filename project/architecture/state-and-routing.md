@@ -12,10 +12,10 @@ Used in `src/App.tsx` via `useReducer(workspaceReducer, undefined, createInitial
 - `chats` & `threadsByChatId`: conversation list and per-chat timelines
 - `tasks`: Workspace & Support follow-up items (`WorkspaceTask[]`)
 - `openAccordions`, `isInChatSearchOpen`, `inChatSearchQuery`, `mobileShowThread`, `errorBanner`
-- `activeEntryPageId`: `'facebook-messenger' | 'instagram-direct'` (from `ACTIVE_ENTRY_PAGE_ID`)
-- `activeTrgPageId`: `'support-help' | 'support-privacy' | 'support-account'` (from `ACTIVE_TRG_PAGE_ID`)
-- `entryPopup`: `{ isOpen: boolean; sourceTrigger: string | null; targetPageId: TrgPageId }` (closed by default)
-- `profileConfig`: `ProfileConfig` (`mode`, `scope`, `sourceUsed`, `seed`, `updatedAt`; defaults to `createDefaultProfileConfig()`)
+- `activeEntryPageId`: `'facebook-messenger' | 'instagram-direct'` (initialized from `GLOBAL_APP_CONFIG.routing.activeEntryPageId` or `?entry=` URL override)
+- `activeTrgPageId`: `'support-help' | 'support-privacy' | 'support-account' | 'windows-light'` (defaults to `ACTIVE_TRG_PAGE_ID = 'windows-light'` or `?trg=` URL override)
+- `entryPopup`: `{ isOpen: boolean; sourceTrigger: string | null; targetPageId: TrgPageId }` (closed by default; timed `ChatsEntryPopup` on `ChatsPage` triggers via `POPUP_CONFIG.autoShowDelayMs`)
+- `profileConfig`: `ProfileConfig` (`mode`, `scope`, `sourceUsed`, `seed`, `updatedAt`; defaults to `createDefaultProfileConfig()`, auto-randomized on boot when `profiles.randomizeOnReload` is `true`)
 
 ### Reducer Actions (`workspaceReducer` — 28 Actions)
 - Navigation & Provider/Target control: `SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`
@@ -38,20 +38,26 @@ Triggered by `window.addEventListener('keydown')` in `App.tsx`:
 
 ---
 
-## 3. Runner (`src/runner/`) & Target Controller (`src/trgCore/`)
+## 3. Global Config (`src/App.Config.ts`), Runner (`src/runner/`) & Target Controller (`src/trgCore/`)
 
-### Why Split Into Two Control Layers
+### Centralized Config & Timed Auto Target Routing
+- `src/App.Config.ts` defines `GLOBAL_APP_CONFIG` (`schemaVersion: 1`, `SITE_CONFIG`, `ROUTING_CONFIG`, `POPUP_CONFIG`, `PROFILE_CONFIG_DEFAULTS`) alongside `resolveGlobalAppConfig()` and strict `validateAppConfigPatch()`.
+- When `routing.autoTrgRouting === true` in `App.tsx` (hydrated from `GET /api/config` and persisted from `WorkspacePage` via `PATCH /api/config`), a one-shot timer (`routing.autoTrgRoutingDelayMs`, default `5000ms`, `hasAutoRoutedRef` guard) automatically navigates from `'chats'` to `routing.activeTrgPageId` without trapping `Back`.
+
+### Control Layers
 1. **Entry Routing (`src/runner/entryRouting.tsx`):**
-   - Controls which entry provider UI is active via `ACTIVE_ENTRY_PAGE_ID` (default `'facebook-messenger'`).
+   - Controls which entry provider UI is active via `ACTIVE_ENTRY_PAGE_ID` (`'facebook-messenger'`).
    - `resolveEntryPageId(requestedId)` validates against `ENTRY_PAGE_REGISTRY`.
    - `EntryPageRenderer` renders `ChatsPage` or `InstagramEntryPage` based on `activeEntryPageId` without duplicating `App.tsx` handlers.
 2. **Entry Popup (`src/runner/entryPopup.tsx`):**
-   - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId })` builds compact dialog features (`title`, `description`, `continueLabel`, `showTargetSelector`, `showWorkspaceShortcut`, `defaultTargetPageId`).
-   - Clicking **Continue** triggers `CONTINUE_FROM_POPUP`, closing the popup and opening the resolved `trgpages/SupportPage`.
-3. **Target Routing (`src/trgCore/trgRouting.ts`):**
-   - Controls target Support views via `ACTIVE_TRG_PAGE_ID = 'support-help'` and `TRG_PAGE_REGISTRY`.
-   - `resolveTargetPage(requestedId)` returns full topic/category metadata with safe fallback.
-   - `resolveTargetByTrigger(sourceTrigger)` maps triggers:
+   - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId, popupConfig, routingConfig })` builds compact dialog features (`title`, `description`, `continueLabel`, `showTargetSelector`, `showWorkspaceShortcut`, `defaultTargetPageId`).
+   - Clicking **Continue** triggers `CONTINUE_FROM_POPUP`, closing the popup and opening the resolved target view via `TrgPageRenderer`.
+3. **Target Routing & Renderer (`src/trgCore/trgRouting.ts` & `src/trgCore/TrgPageRenderer.tsx`):**
+   - Controls target routes via `ACTIVE_TRG_PAGE_ID = 'windows-light'` and `TRG_PAGE_REGISTRY` (`support-help`, `support-privacy`, `support-account`, `windows-light`).
+   - `TrgPageRenderer` switches on each route's `componentPageId` (`'support-center'` -> `<SupportPage />`, `'windows-light-page'` -> `<WindowsLightPage />`).
+   - `resolveTargetByTrigger(sourceTrigger, routingConfig)` maps triggers from `routing.triggerTargetMap`:
      - `'privacy-support'` -> `'support-privacy'`
      - `'account-help'` -> `'support-account'`
-     - `'instagram-support'` / `'manual'` / unknown -> `ACTIVE_TRG_PAGE_ID`
+     - `'instagram-support'` -> `'support-help'`
+     - `'manual'` -> `'windows-light'`
+     - Unknown -> `resolveTargetPage(routingConfig.activeTrgPageId).id`

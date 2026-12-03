@@ -7,21 +7,25 @@ import {
   isAppConfigView,
   isProviderEntryPageId,
   isTrgRouteId,
+  PartialGlobalAppConfig,
   ProviderEntryPageId,
   resolveGlobalAppConfig,
   TrgRouteId,
 } from './App.Config';
 import { MainLayout, TopNav } from './components/entryPages/ChatsPage/layout';
 import {
+  ApiHealthInfo,
   applyChatProfiles,
   createWorkspaceTask,
   cycleWorkspaceTask,
+  fetchApiHealth,
   fetchAppConfig,
   fetchChats,
   fetchWorkspaceTasks,
   markChatRead,
   sendChatMessage,
   toggleChatMute,
+  updateAppConfig,
 } from './core/apiClient';
 import {
   createInitialWorkspaceState,
@@ -146,6 +150,12 @@ export default function App() {
   const [appConfig, setAppConfig] = useState<GlobalAppConfig>(() =>
     resolveGlobalAppConfig(GLOBAL_APP_CONFIG)
   );
+  const [runtimeHealth, setRuntimeHealth] = useState<ApiHealthInfo | null>(null);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [configNotice, setConfigNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [isUpdatingProfiles, setIsUpdatingProfiles] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const profileReqIdRef = useRef(0);
@@ -155,12 +165,19 @@ export default function App() {
     let cancelled = false;
 
     async function hydrateFromApi() {
-      const [chatsRes, tasksRes, configRes] = await Promise.all([
+      const [chatsRes, tasksRes, configRes, healthRes] = await Promise.all([
         fetchChats(),
         fetchWorkspaceTasks(),
         fetchAppConfig(),
+        fetchApiHealth(),
       ]);
       if (cancelled) return;
+
+      if (healthRes.ok) {
+        setRuntimeHealth(healthRes.data);
+      } else {
+        setRuntimeHealth(null);
+      }
 
       const hydratedConfig = configRes.ok
         ? resolveGlobalAppConfig(configRes.data.config, GLOBAL_APP_CONFIG)
@@ -445,6 +462,44 @@ export default function App() {
     setIsUpdatingProfiles(false);
   };
 
+  const handleUpdateAppConfig = async (patch: PartialGlobalAppConfig) => {
+    setIsSavingConfig(true);
+    setConfigNotice(null);
+
+    const res = await updateAppConfig(patch);
+    if (res.ok) {
+      const resolved = resolveGlobalAppConfig(res.data.config, GLOBAL_APP_CONFIG);
+      setAppConfig(resolved);
+      if (patch.routing?.activeEntryPageId) {
+        dispatch({
+          type: 'SET_ENTRY_PAGE',
+          entryPageId: resolved.routing.activeEntryPageId,
+        });
+      }
+      if (patch.routing?.activeTrgPageId) {
+        dispatch({
+          type: 'SET_TRG_PAGE',
+          trgPageId: resolved.routing.activeTrgPageId,
+        });
+      }
+      if (patch.routing?.autoTrgRouting !== undefined) {
+        hasAutoRoutedRef.current = false;
+      }
+      setConfigNotice({
+        type: 'success',
+        text: 'Runtime config saved to active backend.',
+      });
+      setIsSavingConfig(false);
+      return;
+    }
+
+    setConfigNotice({
+      type: 'error',
+      text: res.error || 'Failed to save runtime config.',
+    });
+    setIsSavingConfig(false);
+  };
+
   const showChatsTopNav =
     state.activeView === 'chats' &&
     state.activeEntryPageId === ENTRY_PAGE_IDS.chats;
@@ -521,6 +576,11 @@ export default function App() {
           isUpdatingProfiles={isUpdatingProfiles}
           profileNotice={profileNotice}
           onApplyProfiles={handleApplyProfiles}
+          appConfig={appConfig}
+          runtimeHealth={runtimeHealth}
+          isSavingConfig={isSavingConfig}
+          configNotice={configNotice}
+          onUpdateAppConfig={handleUpdateAppConfig}
         />
       ) : state.activeView === 'support' ? (
         <TrgPageRenderer

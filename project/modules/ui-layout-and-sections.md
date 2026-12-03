@@ -36,9 +36,11 @@ Exported cleanly via `/src/components/entryPages/ChatsPage/ui/index.ts`. Theme t
 
 ---
 
-## 3. Isolated `InstagramEntryPage`, `WorkspacePage` & `SupportPage` Components
-Each remaining page owns its own independent `{layout,sections,ui}/` tree with zero runtime imports from `ChatsPage`:
-- **`src/components/entryPages/InstagramEntryPage/`** (`ui/{Avatar,IconButton,SearchInput,index}.ts` + placeholder `layout/.gitkeep`, `sections/.gitkeep`): Neutral-toned UI primitives (`bg-neutral-100`, `text-neutral-800`) tailored for Instagram Direct.
-- **`src/components/entryPages/WorkspacePage/`** (`ui/{Card,PillTab,index}.ts` + placeholder `layout/.gitkeep`, `sections/.gitkeep`): Isolated surface `Card` and `PillTab` controls for `WorkspacePage.tsx`.
-- **`src/components/trgpages/SupportPage/`** (`ui/{Card,PillTab,index}.ts` + placeholder `layout/.gitkeep`, `sections/.gitkeep`): Isolated surface `Card` and `PillTab` controls for `SupportPage.tsx`.
-- Namespace barrels `/src/components/entryPages/index.ts` and `/src/components/trgpages/index.ts` re-export each page bundle (`ChatsPageComponents`, `InstagramEntryPageComponents`, `WorkspacePageComponents`, `SupportPageComponents`) without symbol collisions.
+## 3. Isolated `InstagramEntryPage`, `WorkspacePage`, `SupportPage` & `windowsLight` Components
+Each remaining page owns its own independent `{layout,sections,ui}/` tree plus optional page-scoped popup modules (`entryPopup.tsx` / `trgPopup.tsx`) with zero runtime imports from `ChatsPage`:
+- **`src/components/entryPages/ChatsPage/entryPopup.tsx`**: Exported `ChatsEntryPopup` — compact Facebook-header consent modal timed on `ChatsPage` entry (`POPUP_CONFIG.autoShowDelayMs`), backdrop-click locked (explicit `Accept`, `Ignore`, `×` controls only).
+- **`src/components/entryPages/InstagramEntryPage/`** (`ui/{Avatar,IconButton,SearchInput,index}.ts`, `entryPopup.tsx` exporting `InstagramEntryPopup`, plus placeholder `layout/.gitkeep`, `sections/.gitkeep`): Neutral-toned UI primitives (`bg-neutral-100`, `text-neutral-800`) tailored for Instagram Direct.
+- **`src/components/entryPages/WorkspacePage/`** (`ui/{Card,PillTab,index}.ts`, `entryPopup.tsx` exporting `WorkspaceEntryPopup`, plus placeholder `layout/.gitkeep`, `sections/.gitkeep`): Isolated surface `Card` and `PillTab` controls used by `WorkspacePage.tsx` (including the **Runtime & App.Config Control** card).
+- **`src/components/trgpages/SupportPage/`** (`ui/{Card,PillTab,index}.ts`, `trgPopup.tsx` exporting `SUPPORT_TRG_POPUPS`, `resolveSupportTrgPopup`, `SupportTrgPopup`, plus placeholder `layout/.gitkeep`, `sections/.gitkeep`): Isolated surface `Card` and `PillTab` controls for `SupportPage.tsx`.
+- **`src/components/trgpages/windowsLight/`** (`backgroundResolver.ts`, `trgPopup.tsx` exporting `TopBannerTrgPopup` & `MainDialogTrgPopup`, `sections/NoticeModels.tsx` exporting `FloatingCardNoticeModel` & `BottomBarNoticeModel`, `windowsLight.test.ts`, `index.ts`): Compact responsive light-theme popup & notice model stack for `WindowsLightPage`.
+- Namespace barrels `/src/components/entryPages/index.ts` and `/src/components/trgpages/index.ts` re-export each page bundle (`ChatsPageComponents`, `InstagramEntryPageComponents`, `WorkspacePageComponents`, `SupportPageComponents`, `WindowsLightComponents`) without symbol collisions.

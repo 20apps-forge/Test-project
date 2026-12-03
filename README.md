@@ -4,30 +4,31 @@
 ![React 19](https://img.shields.io/badge/React-19-61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6)
 ![Express 4](https://img.shields.io/badge/Express-4.21-000000)
+![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-Ready-F38020)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC)
 
-An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express** full-stack web application for multi-channel team messaging, customer support routing, and follow-up task management. Built as a clean developer reference and UI workspace with zero external database setup required.
+An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cloudflare Pages Functions** full-stack web application for multi-channel team messaging, configurable entry/target routing, customer support workflows, and follow-up task management. Runs identically on a local Node.js Express server (`port 3000`) and Cloudflare Pages & Functions (in-memory zero-config by default, or cross-isolate persistent via optional `APP_STATE_KV`).
 
 ---
 
 ## Key Features
 
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
-- **Integrated Task & Workspace Control (`src/entryPages/WorkspacePage.tsx`):** Create follow-up tasks linked to specific conversations, cycle task statuses (`Pending` -> `In Progress` -> `Done`), switch active inbox/support views, and jump straight back to linked threads—without modal Settings dialogs.
-- **Built-In Support Center (`src/trgpages/SupportPage.tsx` & `src/trgCore/`):** Browse categorized help topics (`General Support`, `Privacy & Safety`, `Account Diagnostics`) via an accessible confirmation dialog (`EntryPopup`) and log support requests directly into the Workspace task list.
-- **Conversation Search, Filters & Actions:** Live sidebar search, category filtering (`All`, `Unread`, `Groups`, `Communities`), per-chat message/call timelines, in-conversation search, message composer (`Enter` / quick thumbs-up), read receipts, and mute toggles.
-- **Single-Origin Node.js Full-Stack Server (`server.ts`):** Serves both `/api/*` JSON endpoints and Vite middleware in development (or compiled `dist/` static assets in production) on port `3000`.
-- **Resilient & Tested:** Includes React `ErrorBoundary`, avatar initials fallback on image errors, `AbortController` API timeouts, and **19 automated unit & HTTP integration tests**.
+- **Central Config & Workspace Control (`src/App.Config.ts` & `src/entryPages/WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) supporting `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
+- **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, and 2 notice models).
+- **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
+- **Dual Backend Runtimes (`src/core/apiEngine.ts`, `server.ts`, `functions/api/[[path]].ts`):** Shared zero-Node Web Standard API engine powering both Express (`0.0.0.0:3000`) and Cloudflare Pages Functions (with optional `APP_STATE_KV` persistence via `functions/api/kvStateStore.ts`).
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **44 automated unit, HTTP, and Worker tests across 11 suites**.
 
 ---
 
 ## Quick Start
 
 ### Prerequisites
-- Node.js (compatible with `@types/node@^22.14.0` and ES modules)
-- npm
+- Node.js `>=22.12.0` (`.nvmrc` / `.node-version` pinned to `22.12.0`)
+- npm or Bun (`package-lock.json` and `bun.lock` are both synced)
 
-### Installation & Development
+### Local Development (Express + Vite)
 ```bash
 npm install
 npm run dev
@@ -37,16 +38,17 @@ The Express + Vite server listens on `http://localhost:3000`. Verify health stat
 curl http://localhost:3000/api/health
 ```
 
-### Production Build & Run
+### Cloudflare Pages Build & Local Edge Preview
 ```bash
-npm run build
-npm start
+npm run cf:build
+npm run cf:dev
 ```
+Production static assets emit cleanly to `dist/` and zero-Node Workers compile via Wrangler from `functions/api/[[path]].ts`. To enable optional persistent KV state on Cloudflare Pages, bind `APP_STATE_KV` in `wrangler.toml` or the Cloudflare Dashboard.
 
 ### Lint & Automated Tests
 ```bash
 npm run lint
-npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts src/trgCore/trgRouting.test.ts src/runner/entryRouting.test.ts src/globalAsset/globalAsset.test.ts server.test.ts
+npm test
 ```
 
 ---
@@ -55,23 +57,29 @@ npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts 
 
 | Directory / File | Responsibility |
 | :--- | :--- |
-| `server.ts` | Express API (`/api/health`, `/api/chats`, `/api/workspace/tasks`) + Vite dev middleware / static `dist/` serving |
-| `src/core/` | Centralized `workspaceReducer` store, `apiClient.ts`, keyboard `Escape` handler, and initial task config |
+| `src/core/apiEngine.ts` | Shared Web Standard API router (`createApiEngine`), JSON validation, `OPTIONS`/`HEAD` handling, and optional `ApiStatePersistence` hooks |
+| `server.ts` | Node.js Express adapter proxying `/api/*` to `createApiEngine` + Vite dev middleware / `dist/` static serving on port `3000` |
+| `functions/api/` | Cloudflare Pages Functions catch-all handler (`[[path]].ts`), KV state adapter (`kvStateStore.ts`), and Worker tests (`cloudflareApi.test.ts`) |
+| `src/App.Config.ts` | Single source of truth for site metadata, entry/target routing (`autoTrgRouting`), popup flags, and profile defaults |
+| `src/core/` | Centralized `workspaceReducer` store, `apiClient.ts` (`fetchApiHealth`, `updateAppConfig`, chat/task APIs), keyboard `Escape` handler, and initial task config |
 | `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |
-| `src/components/entryPages/` | Page-isolated UI/layout/sections for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` (`{layout,sections,ui}/`) |
-| `src/components/trgpages/` | Page-isolated UI/layout/sections for `SupportPage/` (`{layout,sections,ui}/`) |
+| `src/components/entryPages/` | Page-isolated UI/layout/sections and `entryPopup.tsx` for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` |
+| `src/components/trgpages/` | Page-isolated UI/layout/sections, `trgPopup.tsx`, and notice models for `SupportPage/` and `windowsLight/` |
 | `src/entryPages/` | Provider inbox views (`ChatsPage`, `InstagramEntryPage`) and `WorkspacePage` dashboard |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
-| `src/trgCore/` & `src/trgpages/` | Support Center routing (`trgRouting.ts`) and view (`SupportPage.tsx`) |
+| `src/trgCore/` & `src/trgpages/` | Dynamic target page controller (`trgRouting.ts`, `TrgPageRenderer.tsx`) and views (`SupportPage.tsx`, `windowsLight.tsx`) |
 | `src/globalAsset/` | Centralized page media folders (`entryPages/*`, `trgpages/*` with `photos/`, `videos/`, `audio/`) and typed asset registry (`index.ts`) |
-| `src/data/` | Seeded sample conversations, per-thread timelines, and pure filter/selector helpers |
+| `src/data/` | Seeded sample conversations, per-thread timelines, selectors, and pure USA Girls profile generator |
 
 ---
 
 ## API Endpoints
 
-- `GET /api/health` — Server health probe
-- `GET /api/chats` — Conversation list and per-chat timelines
+- `OPTIONS /api/*` — Preflight & capability headers (`204 No Content`)
+- `HEAD /api/health` / `GET /api/health` — Runtime telemetry (`{ ok, service, runtime, storageMode, timestamp }`)
+- `GET /api/config` / `PATCH /api/config` — Read or validate/persist runtime `GlobalAppConfig`
+- `GET /api/chats` — Conversation list, per-chat timelines, and active `profileConfig`
+- `POST /api/chats/profiles` — Apply `default`, `auto`, or `builtin` USA Girls chat profiles
 - `GET /api/chats/:id/messages` — Messages/events for a single conversation
 - `POST /api/chats/:id/messages` — Send a new message (`1–2000` characters)
 - `PATCH /api/chats/:id/read` — Mark a conversation as read
@@ -84,9 +92,9 @@ npx --yes tsx --test src/data/mockChats.test.ts src/core/workspaceStore.test.ts 
 
 ## Documentation
 
-- **[User & Operator Manual (`docs/`)](./docs/index.md)** — Setup, UI guide, navigation, workflows, configuration, and troubleshooting.
-- **[Engineering Reference (`project/`)](./project/README.md)** — Module inventory, API contract, state routing, and changelog.
-- **[Development Notes (`notes/`)](./notes/README.md)** — Baseline snapshot, audit history, and phase completion logs.
+- **[Developer Documentation Suite (`docs/`)](./docs/README.md)** — Architecture, TypeScript SDK & HTTP API reference, guides, configuration schema, testing, and deployment.
+- **[Engineering Reference (`project/`)](./project/README.md)** — Internal module inventory, API contract, state routing, and changelog.
+- **[Development Notes (`notes/`)](./notes/README.md)** — Baseline snapshots, forensic audit history, and phase completion logs.
 
 ---
 

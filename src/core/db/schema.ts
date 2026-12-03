@@ -61,6 +61,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS workspace_tasks (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
+  details TEXT,
   linked_chat_id INTEGER,
   status TEXT NOT NULL,
   priority TEXT NOT NULL,

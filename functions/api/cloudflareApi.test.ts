@@ -268,7 +268,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   const tasksB = (await tasksBRes.json()) as { tasks: Array<{ title: string }> };
   assert.equal(tasksB.tasks[0]?.title, 'KV Cross-Isolate Task');
 
-  // Failing / throwing KV should still degrade safely to baseline defaults
+  // Failing / throwing KV still serves read-only GETs safely and returns 503 on writes/health
   const brokenKv = {
     async get() {
       throw new Error('KV read outage');
@@ -278,13 +278,44 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
     },
   } as unknown as KVNamespace;
 
+  const brokenKvHandler = createPagesApiHandler();
   const fallbackRes = await invokePagesFunction(
-    createPagesApiHandler(),
+    brokenKvHandler,
     '/api/chats',
     undefined,
     { APP_STATE_KV: brokenKv }
   );
   assert.equal(fallbackRes.status, 200);
+
+  const brokenKvHealth = await invokePagesFunction(
+    brokenKvHandler,
+    '/api/health',
+    undefined,
+    { APP_STATE_KV: brokenKv }
+  );
+  assert.equal(brokenKvHealth.status, 503);
+  const brokenKvHealthJson = (await brokenKvHealth.json()) as {
+    ok: boolean;
+    storageHealthy: boolean;
+  };
+  assert.equal(brokenKvHealthJson.ok, false);
+  assert.equal(brokenKvHealthJson.storageHealthy, false);
+
+  const brokenKvWrite = await invokePagesFunction(
+    brokenKvHandler,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Should fail on KV outage' }),
+    },
+    { APP_STATE_KV: brokenKv }
+  );
+  assert.equal(brokenKvWrite.status, 503);
+  assert.equal(
+    ((await brokenKvWrite.json()) as { code: string }).code,
+    'STORAGE_WRITE_FAILED'
+  );
 });
 
 test('Cloudflare Pages Function guards malformed JSON, oversized payloads, invalid IDs, and unknown routes', async () => {
@@ -320,6 +351,7 @@ test('Cloudflare Pages Function guards malformed JSON, oversized payloads, inval
 
 function createMockD1Database(): {
   d1: D1Database;
+  getBatchCallCount: () => number;
   close: () => void;
 } {
   const builtinSqlite = (
@@ -343,6 +375,8 @@ function createMockD1Database(): {
   }
 
   const sqlite = new builtinSqlite.DatabaseSync(':memory:');
+  let batchCallCount = 0;
+
   const d1Like: D1DatabaseLike = {
     async exec(query: string) {
       sqlite.exec(query);
@@ -367,10 +401,26 @@ function createMockD1Database(): {
         },
       };
     },
+    async batch(statements) {
+      batchCallCount += 1;
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const results: unknown[] = [];
+        for (const stmt of statements) {
+          results.push(await stmt.run());
+        }
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (err) {
+        sqlite.exec('ROLLBACK');
+        throw err;
+      }
+    },
   };
 
   return {
     d1: d1Like as unknown as D1Database,
+    getBatchCallCount: () => batchCallCount,
     close: () => sqlite.close(),
   };
 }
@@ -398,8 +448,8 @@ test('Cloudflare Pages edge files contain zero node: imports and reject invalid 
   assert.equal(typeof realNeonStore.save, 'function');
 });
 
-test('Cloudflare Pages Function persists state across isolates via D1 DB binding', async () => {
-  const { d1, close } = createMockD1Database();
+test('Cloudflare Pages Function persists state across isolates via D1 DB binding using D1 batch()', async () => {
+  const { d1, getBatchCallCount, close } = createMockD1Database();
   try {
     const isolateA = createPagesApiHandler();
     const isolateB = createPagesApiHandler();
@@ -408,10 +458,12 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
       DB: d1,
     });
     assert.equal(healthA.status, 200);
-    assert.equal(
-      ((await healthA.json()) as { storageMode: string }).storageMode,
-      'cloudflare-d1'
-    );
+    const healthJson = (await healthA.json()) as {
+      storageMode: string;
+      storageHealthy: boolean;
+    };
+    assert.equal(healthJson.storageMode, 'cloudflare-d1');
+    assert.equal(healthJson.storageHealthy, true);
 
     const patchRes = await invokePagesFunction(
       isolateA,
@@ -458,6 +510,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
       { DB: d1 }
     );
     assert.equal(taskRes.status, 201);
+    assert.equal(getBatchCallCount(), 3);
 
     // Separate Worker isolate B reads from same D1 database
     const configBRes = await invokePagesFunction(isolateB, '/api/config', undefined, {
@@ -507,7 +560,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
   }
 });
 
-test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> memory precedence and survives SQL outage', async () => {
+test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> memory precedence and reports 503 on D1 write/health outage', async () => {
   const { d1, close } = createMockD1Database();
   const backingNeonDb = createDatabase(nodeSqlite({ name: ':memory:' }));
   const neonStore = createSqlStateStore(backingNeonDb, { dialect: 'postgresql' });
@@ -567,7 +620,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     });
     assert.equal(((await kvFallback.json()) as { storageMode: string }).storageMode, 'cloudflare-kv');
 
-    // 4. Failing D1 binding still serves baseline APIs cleanly without 500/1101 crash
+    // 4. Failing D1 binding still serves read-only GETs cleanly, reports 503 on /api/health, and returns 503 STORAGE_WRITE_FAILED on writes
     const brokenD1 = {
       async exec() {
         throw new Error('D1 exec outage');
@@ -577,8 +630,17 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
       },
     } as unknown as D1Database;
 
+    const brokenD1Handler = createPagesApiHandler();
+    const outageHealthRes = await invokePagesFunction(
+      brokenD1Handler,
+      '/api/health',
+      undefined,
+      { DB: brokenD1 }
+    );
+    assert.equal(outageHealthRes.status, 503);
+
     const outageChatsRes = await invokePagesFunction(
-      createPagesApiHandler(),
+      brokenD1Handler,
       '/api/chats',
       undefined,
       { DB: brokenD1 }
@@ -586,19 +648,231 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     assert.equal(outageChatsRes.status, 200);
 
     const outageMsgRes = await invokePagesFunction(
-      createPagesApiHandler(),
+      brokenD1Handler,
       '/api/chats/4/messages',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: 'Resilient during D1 outage' }),
+        body: JSON.stringify({ text: 'Rejected during D1 outage' }),
       },
       { DB: brokenD1 }
     );
-    assert.equal(outageMsgRes.status, 201);
+    assert.equal(outageMsgRes.status, 503);
+    assert.equal(
+      ((await outageMsgRes.json()) as { code: string }).code,
+      'STORAGE_WRITE_FAILED'
+    );
   } finally {
     close();
     await backingNeonDb.dispose();
   }
 });
+
+test('Edge createNeonPersistence executes stateless HTTP $1..$n queries and atomic transaction() batches without WebSockets', async () => {
+  const builtinSqlite = (
+    process as unknown as {
+      getBuiltinModule?: (id: string) => {
+        DatabaseSync: new (path: string) => {
+          exec: (sql: string) => void;
+          prepare: (sql: string) => {
+            all: (...params: unknown[]) => unknown[];
+            run: (...params: unknown[]) => unknown;
+          };
+          close: () => void;
+        };
+      };
+    }
+  ).getBuiltinModule?.('node:sqlite');
+
+  assert.ok(builtinSqlite);
+  const sqlite = new builtinSqlite.DatabaseSync(':memory:');
+  let httpTransactionCalls = 0;
+  let sawDollarPlaceholders = false;
+
+  const runTranslatedSql = (pgSql: string, params: unknown[] = []) => {
+    if (/\$\d+/.test(pgSql)) {
+      sawDollarPlaceholders = true;
+    }
+    const sqliteSql = pgSql.replace(/\$\d+/g, '?');
+    const trimmed = sqliteSql.trim();
+    if (/^select\b/i.test(trimmed)) {
+      return { rows: sqlite.prepare(sqliteSql).all(...params) };
+    }
+    if (params.length === 0) {
+      sqlite.exec(sqliteSql);
+      return { rows: [] };
+    }
+    sqlite.prepare(sqliteSql).run(...params);
+    return { rows: [] };
+  };
+
+  try {
+    const neonPersistence = createNeonPersistence(
+      'postgresql://user:pass@ep-edge.us-east-2.aws.neon.tech/neondb',
+      {
+        async query(sql, params = []) {
+          return runTranslatedSql(sql, params);
+        },
+        async transaction(fn) {
+          httpTransactionCalls += 1;
+          sqlite.exec('BEGIN IMMEDIATE');
+          try {
+            const ops = fn({
+              query: (sql, params = []) => ({ sql, params }),
+            }) as Array<{ sql: string; params: unknown[] }>;
+            const out: unknown[] = [];
+            for (const op of ops) {
+              out.push(runTranslatedSql(op.sql, op.params));
+            }
+            sqlite.exec('COMMIT');
+            return out;
+          } catch (err) {
+            sqlite.exec('ROLLBACK');
+            throw err;
+          }
+        },
+      }
+    );
+
+    const handler = createPagesApiHandler({
+      createNeonPersistenceOverride: () => neonPersistence,
+    });
+    const neonEnv = {
+      DATABASE_URL:
+        'postgresql://user:pass@ep-edge.us-east-2.aws.neon.tech/neondb',
+    };
+
+    const healthRes = await invokePagesFunction(
+      handler,
+      '/api/health',
+      undefined,
+      neonEnv
+    );
+    assert.equal(healthRes.status, 200);
+    assert.equal(
+      ((await healthRes.json()) as { storageHealthy: boolean }).storageHealthy,
+      true
+    );
+
+    const taskRes = await invokePagesFunction(
+      handler,
+      '/api/workspace/tasks',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Neon HTTP Edge Task', linkedChatId: 2 }),
+      },
+      neonEnv
+    );
+    assert.equal(taskRes.status, 201);
+    assert.equal(httpTransactionCalls, 1);
+    assert.equal(sawDollarPlaceholders, true);
+
+    const isolate2 = createPagesApiHandler({
+      createNeonPersistenceOverride: () => neonPersistence,
+    });
+    const listRes = await invokePagesFunction(
+      isolate2,
+      '/api/workspace/tasks',
+      undefined,
+      neonEnv
+    );
+    const listJson = (await listRes.json()) as {
+      tasks: Array<{ title: string }>;
+    };
+    assert.equal(listJson.tasks[0]?.title, 'Neon HTTP Edge Task');
+  } finally {
+    sqlite.close();
+  }
+});
+
+test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Content-Type 415, and RATE_LIMIT_MAX_MUTATING_PER_MIN from env', async () => {
+  const handler = createPagesApiHandler();
+  const secEnv: CloudflarePagesEnv = {
+    API_AUTH_TOKEN: 'edge-token-xyz',
+    CORS_ALLOWED_ORIGIN: 'https://edge.example.com',
+    RATE_LIMIT_MAX_MUTATING_PER_MIN: '1',
+  };
+
+  const optRes = await invokePagesFunction(
+    handler,
+    '/api/config',
+    { method: 'OPTIONS' },
+    secEnv
+  );
+  assert.equal(optRes.status, 204);
+  assert.equal(
+    optRes.headers.get('access-control-allow-origin'),
+    'https://edge.example.com'
+  );
+
+  // Unauthenticated mutation -> 401
+  const unauthRes = await invokePagesFunction(
+    handler,
+    '/api/chats/4/mute',
+    { method: 'PATCH' },
+    secEnv
+  );
+  assert.equal(unauthRes.status, 401);
+  assert.equal(
+    ((await unauthRes.json()) as { code: string }).code,
+    'UNAUTHORIZED'
+  );
+
+  // Wrong Content-Type on body -> 415
+  const badContentType = await invokePagesFunction(
+    handler,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer edge-token-xyz',
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify({ title: 'Edge Task' }),
+    },
+    secEnv
+  );
+  assert.equal(badContentType.status, 415);
+
+  // Valid authenticated mutation #1 -> 201
+  const okMutation = await invokePagesFunction(
+    handler,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer edge-token-xyz',
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.7',
+      },
+      body: JSON.stringify({ title: 'Edge Protected Task' }),
+    },
+    secEnv
+  );
+  assert.equal(okMutation.status, 201);
+
+  // Mutation #2 from same IP exceeds RATE_LIMIT_MAX_MUTATING_PER_MIN=1 -> 429
+  const rateLimited = await invokePagesFunction(
+    handler,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer edge-token-xyz',
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.7',
+      },
+      body: JSON.stringify({ title: 'Edge Rate Limited Task' }),
+    },
+    secEnv
+  );
+  assert.equal(rateLimited.status, 429);
+  assert.equal(
+    ((await rateLimited.json()) as { code: string }).code,
+    'RATE_LIMITED'
+  );
+});
+
+
 

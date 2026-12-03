@@ -5,27 +5,62 @@ import {
   ProfileMode,
   ProfileScope,
 } from '../data/profileGenerator';
-import { WorkspaceTask } from './config';
+import {
+  WorkspaceTask,
+  WorkspaceTaskStatus,
+} from './config';
+
+export type WorkspaceTaskPriority = WorkspaceTask['priority'];
 
 export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; code: string };
 
 const DEFAULT_TIMEOUT_MS = 8000;
+let activeTimeoutMs = DEFAULT_TIMEOUT_MS;
+let activeAuthToken: string | null = null;
+
+export function setApiClientTimeoutMs(timeoutMs: number): void {
+  if (
+    typeof timeoutMs === 'number' &&
+    Number.isFinite(timeoutMs) &&
+    timeoutMs >= 500 &&
+    timeoutMs <= 60000
+  ) {
+    activeTimeoutMs = Math.trunc(timeoutMs);
+  }
+}
+
+export function getApiClientTimeoutMs(): number {
+  return activeTimeoutMs;
+}
+
+export function setApiAuthToken(token: string | null): void {
+  const trimmed = typeof token === 'string' ? token.trim() : '';
+  activeAuthToken = trimmed || null;
+}
+
+export function getApiAuthToken(): string | null {
+  return activeAuthToken;
+}
 
 async function requestJson<T>(
   url: string,
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), activeTimeoutMs);
 
   try {
+    const authHeaders: Record<string, string> = activeAuthToken
+      ? { Authorization: `Bearer ${activeAuthToken}` }
+      : {};
     const response = await fetch(url, {
       ...options,
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeaders,
         ...(options.headers ?? {}),
       },
     });
@@ -186,10 +221,14 @@ export function fetchWorkspaceTasks() {
   return requestJson<{ tasks: WorkspaceTask[] }>('/api/workspace/tasks');
 }
 
-export function createWorkspaceTask(title: string, linkedChatId?: number) {
+export function createWorkspaceTask(
+  title: string,
+  linkedChatId?: number,
+  details?: string
+) {
   return requestJson<{ task: WorkspaceTask }>('/api/workspace/tasks', {
     method: 'POST',
-    body: JSON.stringify({ title, linkedChatId }),
+    body: JSON.stringify({ title, linkedChatId, details }),
   });
 }
 
@@ -197,5 +236,32 @@ export function cycleWorkspaceTask(taskId: number) {
   return requestJson<{ task: WorkspaceTask }>(
     `/api/workspace/tasks/${taskId}`,
     { method: 'PATCH' }
+  );
+}
+
+export interface WorkspaceTaskUpdatePatch {
+  title?: string;
+  status?: WorkspaceTaskStatus;
+  priority?: WorkspaceTaskPriority;
+  details?: string | null;
+}
+
+export function updateWorkspaceTask(
+  taskId: number,
+  patch: WorkspaceTaskUpdatePatch
+) {
+  return requestJson<{ task: WorkspaceTask }>(
+    `/api/workspace/tasks/${taskId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export function deleteWorkspaceTask(taskId: number) {
+  return requestJson<{ deletedId: number; tasks: WorkspaceTask[] }>(
+    `/api/workspace/tasks/${taskId}`,
+    { method: 'DELETE' }
   );
 }

@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createDatabase, type Database } from 'db0';
-import neon from 'db0/connectors/neon';
+import { neon } from '@neondatabase/serverless';
+import { type Connector, createDatabase, type Database, type Primitive } from 'db0';
 import nodeSqlite from 'db0/connectors/node-sqlite';
-import postgresql, {
-  type ConnectorOptions as PostgresConnectorOptions,
-} from 'db0/connectors/postgresql';
+import pg from 'pg';
 import type { ApiStatePersistence, ApiStorageMode } from '../apiEngine';
 import { createSqlStateStore } from './sqlStateStore';
 
@@ -32,6 +30,30 @@ export interface ResolvedNodePersistence {
   dispose: () => Promise<void>;
 }
 
+export interface PgClientLike {
+  query: (sql: string, params?: unknown[]) => Promise<{ rows?: unknown[] }>;
+  release: () => void;
+}
+
+export interface PgPoolLike {
+  query: (sql: string, params?: unknown[]) => Promise<{ rows?: unknown[] }>;
+  connect: () => Promise<PgClientLike>;
+  end: () => Promise<void>;
+  on?: (event: 'error', listener: (err: Error) => void) => unknown;
+}
+
+export interface NodeNeonHttpQueryFn {
+  query: (
+    sql: string,
+    params?: unknown[]
+  ) => Promise<{ rows?: unknown[] } | unknown[]>;
+  transaction?: (
+    queriesOrFn: (txn: {
+      query: (sql: string, params?: unknown[]) => unknown;
+    }) => unknown[]
+  ) => Promise<unknown[]>;
+}
+
 const VALID_DRIVERS = new Set<string>([
   '',
   'auto',
@@ -43,19 +65,65 @@ const VALID_DRIVERS = new Set<string>([
   'neon',
 ]);
 
-function normalizePgSslOptions(
+/**
+ * Converts `db0` `?` placeholders outside single/double quotes into PostgreSQL `$1..$n` placeholders.
+ */
+export function normalizeNodePgParams(sql: string): string {
+  if (!sql.includes('?')) return sql;
+  let result = '';
+  let index = 0;
+  let paramIndex = 0;
+  while (index < sql.length) {
+    const ch = sql[index];
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      result += ch;
+      index++;
+      while (index < sql.length) {
+        const qch = sql[index];
+        result += qch;
+        index++;
+        if (qch === quote) {
+          if (sql[index] === quote) {
+            result += sql[index];
+            index++;
+          } else {
+            break;
+          }
+        }
+      }
+      continue;
+    }
+    if (ch === '?') {
+      paramIndex++;
+      result += `$${paramIndex}`;
+      index++;
+      continue;
+    }
+    result += ch;
+    index++;
+  }
+  return result;
+}
+
+function normalizePgPoolConfig(
   databaseUrl: string,
   pgSsl: string | boolean | undefined
-): PostgresConnectorOptions {
+): pg.PoolConfig {
+  const baseConfig: pg.PoolConfig = {
+    connectionString: databaseUrl,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 5_000,
+  };
+
   if (typeof pgSsl === 'boolean') {
-    return pgSsl
-      ? { connectionString: databaseUrl, ssl: true }
-      : { url: databaseUrl };
+    return pgSsl ? { ...baseConfig, ssl: true } : baseConfig;
   }
   const normalized = (pgSsl ?? '').trim().toLowerCase();
   if (normalized === 'no-verify') {
     return {
-      connectionString: databaseUrl,
+      ...baseConfig,
       ssl: { rejectUnauthorized: false },
     };
   }
@@ -65,11 +133,224 @@ function normalizePgSslOptions(
     normalized === 'require'
   ) {
     return {
-      connectionString: databaseUrl,
+      ...baseConfig,
       ssl: true,
     };
   }
-  return { url: databaseUrl };
+  return baseConfig;
+}
+
+/**
+ * Pooled `pg.Pool` connector for `db0`.
+ * Automatically reconnects dropped connections, swallows idle background socket errors,
+ * pins a single client across `BEGIN`..`COMMIT`/`ROLLBACK` transactions, and drains on `dispose()`.
+ */
+export function createPgPoolConnector(
+  config: pg.PoolConfig,
+  customPool?: PgPoolLike
+): Connector<PgPoolLike> {
+  let poolInstance: PgPoolLike | null = customPool ?? null;
+  let txClient: PgClientLike | null = null;
+
+  const getPool = (): PgPoolLike => {
+    if (!poolInstance) {
+      const created = new pg.Pool(config);
+      created.on('error', () => {
+        // Prevent idle client disconnect errors from crashing the Node process
+      });
+      poolInstance = created;
+    }
+    return poolInstance;
+  };
+
+  const releaseTxClient = () => {
+    if (txClient) {
+      const client = txClient;
+      txClient = null;
+      try {
+        client.release();
+      } catch {
+        // Ignore release errors on already-closed clients
+      }
+    }
+  };
+
+  const runQuery = async (
+    rawSql: string,
+    params: Primitive[] = []
+  ): Promise<unknown[]> => {
+    const normalizedSql = normalizeNodePgParams(rawSql);
+    const target = txClient ?? getPool();
+    const res = await target.query(normalizedSql, params);
+    return Array.isArray(res?.rows) ? res.rows : [];
+  };
+
+  return {
+    name: 'postgresql-pool',
+    dialect: 'postgresql',
+    capabilityOverrides: { transactions: true },
+    getInstance: () => getPool(),
+    async exec(rawSql: string) {
+      const upper = rawSql.trim().toUpperCase();
+      if (upper === 'BEGIN' || upper === 'BEGIN IMMEDIATE') {
+        if (!txClient) {
+          txClient = await getPool().connect();
+        }
+        try {
+          await txClient.query('BEGIN');
+        } catch (err) {
+          releaseTxClient();
+          throw err;
+        }
+        return { success: true };
+      }
+      if (upper === 'COMMIT') {
+        if (!txClient) return { success: true };
+        try {
+          await txClient.query('COMMIT');
+          return { success: true };
+        } finally {
+          releaseTxClient();
+        }
+      }
+      if (upper === 'ROLLBACK') {
+        if (!txClient) return { success: true };
+        try {
+          await txClient.query('ROLLBACK');
+          return { success: true };
+        } finally {
+          releaseTxClient();
+        }
+      }
+      await runQuery(rawSql, []);
+      return { success: true };
+    },
+    prepare(rawSql: string) {
+      const bindStatement = (boundParams: Primitive[]) => ({
+        bind: (...nextParams: Primitive[]) =>
+          bindStatement([...boundParams, ...nextParams]),
+        all: async () => runQuery(rawSql, boundParams),
+        run: async () => {
+          await runQuery(rawSql, boundParams);
+          return { success: true };
+        },
+        get: async () => {
+          const rows = await runQuery(rawSql, boundParams);
+          return rows[0];
+        },
+      });
+
+      return {
+        bind: (...params: Primitive[]) => bindStatement(params),
+        all: (...params: Primitive[]) => bindStatement(params).all(),
+        run: (...params: Primitive[]) => bindStatement(params).run(),
+        get: (...params: Primitive[]) => bindStatement(params).get(),
+      };
+    },
+    async dispose() {
+      releaseTxClient();
+      if (poolInstance) {
+        const activePool = poolInstance;
+        poolInstance = null;
+        await activePool.end();
+      }
+    },
+  };
+}
+
+/**
+ * Stateless HTTP `neon(databaseUrl, { fullResults: true })` connector for Node.js.
+ */
+export function createNodeNeonHttpConnector(
+  databaseUrl: string,
+  customSqlFn?: NodeNeonHttpQueryFn
+): Connector<NodeNeonHttpQueryFn> {
+  const sqlFn: NodeNeonHttpQueryFn =
+    customSqlFn ??
+    (neon(databaseUrl.trim(), {
+      fullResults: true,
+    }) as unknown as NodeNeonHttpQueryFn);
+
+  let inTransaction = false;
+  let pendingTxQueries: Array<{ sql: string; params: Primitive[] }> = [];
+
+  const extractRows = (res: { rows?: unknown[] } | unknown[]): unknown[] => {
+    if (Array.isArray(res)) return res;
+    return Array.isArray(res?.rows) ? res.rows : [];
+  };
+
+  return {
+    name: 'neon-http',
+    dialect: 'postgresql',
+    capabilityOverrides: { transactions: true },
+    getInstance: () => sqlFn,
+    async exec(rawSql: string) {
+      const upper = rawSql.trim().toUpperCase();
+      if (upper === 'BEGIN' || upper === 'BEGIN IMMEDIATE') {
+        inTransaction = true;
+        pendingTxQueries = [];
+        return { success: true };
+      }
+      if (upper === 'COMMIT') {
+        const queued = pendingTxQueries;
+        inTransaction = false;
+        pendingTxQueries = [];
+        if (queued.length === 0) return { success: true };
+        if (typeof sqlFn.transaction === 'function') {
+          await sqlFn.transaction((txn) =>
+            queued.map((q) => txn.query(q.sql, q.params))
+          );
+        } else {
+          for (const q of queued) {
+            await sqlFn.query(q.sql, q.params);
+          }
+        }
+        return { success: true };
+      }
+      if (upper === 'ROLLBACK') {
+        inTransaction = false;
+        pendingTxQueries = [];
+        return { success: true };
+      }
+      const normalizedSql = normalizeNodePgParams(rawSql);
+      if (inTransaction) {
+        pendingTxQueries.push({ sql: normalizedSql, params: [] });
+        return { success: true };
+      }
+      await sqlFn.query(normalizedSql, []);
+      return { success: true };
+    },
+    prepare(rawSql: string) {
+      const normalizedSql = normalizeNodePgParams(rawSql);
+      const bindStatement = (boundParams: Primitive[]) => ({
+        bind: (...nextParams: Primitive[]) =>
+          bindStatement([...boundParams, ...nextParams]),
+        all: async () =>
+          extractRows(await sqlFn.query(normalizedSql, boundParams)),
+        run: async () => {
+          if (inTransaction) {
+            pendingTxQueries.push({ sql: normalizedSql, params: boundParams });
+            return { success: true };
+          }
+          await sqlFn.query(normalizedSql, boundParams);
+          return { success: true };
+        },
+        get: async () => {
+          const rows = extractRows(
+            await sqlFn.query(normalizedSql, boundParams)
+          );
+          return rows[0];
+        },
+      });
+
+      return {
+        bind: (...params: Primitive[]) => bindStatement(params),
+        all: (...params: Primitive[]) => bindStatement(params).all(),
+        run: (...params: Primitive[]) => bindStatement(params).run(),
+        get: (...params: Primitive[]) => bindStatement(params).get(),
+      };
+    },
+  };
 }
 
 function createSqlitePersistence(sqlitePath: string): ResolvedNodePersistence {
@@ -107,7 +388,7 @@ function createPostgresPersistence(
   pgSsl: string | boolean | undefined
 ): ResolvedNodePersistence {
   const db = createDatabase(
-    postgresql(normalizePgSslOptions(databaseUrl, pgSsl))
+    createPgPoolConnector(normalizePgPoolConfig(databaseUrl, pgSsl))
   );
   return {
     driver: 'postgresql',
@@ -119,7 +400,7 @@ function createPostgresPersistence(
 }
 
 function createNeonPersistence(databaseUrl: string): ResolvedNodePersistence {
-  const db = createDatabase(neon({ url: databaseUrl }));
+  const db = createDatabase(createNodeNeonHttpConnector(databaseUrl));
   return {
     driver: 'neon',
     storageLabel: 'postgresql',
@@ -163,12 +444,22 @@ export function resolveNodePersistence(
     if (!databaseUrl) {
       throw new Error('DB_DRIVER=neon requires DATABASE_URL to be set.');
     }
+    if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+      throw new Error(
+        'Unsupported DATABASE_URL scheme. Expected postgresql:// or postgres:// connection URL.'
+      );
+    }
     return createNeonPersistence(databaseUrl);
   }
 
   if (rawDriver === 'postgresql' || rawDriver === 'postgres') {
     if (!databaseUrl) {
       throw new Error('DB_DRIVER=postgresql requires DATABASE_URL to be set.');
+    }
+    if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+      throw new Error(
+        'Unsupported DATABASE_URL scheme. Expected postgresql:// or postgres:// connection URL.'
+      );
     }
     return createPostgresPersistence(databaseUrl, pgSsl);
   }
@@ -198,3 +489,4 @@ export function resolveNodePersistence(
     dispose: async () => undefined,
   };
 }
+

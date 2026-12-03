@@ -1,5 +1,6 @@
 import type { Database } from 'db0';
 import {
+  APP_CONFIG_SCHEMA_VERSION,
   ENTRY_PAGE_IDS,
   GLOBAL_APP_CONFIG,
   PartialAppPagesConfig,
@@ -83,8 +84,30 @@ function toOptionalString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function isSupportedSchemaVersion(rawVersion: unknown): boolean {
+  if (rawVersion === undefined || rawVersion === null) return true;
+  const parsed = toSafePositiveInt(rawVersion);
+  return parsed !== null && parsed <= APP_CONFIG_SCHEMA_VERSION;
+}
+
 function resolvePageGroup(pageId: string): 'entry' | 'trg' {
   return VALID_ENTRY_PAGE_ID_SET.has(pageId) ? 'entry' : 'trg';
+}
+
+interface D1BatchCapableInstance {
+  prepare: (sql: string) => {
+    bind: (...values: unknown[]) => unknown;
+  };
+  batch: (statements: unknown[]) => Promise<unknown[]>;
+}
+
+function isD1BatchCapable(instance: unknown): instance is D1BatchCapableInstance {
+  return (
+    typeof instance === 'object' &&
+    instance !== null &&
+    typeof (instance as D1BatchCapableInstance).prepare === 'function' &&
+    typeof (instance as D1BatchCapableInstance).batch === 'function'
+  );
 }
 
 export interface SqlStateStoreOptions {
@@ -100,9 +123,8 @@ export function createSqlStateStore(
   db: Database,
   options: SqlStateStoreOptions = {}
 ): ApiStatePersistence {
-  const _dialect: SqlDialect =
+  const dialect: SqlDialect =
     options.dialect ?? (db.dialect === 'postgresql' ? 'postgresql' : 'sqlite');
-  void _dialect;
 
   let schemaReadyPromise: Promise<void> | null = null;
   let writeQueue: Promise<void> = Promise.resolve();
@@ -113,12 +135,28 @@ export function createSqlStateStore(
         for (const statement of SCHEMA_STATEMENTS) {
           await db.exec(statement);
         }
+        // Safe migration for pre-Phase 04 databases that created workspace_tasks before details TEXT existed
+        try {
+          await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
+        } catch {
+          // Column already exists (either from fresh CREATE TABLE or earlier migration)
+        }
       })().catch((err) => {
         schemaReadyPromise = null;
         throw err;
       });
     }
     return schemaReadyPromise;
+  }
+
+  async function ping(): Promise<boolean> {
+    try {
+      await ensureSchema();
+      const res = await db.sql`SELECT 1 AS ok`;
+      return Array.isArray(res?.rows) ? res.rows.length > 0 : true;
+    } catch {
+      return false;
+    }
   }
 
   async function load(): Promise<Partial<ApiEngineStateSnapshot> | null> {
@@ -137,7 +175,7 @@ export function createSqlStateStore(
         db.sql`SELECT page_id, schema_version, config_json FROM page_configs`,
         db.sql`SELECT id, name, avatar, fallback_avatar, last_msg, time, has_blue_dot, is_unread, is_muted, is_missed_call, chat_category, is_active FROM chats ORDER BY sort_order ASC, id ASC`,
         db.sql`SELECT id, chat_id, kind, date, time, text, sender FROM chat_messages ORDER BY chat_id ASC, id ASC`,
-        db.sql`SELECT id, title, linked_chat_id, status, priority FROM workspace_tasks ORDER BY sort_order ASC, id DESC`,
+        db.sql`SELECT id, title, details, linked_chat_id, status, priority FROM workspace_tasks ORDER BY sort_order ASC, id DESC`,
         db.sql`SELECT id, mode, scope, source_used, seed, updated_at FROM profile_state WHERE id = 1`,
       ]);
 
@@ -172,6 +210,9 @@ export function createSqlStateStore(
           ) {
             continue;
           }
+          if (!isSupportedSchemaVersion(row.schema_version)) {
+            continue;
+          }
           const parsed = safeJsonParseObject(row.value_json);
           if (parsed) {
             partialConfig[key] = parsed;
@@ -183,6 +224,9 @@ export function createSqlStateStore(
           for (const row of pageConfigRows) {
             const pageId = typeof row.page_id === 'string' ? row.page_id : '';
             if (!pageId) continue;
+            if (!isSupportedSchemaVersion(row.schema_version)) {
+              continue;
+            }
             const parsed = safeJsonParseObject(row.config_json);
             if (parsed) {
               pagesPatch[pageId] = parsed;
@@ -269,9 +313,14 @@ export function createSqlStateStore(
           const rawPriority =
             typeof row.priority === 'string' ? row.priority : 'normal';
           const linkedChatId = toSafePositiveInt(row.linked_chat_id) ?? undefined;
+          const details =
+            typeof row.details === 'string' && row.details.trim()
+              ? row.details
+              : undefined;
           hydratedTasks.push({
             id,
             title: row.title,
+            details,
             linkedChatId,
             status: VALID_TASK_STATUSES.has(rawStatus as WorkspaceTaskStatus)
               ? (rawStatus as WorkspaceTaskStatus)
@@ -317,8 +366,9 @@ export function createSqlStateStore(
     }
   }
 
-  async function writeSnapshot(snapshot: ApiEngineStateSnapshot): Promise<void> {
-    await ensureSchema();
+  async function executeSnapshotStatements(
+    snapshot: ApiEngineStateSnapshot
+  ): Promise<void> {
     const now = new Date().toISOString();
     const schemaVersion = snapshot.appConfig.schemaVersion ?? 1;
 
@@ -350,8 +400,12 @@ export function createSqlStateStore(
       `;
     }
 
+    const validChatIds: number[] = [];
     for (let index = 0; index < snapshot.chats.length; index++) {
       const chat = snapshot.chats[index];
+      const chatId = toSafePositiveInt(chat.id);
+      if (!chatId) continue;
+      validChatIds.push(chatId);
       const fallbackAvatar = chat.fallbackAvatar ?? null;
       const hasBlueDot = toIntFlag(chat.hasBlueDot);
       const isUnread = toIntFlag(chat.isUnread);
@@ -366,7 +420,7 @@ export function createSqlStateStore(
           chat_category, is_active, sort_order
         )
         VALUES (
-          ${chat.id}, ${chat.name}, ${chat.avatar}, ${fallbackAvatar}, ${chat.lastMsg}, ${chat.time},
+          ${chatId}, ${chat.name}, ${chat.avatar}, ${fallbackAvatar}, ${chat.lastMsg}, ${chat.time},
           ${hasBlueDot}, ${isUnread}, ${isMuted}, ${isMissedCall},
           ${chatCategory}, ${isActive}, ${index}
         )
@@ -386,15 +440,30 @@ export function createSqlStateStore(
       `;
     }
 
+    if (validChatIds.length === 0) {
+      await db.exec('DELETE FROM chats');
+    } else {
+      await db.exec(
+        `DELETE FROM chats WHERE id NOT IN (${validChatIds.join(', ')})`
+      );
+    }
+
+    const activeMessageChatIds: number[] = [];
     for (const [rawChatId, items] of Object.entries(snapshot.messagesByChatId)) {
       const chatId = toSafePositiveInt(Number(rawChatId));
       if (!chatId || !Array.isArray(items)) continue;
+      activeMessageChatIds.push(chatId);
+
+      const validItemIds: number[] = [];
       for (const item of items) {
+        const itemId = toSafePositiveInt(item.id);
+        if (!itemId) continue;
+        validItemIds.push(itemId);
         const msgText = item.text ?? null;
         const msgSender = item.sender ?? null;
         await db.sql`
           INSERT INTO chat_messages (id, chat_id, kind, date, time, text, sender)
-          VALUES (${item.id}, ${chatId}, ${item.kind}, ${item.date}, ${item.time}, ${msgText}, ${msgSender})
+          VALUES (${itemId}, ${chatId}, ${item.kind}, ${item.date}, ${item.time}, ${msgText}, ${msgSender})
           ON CONFLICT(chat_id, id) DO UPDATE SET
             kind = excluded.kind,
             date = excluded.date,
@@ -403,21 +472,51 @@ export function createSqlStateStore(
             sender = excluded.sender
         `;
       }
+
+      if (validItemIds.length === 0) {
+        await db.sql`DELETE FROM chat_messages WHERE chat_id = ${chatId}`;
+      } else {
+        await db.exec(
+          `DELETE FROM chat_messages WHERE chat_id = ${chatId} AND id NOT IN (${validItemIds.join(', ')})`
+        );
+      }
     }
 
+    if (activeMessageChatIds.length === 0) {
+      await db.exec('DELETE FROM chat_messages');
+    } else {
+      await db.exec(
+        `DELETE FROM chat_messages WHERE chat_id NOT IN (${activeMessageChatIds.join(', ')})`
+      );
+    }
+
+    const validTaskIds: number[] = [];
     for (let index = 0; index < snapshot.tasks.length; index++) {
       const task = snapshot.tasks[index];
+      const taskId = toSafePositiveInt(task.id);
+      if (!taskId) continue;
+      validTaskIds.push(taskId);
       const linkedChatId = task.linkedChatId ?? null;
+      const details = task.details ?? null;
       await db.sql`
-        INSERT INTO workspace_tasks (id, title, linked_chat_id, status, priority, sort_order)
-        VALUES (${task.id}, ${task.title}, ${linkedChatId}, ${task.status}, ${task.priority}, ${index})
+        INSERT INTO workspace_tasks (id, title, details, linked_chat_id, status, priority, sort_order)
+        VALUES (${taskId}, ${task.title}, ${details}, ${linkedChatId}, ${task.status}, ${task.priority}, ${index})
         ON CONFLICT(id) DO UPDATE SET
           title = excluded.title,
+          details = excluded.details,
           linked_chat_id = excluded.linked_chat_id,
           status = excluded.status,
           priority = excluded.priority,
           sort_order = excluded.sort_order
       `;
+    }
+
+    if (validTaskIds.length === 0) {
+      await db.exec('DELETE FROM workspace_tasks');
+    } else {
+      await db.exec(
+        `DELETE FROM workspace_tasks WHERE id NOT IN (${validTaskIds.join(', ')})`
+      );
     }
 
     const profile = snapshot.profileConfig;
@@ -433,17 +532,273 @@ export function createSqlStateStore(
     `;
   }
 
+  async function writeSnapshotWithD1Batch(
+    d1: D1BatchCapableInstance,
+    snapshot: ApiEngineStateSnapshot
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const schemaVersion = snapshot.appConfig.schemaVersion ?? 1;
+    const statements: unknown[] = [];
+
+    for (const key of APP_CONFIG_SECTION_KEYS) {
+      const valueJson = JSON.stringify(snapshot.appConfig[key]);
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO app_config (key, schema_version, value_json, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET
+               schema_version = excluded.schema_version,
+               value_json = excluded.value_json,
+               updated_at = excluded.updated_at`
+          )
+          .bind(key, schemaVersion, valueJson, now)
+      );
+    }
+
+    const pages = snapshot.appConfig.pages ?? {};
+    for (const [pageId, pageConfig] of Object.entries(pages)) {
+      if (!pageConfig || typeof pageConfig !== 'object') continue;
+      const pageGroup = resolvePageGroup(pageId);
+      const configJson = JSON.stringify(pageConfig);
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO page_configs (page_id, page_group, schema_version, config_json, updated_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(page_id) DO UPDATE SET
+               page_group = excluded.page_group,
+               schema_version = excluded.schema_version,
+               config_json = excluded.config_json,
+               updated_at = excluded.updated_at`
+          )
+          .bind(pageId, pageGroup, schemaVersion, configJson, now)
+      );
+    }
+
+    const validChatIds: number[] = [];
+    for (let index = 0; index < snapshot.chats.length; index++) {
+      const chat = snapshot.chats[index];
+      const chatId = toSafePositiveInt(chat.id);
+      if (!chatId) continue;
+      validChatIds.push(chatId);
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO chats (
+               id, name, avatar, fallback_avatar, last_msg, time,
+               has_blue_dot, is_unread, is_muted, is_missed_call,
+               chat_category, is_active, sort_order
+             )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               name = excluded.name,
+               avatar = excluded.avatar,
+               fallback_avatar = excluded.fallback_avatar,
+               last_msg = excluded.last_msg,
+               time = excluded.time,
+               has_blue_dot = excluded.has_blue_dot,
+               is_unread = excluded.is_unread,
+               is_muted = excluded.is_muted,
+               is_missed_call = excluded.is_missed_call,
+               chat_category = excluded.chat_category,
+               is_active = excluded.is_active,
+               sort_order = excluded.sort_order`
+          )
+          .bind(
+            chatId,
+            chat.name,
+            chat.avatar,
+            chat.fallbackAvatar ?? null,
+            chat.lastMsg,
+            chat.time,
+            toIntFlag(chat.hasBlueDot),
+            toIntFlag(chat.isUnread),
+            toIntFlag(chat.isMuted),
+            toIntFlag(chat.isMissedCall),
+            chat.chatCategory ?? 'direct',
+            toIntFlag(chat.isActive),
+            index
+          )
+      );
+    }
+
+    if (validChatIds.length === 0) {
+      statements.push(d1.prepare('DELETE FROM chats').bind());
+    } else {
+      statements.push(
+        d1
+          .prepare(`DELETE FROM chats WHERE id NOT IN (${validChatIds.join(', ')})`)
+          .bind()
+      );
+    }
+
+    const activeMessageChatIds: number[] = [];
+    for (const [rawChatId, items] of Object.entries(snapshot.messagesByChatId)) {
+      const chatId = toSafePositiveInt(Number(rawChatId));
+      if (!chatId || !Array.isArray(items)) continue;
+      activeMessageChatIds.push(chatId);
+      const validItemIds: number[] = [];
+
+      for (const item of items) {
+        const itemId = toSafePositiveInt(item.id);
+        if (!itemId) continue;
+        validItemIds.push(itemId);
+        statements.push(
+          d1
+            .prepare(
+              `INSERT INTO chat_messages (id, chat_id, kind, date, time, text, sender)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(chat_id, id) DO UPDATE SET
+                 kind = excluded.kind,
+                 date = excluded.date,
+                 time = excluded.time,
+                 text = excluded.text,
+                 sender = excluded.sender`
+            )
+            .bind(
+              itemId,
+              chatId,
+              item.kind,
+              item.date,
+              item.time,
+              item.text ?? null,
+              item.sender ?? null
+            )
+        );
+      }
+
+      if (validItemIds.length === 0) {
+        statements.push(
+          d1.prepare('DELETE FROM chat_messages WHERE chat_id = ?').bind(chatId)
+        );
+      } else {
+        statements.push(
+          d1
+            .prepare(
+              `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${validItemIds.join(', ')})`
+            )
+            .bind(chatId)
+        );
+      }
+    }
+
+    if (activeMessageChatIds.length === 0) {
+      statements.push(d1.prepare('DELETE FROM chat_messages').bind());
+    } else {
+      statements.push(
+        d1
+          .prepare(
+            `DELETE FROM chat_messages WHERE chat_id NOT IN (${activeMessageChatIds.join(', ')})`
+          )
+          .bind()
+      );
+    }
+
+    const validTaskIds: number[] = [];
+    for (let index = 0; index < snapshot.tasks.length; index++) {
+      const task = snapshot.tasks[index];
+      const taskId = toSafePositiveInt(task.id);
+      if (!taskId) continue;
+      validTaskIds.push(taskId);
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO workspace_tasks (id, title, details, linked_chat_id, status, priority, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               title = excluded.title,
+               details = excluded.details,
+               linked_chat_id = excluded.linked_chat_id,
+               status = excluded.status,
+               priority = excluded.priority,
+               sort_order = excluded.sort_order`
+          )
+          .bind(
+            taskId,
+            task.title,
+            task.details ?? null,
+            task.linkedChatId ?? null,
+            task.status,
+            task.priority,
+            index
+          )
+      );
+    }
+
+    if (validTaskIds.length === 0) {
+      statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
+    } else {
+      statements.push(
+        d1
+          .prepare(
+            `DELETE FROM workspace_tasks WHERE id NOT IN (${validTaskIds.join(', ')})`
+          )
+          .bind()
+      );
+    }
+
+    const profile = snapshot.profileConfig;
+    statements.push(
+      d1
+        .prepare(
+          `INSERT INTO profile_state (id, mode, scope, source_used, seed, updated_at)
+           VALUES (1, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             mode = excluded.mode,
+             scope = excluded.scope,
+             source_used = excluded.source_used,
+             seed = excluded.seed,
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          profile.mode,
+          profile.scope,
+          profile.sourceUsed,
+          profile.seed,
+          profile.updatedAt
+        )
+    );
+
+    await d1.batch(statements);
+  }
+
+  async function writeSnapshot(snapshot: ApiEngineStateSnapshot): Promise<void> {
+    await ensureSchema();
+
+    const instance = await Promise.resolve(db.getInstance?.()).catch(() => null);
+    if (isD1BatchCapable(instance)) {
+      await writeSnapshotWithD1Batch(instance, snapshot);
+      return;
+    }
+
+    const useSqlTransaction = db.capabilities?.transactions !== false;
+    const beginStmt = dialect === 'sqlite' ? 'BEGIN IMMEDIATE' : 'BEGIN';
+
+    if (useSqlTransaction) {
+      await db.exec(beginStmt);
+    }
+    try {
+      await executeSnapshotStatements(snapshot);
+      if (useSqlTransaction) {
+        await db.exec('COMMIT');
+      }
+    } catch (err) {
+      if (useSqlTransaction) {
+        await db.exec('ROLLBACK').catch(() => undefined);
+      }
+      throw err;
+    }
+  }
+
   async function save(snapshot: ApiEngineStateSnapshot): Promise<void> {
     const nextWrite = writeQueue.then(async () => {
-      try {
-        await writeSnapshot(snapshot);
-      } catch {
-        // Preserve successful API response if storage write temporarily fails
-      }
+      await writeSnapshot(snapshot);
     });
     writeQueue = nextWrite.catch(() => undefined);
     return nextWrite;
   }
 
-  return { load, save };
+  return { load, save, ping };
 }
+

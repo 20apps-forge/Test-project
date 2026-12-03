@@ -17,13 +17,16 @@ Used in `src/App.tsx` via `useReducer(workspaceReducer, undefined, createInitial
 - `entryPopup`: `{ isOpen: boolean; sourceTrigger: string | null; targetPageId: TrgPageId }` (closed by default; timed `ChatsEntryPopup` on `ChatsPage` triggers via `POPUP_CONFIG.autoShowDelayMs`)
 - `profileConfig`: `ProfileConfig` (`mode`, `scope`, `sourceUsed`, `seed`, `updatedAt`; defaults to `createDefaultProfileConfig()`, auto-randomized on boot when `profiles.randomizeOnReload` is `true`)
 
-### Reducer Actions (`workspaceReducer` — 28 Actions)
-- Navigation & Provider/Target control: `SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`
+### Reducer Actions (`workspaceReducer` — 29 Actions)
+- Navigation & Provider/Target control: `SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE` (also syncs `entryPopup.targetPageId`)
 - Entry Popup & Continue flow: `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`
 - Conversations & Messaging: `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`
 - Info & Errors: `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`
-- Workspace Tasks & Profiles: `SET_TASKS`, `UPDATE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`
+- Workspace Tasks & Profiles: `SET_TASKS`, `UPDATE_TASK`, `DELETE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`
 - Keyboard Escape: `HANDLE_ESCAPE`
+
+### Browser URL History Sync (`?view=&entry=&trg=&chat=`)
+- When `appConfig.routing.allowUrlOverride` is enabled, `src/App.tsx` synchronizes `activeView`, `activeEntryPageId`, `activeTrgPageId`, and `activeChatId` with `?view=...&entry=...&trg=...&chat=...` via `window.history.replaceState` and listens to `window.addEventListener('popstate', ...)` so browser reloads and Back/Forward navigation preserve the active page and selected conversation.
 
 ---
 

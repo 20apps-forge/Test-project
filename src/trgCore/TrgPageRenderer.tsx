@@ -18,7 +18,12 @@ export interface TrgPageRendererProps {
     typeof SUPPORT_TRG_PAGE_ID | typeof WINDOWS_LIGHT_TRG_PAGE_ID
   >;
   onSelectTrgPage: (id: TrgPageId) => void;
-  onSubmitTicket: (title: string, linkedChatId?: number) => void;
+  onSubmitTicket: (
+    title: string,
+    linkedChatId?: number,
+    details?: string
+  ) => Promise<boolean> | boolean | void;
+  onWindowsLightDecision?: (decision: 'allow' | 'deny') => void;
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
 }
@@ -38,6 +43,7 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
       return (
         <WindowsLightPage
           pageConfig={props.pagesConfig?.[WINDOWS_LIGHT_TRG_PAGE_ID]}
+          onDecision={props.onWindowsLightDecision}
           onBackToEntry={props.onBackToEntry}
           onOpenWorkspace={props.onOpenWorkspace}
         />

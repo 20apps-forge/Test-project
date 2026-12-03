@@ -18,14 +18,19 @@ import {
   applyChatProfiles,
   createWorkspaceTask,
   cycleWorkspaceTask,
+  deleteWorkspaceTask,
   fetchApiHealth,
   fetchAppConfig,
+  fetchChatMessages,
   fetchChats,
   fetchWorkspaceTasks,
   markChatRead,
   sendChatMessage,
+  setApiClientTimeoutMs,
   toggleChatMute,
   updateAppConfig,
+  updateWorkspaceTask,
+  WorkspaceTaskUpdatePatch,
 } from './core/apiClient';
 import {
   createInitialWorkspaceState,
@@ -68,6 +73,7 @@ interface UrlRoutingOverrides {
   entry?: ProviderEntryPageId;
   trg?: TrgRouteId;
   view?: AppConfigView;
+  chat?: number;
 }
 
 function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides {
@@ -79,6 +85,7 @@ function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides
   const rawEntry = params.get('entry');
   const rawTrg = params.get('trg');
   const rawView = params.get('view');
+  const rawChat = params.get('chat');
 
   if (isProviderEntryPageId(rawEntry)) {
     overrides.entry = rawEntry;
@@ -88,6 +95,12 @@ function readUrlRoutingOverrides(allowUrlOverride: boolean): UrlRoutingOverrides
   }
   if (isAppConfigView(rawView)) {
     overrides.view = rawView;
+  }
+  if (rawChat && /^\d+$/.test(rawChat)) {
+    const parsedChatId = Number(rawChat);
+    if (CHAT_LIST.some((c) => c.id === parsedChatId)) {
+      overrides.chat = parsedChatId;
+    }
   }
   return overrides;
 }
@@ -102,6 +115,7 @@ function createBootWorkspaceState() {
   const bootTrgPageId =
     urlOverrides.trg ?? GLOBAL_APP_CONFIG.routing.activeTrgPageId;
   const bootView = urlOverrides.view ?? GLOBAL_APP_CONFIG.routing.defaultView;
+  const bootChatId = urlOverrides.chat ?? GLOBAL_APP_CONFIG.site.defaultChatId;
 
   const { defaultMode, defaultScope, randomizeOnReload } =
     GLOBAL_APP_CONFIG.profiles;
@@ -110,6 +124,7 @@ function createBootWorkspaceState() {
     return {
       ...base,
       activeView: bootView,
+      activeChatId: bootChatId,
       activeEntryPageId: bootEntryPageId,
       activeTrgPageId: bootTrgPageId,
       entryPopup: {
@@ -124,6 +139,7 @@ function createBootWorkspaceState() {
   return {
     ...base,
     activeView: bootView,
+    activeChatId: bootChatId,
     activeEntryPageId: bootEntryPageId,
     activeTrgPageId: bootTrgPageId,
     entryPopup: {
@@ -183,6 +199,8 @@ export default function App() {
         ? resolveGlobalAppConfig(configRes.data.config, GLOBAL_APP_CONFIG)
         : resolveGlobalAppConfig(GLOBAL_APP_CONFIG);
 
+      setApiClientTimeoutMs(hydratedConfig.profiles.apiTimeoutMs);
+
       if (configRes.ok) {
         setAppConfig(hydratedConfig);
         const urlOverrides = readUrlRoutingOverrides(
@@ -231,7 +249,14 @@ export default function App() {
       }
 
       const serverConfig = chatsRes.ok ? chatsRes.data.profileConfig : undefined;
-      if (!hydratedConfig.profiles.randomizeOnReload) {
+      const hasPersistedServerProfiles =
+        Boolean(serverConfig && serverConfig.mode !== 'default') &&
+        Boolean(chatsRes.ok && chatsRes.data.chats.length > 0);
+
+      if (
+        !hydratedConfig.profiles.randomizeOnReload ||
+        hasPersistedServerProfiles
+      ) {
         if (chatsRes.ok && chatsRes.data.chats.length > 0) {
           dispatch({ type: 'SET_CHATS', chats: chatsRes.data.chats });
         }
@@ -241,7 +266,7 @@ export default function App() {
         return;
       }
 
-      // Every page load/reload automatically generates a fresh random USA Girls batch
+      // Only generate a random USA Girls batch on reload when randomizeOnReload is explicitly enabled and no server profile batch is persisted yet
       const reloadMode: ProfileMode =
         serverConfig?.mode === 'builtin'
           ? 'builtin'
@@ -288,6 +313,60 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Synchronize activeView, activeEntryPageId, activeTrgPageId, and activeChatId with browser URL history
+  useEffect(() => {
+    if (
+      !appConfig.routing.allowUrlOverride ||
+      typeof window === 'undefined' ||
+      typeof window.history?.replaceState !== 'function'
+    ) {
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    params.set('view', state.activeView);
+    params.set('entry', state.activeEntryPageId);
+    params.set('trg', state.activeTrgPageId);
+    params.set('chat', String(state.activeChatId));
+
+    const nextSearch = `?${params.toString()}`;
+    if (window.location.search !== nextSearch) {
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [
+    appConfig.routing.allowUrlOverride,
+    state.activeView,
+    state.activeEntryPageId,
+    state.activeTrgPageId,
+    state.activeChatId,
+  ]);
+
+  useEffect(() => {
+    if (!appConfig.routing.allowUrlOverride || typeof window === 'undefined') {
+      return;
+    }
+
+    const handlePopState = () => {
+      const overrides = readUrlRoutingOverrides(true);
+      if (overrides.entry) {
+        dispatch({ type: 'SET_ENTRY_PAGE', entryPageId: overrides.entry });
+      }
+      if (overrides.trg) {
+        dispatch({ type: 'SET_TRG_PAGE', trgPageId: overrides.trg });
+      }
+      if (overrides.chat) {
+        dispatch({ type: 'SELECT_CHAT', chatId: overrides.chat });
+      }
+      if (overrides.view) {
+        dispatch({ type: 'SET_VIEW', view: overrides.view });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [appConfig.routing.allowUrlOverride]);
+
   useEffect(() => {
     if (
       !appConfig.routing.autoTrgRouting ||
@@ -333,9 +412,21 @@ export default function App() {
 
   const handleSelectChat = async (chatId: number) => {
     dispatch({ type: 'SELECT_CHAT', chatId });
-    const res = await markChatRead(chatId);
-    if (res.ok) {
-      dispatch({ type: 'UPDATE_CHAT', chat: res.data.chat });
+    const [readRes, messagesRes] = await Promise.all([
+      markChatRead(chatId),
+      fetchChatMessages(chatId),
+    ]);
+    if (readRes.ok) {
+      dispatch({ type: 'UPDATE_CHAT', chat: readRes.data.chat });
+    }
+    if (messagesRes.ok) {
+      dispatch({
+        type: 'SET_THREADS',
+        threadsByChatId: {
+          ...state.threadsByChatId,
+          [chatId]: messagesRes.data.items,
+        },
+      });
     }
   };
 
@@ -363,24 +454,84 @@ export default function App() {
     const res = await toggleChatMute(chatId);
     if (res.ok) {
       dispatch({ type: 'UPDATE_CHAT', chat: res.data.chat });
-    }
-  };
-
-  const handleAddTask = async (title: string, linkedChatId?: number) => {
-    const res = await createWorkspaceTask(title, linkedChatId);
-    if (res.ok) {
-      dispatch({ type: 'UPDATE_TASK', task: res.data.task });
       return;
     }
-    dispatch({ type: 'ADD_TASK', title, linkedChatId });
+    // Rollback optimistic mute toggle on API error
+    dispatch({ type: 'TOGGLE_MUTE_CHAT', chatId });
+    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+  };
+
+  const handleAddTask = async (
+    title: string,
+    linkedChatId?: number,
+    details?: string
+  ): Promise<boolean> => {
+    const res = await createWorkspaceTask(title, linkedChatId, details);
+    if (res.ok) {
+      dispatch({ type: 'UPDATE_TASK', task: res.data.task });
+      return true;
+    }
+    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+    return false;
   };
 
   const handleCycleTaskStatus = async (taskId: number) => {
+    const previousTask = state.tasks.find((t) => t.id === taskId);
     dispatch({ type: 'CYCLE_TASK_STATUS', taskId });
     const res = await cycleWorkspaceTask(taskId);
     if (res.ok) {
       dispatch({ type: 'UPDATE_TASK', task: res.data.task });
+      return;
     }
+    // Rollback optimistic task status cycle on API error
+    if (previousTask) {
+      dispatch({ type: 'UPDATE_TASK', task: previousTask });
+    }
+    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+  };
+
+  const handleUpdateTask = async (
+    taskId: number,
+    patch: WorkspaceTaskUpdatePatch
+  ): Promise<boolean> => {
+    const previousTask = state.tasks.find((t) => t.id === taskId);
+    if (previousTask) {
+      const optimisticTask = {
+        ...previousTask,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+        ...(patch.details !== undefined
+          ? { details: patch.details ?? undefined }
+          : {}),
+      };
+      dispatch({ type: 'UPDATE_TASK', task: optimisticTask });
+    }
+    const res = await updateWorkspaceTask(taskId, patch);
+    if (res.ok) {
+      dispatch({ type: 'UPDATE_TASK', task: res.data.task });
+      return true;
+    }
+    if (previousTask) {
+      dispatch({ type: 'UPDATE_TASK', task: previousTask });
+    }
+    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+    return false;
+  };
+
+  const handleDeleteTask = async (taskId: number): Promise<boolean> => {
+    const previousTask = state.tasks.find((t) => t.id === taskId);
+    dispatch({ type: 'DELETE_TASK', taskId });
+    const res = await deleteWorkspaceTask(taskId);
+    if (res.ok) {
+      dispatch({ type: 'SET_TASKS', tasks: res.data.tasks });
+      return true;
+    }
+    if (previousTask) {
+      dispatch({ type: 'UPDATE_TASK', task: previousTask });
+    }
+    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+    return false;
   };
 
   const handleApplyProfiles = async (input: {
@@ -470,6 +621,7 @@ export default function App() {
     if (res.ok) {
       const resolved = resolveGlobalAppConfig(res.data.config, GLOBAL_APP_CONFIG);
       setAppConfig(resolved);
+      setApiClientTimeoutMs(resolved.profiles.apiTimeoutMs);
       if (patch.routing?.activeEntryPageId) {
         dispatch({
           type: 'SET_ENTRY_PAGE',
@@ -512,6 +664,7 @@ export default function App() {
             activeView={state.activeView}
             activeTopTab={state.activeTopTab}
             searchQuery={state.searchQuery}
+            notificationsCount={state.chats.filter((c) => c.isUnread).length}
             config={appConfig.pages[ENTRY_PAGE_IDS.chats].topNav}
             onSearchChange={(query) =>
               dispatch({ type: 'SET_SEARCH_QUERY', query })
@@ -523,6 +676,13 @@ export default function App() {
                 view: state.activeView === 'chats' ? 'workspace' : 'chats',
               })
             }
+            onNotificationsClick={() => {
+              dispatch({ type: 'SET_VIEW', view: 'chats' });
+              dispatch({
+                type: 'SET_FILTER',
+                filter: state.activeFilter === 'Unread' ? 'All' : 'Unread',
+              });
+            }}
             onAccountProfileClick={() => {
               const resolvedTrgId = resolveTargetByTrigger(
                 'account-help',
@@ -551,6 +711,8 @@ export default function App() {
           activeTrgPageId={state.activeTrgPageId}
           onAddTask={handleAddTask}
           onCycleTaskStatus={handleCycleTaskStatus}
+          onUpdateTask={handleUpdateTask}
+          onDeleteTask={handleDeleteTask}
           onOpenChat={handleSelectChat}
           onBackToChats={() => dispatch({ type: 'SET_VIEW', view: 'chats' })}
           onSelectEntryPage={(entryPageId) =>
@@ -595,6 +757,12 @@ export default function App() {
             dispatch({ type: 'SET_TRG_PAGE', trgPageId })
           }
           onSubmitTicket={handleAddTask}
+          onWindowsLightDecision={(decision) => {
+            void handleAddTask(
+              `[Windows Light] User ${decision === 'allow' ? 'confirmed' : 'declined'} notice prompt`,
+              activeChat?.id
+            );
+          }}
           onBackToEntry={() => dispatch({ type: 'SET_VIEW', view: 'chats' })}
           onOpenWorkspace={() =>
             dispatch({ type: 'SET_VIEW', view: 'workspace' })
@@ -615,6 +783,7 @@ export default function App() {
           inChatSearchQuery={state.inChatSearchQuery}
           errorBanner={state.errorBanner}
           popupConfig={appConfig.popup}
+          disableAutoPopup={appConfig.routing.autoTrgRouting}
           pagesConfig={appConfig.pages}
           onSelectChat={handleSelectChat}
           onBackToList={() =>

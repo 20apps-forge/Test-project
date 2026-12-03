@@ -18,6 +18,7 @@ export const WINDOWS_LIGHT_TRG_PAGE_ID = TRG_PAGE_IDS.windowsLight;
 export interface WindowsLightPageProps {
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
+  onDecision?: (decision: 'allow' | 'deny') => void;
   pageConfig?: WindowsLightPageConfig;
 }
 
@@ -32,6 +33,7 @@ const LOCAL_BG_MODULES: Record<string, string> =
 export function WindowsLightPage({
   onBackToEntry,
   onOpenWorkspace,
+  onDecision,
   pageConfig = WINDOWS_LIGHT_PAGE_CONFIG,
 }: WindowsLightPageProps) {
   const [isTopBannerOpen, setIsTopBannerOpen] = useState(true);
@@ -84,9 +86,11 @@ export function WindowsLightPage({
               config={pageConfig.mainDialogPopup}
               onDeny={() => {
                 setActionFeedback(pageConfig.mainDialogPopup.denyFeedback);
+                onDecision?.('deny');
               }}
               onAllow={() => {
                 setActionFeedback(pageConfig.mainDialogPopup.allowFeedback);
+                onDecision?.('allow');
               }}
               onClose={() => setIsMainDialogOpen(false)}
             />

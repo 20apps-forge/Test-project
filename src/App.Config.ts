@@ -191,7 +191,7 @@ export const POPUP_CONFIG: PopupConfig = {
 export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
   defaultMode: 'auto',
   defaultScope: 'all',
-  randomizeOnReload: true,
+  randomizeOnReload: false,
   apiTimeoutMs: 3000,
 };
 

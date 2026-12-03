@@ -90,7 +90,8 @@ export type WorkspaceAction =
   | { type: 'SET_ERROR_BANNER'; message: string | null }
   | { type: 'SET_TASKS'; tasks: WorkspaceTask[] }
   | { type: 'UPDATE_TASK'; task: WorkspaceTask }
-  | { type: 'ADD_TASK'; title: string; linkedChatId?: number }
+  | { type: 'DELETE_TASK'; taskId: number }
+  | { type: 'ADD_TASK'; title: string; linkedChatId?: number; details?: string }
   | { type: 'CYCLE_TASK_STATUS'; taskId: number }
   | { type: 'SET_PROFILE_CONFIG'; profileConfig: ProfileConfig }
   | { type: 'HANDLE_ESCAPE' };
@@ -146,11 +147,17 @@ export function workspaceReducer(
         ...state,
         activeEntryPageId: resolveEntryPageId(action.entryPageId),
       };
-    case 'SET_TRG_PAGE':
+    case 'SET_TRG_PAGE': {
+      const resolvedTrgId = resolveTargetPage(action.trgPageId).id;
       return {
         ...state,
-        activeTrgPageId: resolveTargetPage(action.trgPageId).id,
+        activeTrgPageId: resolvedTrgId,
+        entryPopup: {
+          ...state.entryPopup,
+          targetPageId: resolvedTrgId,
+        },
       };
+    }
     case 'OPEN_ENTRY_POPUP': {
       const targetPageId =
         action.trgPageId ??
@@ -282,16 +289,26 @@ export function workspaceReducer(
           : [action.task, ...state.tasks],
       };
     }
+    case 'DELETE_TASK':
+      return {
+        ...state,
+        tasks: state.tasks.filter((t) => t.id !== action.taskId),
+      };
     case 'ADD_TASK': {
       const trimmedTitle = action.title.trim();
       if (!trimmedTitle) {
         return state;
       }
+      const trimmedDetails =
+        typeof action.details === 'string' && action.details.trim()
+          ? action.details.trim()
+          : undefined;
       const nextId =
         state.tasks.reduce((max, task) => Math.max(max, task.id), 0) + 1;
       const nextTask: WorkspaceTask = {
         id: nextId,
         title: trimmedTitle,
+        details: trimmedDetails,
         linkedChatId: action.linkedChatId,
         status: 'pending',
         priority: 'normal',

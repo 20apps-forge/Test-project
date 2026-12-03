@@ -32,9 +32,14 @@ test('workspaceReducer adds valid tasks, rejects blank tasks, and cycles statuse
     type: 'ADD_TASK',
     title: 'Reply to Hesham',
     linkedChatId: 1,
+    details: '  Customer requested call-back regarding invoice #42  ',
   });
   assert.equal(afterAdd.tasks.length, 4);
   assert.equal(afterAdd.tasks[0]?.title, 'Reply to Hesham');
+  assert.equal(
+    afterAdd.tasks[0]?.details,
+    'Customer requested call-back regarding invoice #42'
+  );
   assert.equal(afterAdd.tasks[0]?.status, 'pending');
 
   const afterCycle = workspaceReducer(afterAdd, {
@@ -42,6 +47,12 @@ test('workspaceReducer adds valid tasks, rejects blank tasks, and cycles statuse
     taskId: afterAdd.tasks[0].id,
   });
   assert.equal(afterCycle.tasks[0]?.status, 'in_progress');
+
+  const afterDelete = workspaceReducer(afterCycle, {
+    type: 'DELETE_TASK',
+    taskId: afterCycle.tasks[0].id,
+  });
+  assert.equal(afterDelete.tasks.length, 3);
 });
 
 test('workspaceReducer handles message append, mute toggle, accordions, and reset filters', () => {
@@ -112,6 +123,13 @@ test('workspaceReducer manages entry provider routing, popup continue, and suppo
     entryPageId: 'instagram-direct',
   });
   assert.equal(state.activeEntryPageId, 'instagram-direct');
+
+  state = workspaceReducer(state, {
+    type: 'SET_TRG_PAGE',
+    trgPageId: 'support-privacy',
+  });
+  assert.equal(state.activeTrgPageId, 'support-privacy');
+  assert.equal(state.entryPopup.targetPageId, 'support-privacy');
 
   state = workspaceReducer(state, {
     type: 'OPEN_ENTRY_POPUP',

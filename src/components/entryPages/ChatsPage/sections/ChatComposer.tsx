@@ -1,4 +1,4 @@
-import { FormEvent } from 'react';
+import { FormEvent, useRef } from 'react';
 import { SendHorizontal, ThumbsUp } from 'lucide-react';
 import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { IconButton } from '../ui';
@@ -18,7 +18,17 @@ export function ChatComposer({
   onSendMessage,
   onSendLike,
 }: ChatComposerProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const hasDraft = messageDraft.trim().length > 0;
+
+  const appendDraftToken = (token: string) => {
+    const prefix =
+      messageDraft.length > 0 && !messageDraft.endsWith(' ')
+        ? `${messageDraft} `
+        : messageDraft;
+    onMessageDraftChange(`${prefix}${token}`);
+    inputRef.current?.focus();
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -37,6 +47,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Send a voice clip"
+          onClick={() => appendDraftToken('[🎤 Voice clip]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
           <svg
@@ -52,6 +63,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Attach a photo or video"
+          onClick={() => appendDraftToken('[📷 Photo]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
           <svg
@@ -67,6 +79,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Choose a sticker"
+          onClick={() => appendDraftToken('[✨ Sticker]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
           <svg
@@ -81,6 +94,7 @@ export function ChatComposer({
         <button
           type="button"
           aria-label="Choose a GIF"
+          onClick={() => appendDraftToken('[🎬 GIF]')}
           className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] flex items-center justify-center cursor-pointer transition-colors"
         >
           <span className="font-semibold text-[10px] xl:text-[11px] bg-[#0084ff] text-white rounded-[5px] px-1.5 py-[2px] leading-none tracking-tight">
@@ -91,6 +105,7 @@ export function ChatComposer({
 
       <div className="flex-1 bg-fb-bg hover:bg-[#e8eaed]/80 focus-within:bg-fb-bg focus-within:ring-1 focus-within:ring-blue-200/80 rounded-full flex items-center h-9 xl:h-10 pl-3.5 pr-1.5 relative min-w-0 transition-colors">
         <input
+          ref={inputRef}
           type="text"
           value={messageDraft}
           onChange={(e) => onMessageDraftChange(e.target.value)}
@@ -101,6 +116,7 @@ export function ChatComposer({
         <button
           type="button"
           aria-label="Choose an emoji"
+          onClick={() => appendDraftToken('😊')}
           className="w-7 h-7 rounded-full hover:bg-gray-200/70 text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 ml-1 transition-colors"
         >
           <svg

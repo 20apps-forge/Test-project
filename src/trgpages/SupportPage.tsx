@@ -16,6 +16,7 @@ import {
   TrgPageId,
 } from '../trgCore/trgRouting';
 import { TRG_PAGE_IDS } from '../App.Config';
+import { SupportTrgPopup } from '../components/trgpages/SupportPage/trgPopup';
 import { Card, PillTab } from '../components/trgpages/SupportPage/ui';
 import {
   SUPPORT_PAGE_CONFIG,
@@ -29,7 +30,11 @@ export interface SupportPageProps {
   activeChat: ChatItem | null;
   entryProviderLabel: string;
   onSelectTrgPage: (id: TrgPageId) => void;
-  onSubmitTicket: (title: string, linkedChatId?: number) => void;
+  onSubmitTicket: (
+    title: string,
+    linkedChatId?: number,
+    details?: string
+  ) => Promise<boolean> | boolean | void;
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
   pageConfig?: SupportPageConfig;
@@ -59,18 +64,36 @@ export function SupportPage({
   const [details, setDetails] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
+  const [isConfirmPopupOpen, setIsConfirmPopupOpen] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = subject.trim();
     if (!trimmed) {
       setErrorMsg(pageConfig.form.emptySubjectError);
       return;
     }
+    const trimmedDetails = details.trim();
+    if (trimmedDetails.length > 2000) {
+      setErrorMsg('Support request details must be 2000 characters or fewer.');
+      return;
+    }
     setErrorMsg('');
     const ticketTitle = `[Support: ${targetRouteMeta.category}] ${trimmed}`;
-    onSubmitTicket(ticketTitle, activeChat?.id);
+    const result = await onSubmitTicket(
+      ticketTitle,
+      activeChat?.id,
+      trimmedDetails || undefined
+    );
+    if (result === false) {
+      setSubmittedTitle(null);
+      setErrorMsg(
+        'Unable to submit support ticket. Please verify server connectivity and try again.'
+      );
+      return;
+    }
     setSubmittedTitle(ticketTitle);
+    setIsConfirmPopupOpen(true);
     setSubject('');
     setDetails('');
   };
@@ -232,6 +255,16 @@ export function SupportPage({
           </form>
         </Card>
       </div>
+      <SupportTrgPopup
+        isOpen={isConfirmPopupOpen}
+        popupId="ticket-confirm"
+        trgPopupsConfig={pageConfig.trgPopups}
+        onConfirm={() => {
+          setIsConfirmPopupOpen(false);
+          onOpenWorkspace();
+        }}
+        onClose={() => setIsConfirmPopupOpen(false)}
+      />
     </main>
   );
 }

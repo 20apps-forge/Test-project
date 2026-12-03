@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 export interface AvatarProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   size?: AvatarSize;
   isOnline?: boolean;
   className?: string;
   imgClassName?: string;
 }
+
+type AvatarStage = 'primary' | 'fallback' | 'initials';
 
 const SIZE_CLASSES: Record<AvatarSize, string> = {
   xs: 'w-7 h-7 text-[10px]',
@@ -28,23 +31,55 @@ export function getAvatarInitials(name: string): string {
 
 export function Avatar({
   src,
+  fallbackSrc,
   alt,
   size = 'md',
   isOnline = false,
   className = '',
   imgClassName = '',
 }: AvatarProps) {
-  const [hasError, setHasError] = useState(false);
+  const assetKey = `${src}::${fallbackSrc ?? ''}`;
+  const [stageState, setStageState] = useState<{
+    key: string;
+    stage: AvatarStage;
+  }>({ key: assetKey, stage: 'primary' });
 
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
+  const stage: AvatarStage =
+    stageState.key === assetKey ? stageState.stage : 'primary';
+
+  const effectiveStage: AvatarStage =
+    stage === 'primary' && !src
+      ? fallbackSrc
+        ? 'fallback'
+        : 'initials'
+      : stage === 'fallback' && !fallbackSrc
+        ? 'initials'
+        : stage;
+
+  const resolvedSrc =
+    effectiveStage === 'primary'
+      ? src
+      : effectiveStage === 'fallback'
+        ? fallbackSrc ?? ''
+        : '';
+
+  const handleImgError = () => {
+    if (
+      effectiveStage === 'primary' &&
+      fallbackSrc &&
+      fallbackSrc !== src
+    ) {
+      setStageState({ key: assetKey, stage: 'fallback' });
+      return;
+    }
+    setStageState({ key: assetKey, stage: 'initials' });
+  };
 
   const sizeClass = SIZE_CLASSES[size];
 
   return (
     <div className={`relative flex-shrink-0 ${sizeClass} ${className}`.trim()}>
-      {hasError || !src ? (
+      {effectiveStage === 'initials' || !resolvedSrc ? (
         <div
           role="img"
           aria-label={alt}
@@ -54,9 +89,9 @@ export function Avatar({
         </div>
       ) : (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
-          onError={() => setHasError(true)}
+          onError={handleImgError}
           className={`w-full h-full rounded-full object-cover ${imgClassName}`.trim()}
         />
       )}

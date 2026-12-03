@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 08 Frozen — Ready For Next Update`  
-**Completed Phases:** `Baseline 01–08 + Entry/Runner/Target + App.Config + USA Girls + Cloudflare (4/4) + Developer Docs + Page Config (4/4) + DATABASE-UPDATE (4/4)`  
-**Remaining Phases:** `0` (*All Tracked Phases Complete*)  
-**Next Scheduled Phase:** *None (Continue Safely From `notes/BASELINE/08_DATABASE_VERIFIED_BASELINE_FREEZE.md`)*
+**Current Active Stage:** `PRODUCTION-READY-UPDATE Completed (6 / 6) — Baseline 10 Frozen`  
+**Completed Phases:** `Baseline 01–10 + Entry/Runner/Target + App.Config + USA Girls + Cloudflare (4/4) + Developer Docs + Page Config (4/4) + DATABASE-UPDATE (4/4) + PRODUCTION-READY-UPDATE (6/6)`  
+**Remaining Phases:** `0` (`All 6 / 6 phases of PRODUCTION-READY-UPDATE completed`)  
+**Active Authoritative Baseline:** [`BASELINE/10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md`](./BASELINE/10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md)
 
 ---
 
@@ -17,11 +17,38 @@
 | Phase 03 | Node.js Full-Stack Server (`server.ts` + Express API) | **Completed** | Yes | `test: 8/8`, `lint: OK`, `build: OK`, `API + browser OK` |
 | Phase 04 | Data & Filter BugFixes + Per-Chat Timeline | **Completed** | Yes | `test: 10/10`, `lint: OK`, `build: OK`, `browser OK` |
 | Phase 05 | Interactive Controls, Task/Workspace & Error Resilience | **Completed** | Yes | `test: 12/12`, `lint: OK`, `build: OK`, `desktop + mobile OK` |
-| Phase 06 | Production Hardening & End-to-End Browser Verification | **Completed** | Yes | `test: 12/12`, `lint: OK`, `prod build + server OK`, `E2E OK` |
+| Phase 06 | Production Hardening & End-to-End Browser Verification | **Completed** | Yes | `test: 65/65`, `lint: OK`, `prod build + server OK`, `E2E OK` |
 
 ---
 
 ## Detailed Execution Records
+
+### `PRODUCTION-READY-UPDATE` — Phase 06: Root HTML Meta, Express Static Cache-Control & Full Forensic Documentation Parity Sign-Off (Completed) (2026-12-03T13:58:00-08:00)
+- **Strict Scope Lock Verified (`F-17`, `F-18`):** Modified only `/index.html`, `/metadata.json`, `/server.ts`, `/server.test.ts`, `/README.md`, `/docs/api/{http-and-edge-api,functions}.md`, `/project/architecture/{server-and-api,state-and-routing}.md`, `/project/changelog/phase-and-update-logs.md`, and `/notes/**` (including freezing `/notes/BASELINE/10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md`). Zero edits to `src/**`, `functions/**`, `package.json`, or `wrangler.toml`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`65/65` passing across `13` suites), `npm run cf:build` (`vite build` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks), and `bun audit` (`0` vulnerabilities across `308` packages).
+
+### `PRODUCTION-READY-UPDATE` — Phase 05: Browser URL History Sync, Unified Boot/Timers, `windowsLight` Telemetry & Complete `WorkspacePage` CRUD (Completed) (2026-12-03T13:52:00-08:00)
+- **Strict Scope Lock Verified (`F-15`, `F-16`):** Modified only `/src/core/{apiEngine,apiClient,workspaceStore}.ts`, `/src/App.tsx`, `/src/entryPages/{ChatsPage,WorkspacePage}.tsx`, `/src/trgpages/windowsLight.tsx`, `/src/trgCore/TrgPageRenderer.tsx`, `/src/runner/entryRouting.tsx`, `/src/core/workspaceStore.test.ts`, and `/server.test.ts`. Zero edits to `server.ts`, `functions/api/*`, `src/entryPages/InstagramEntryPage.tsx`, `src/trgpages/SupportPage.tsx`, `package.json`, or `wrangler.toml`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`64/64` passing across `13` suites, `3985.84ms`), and `npm run cf:build` (`vite build` `559ms` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks).
+
+### `PRODUCTION-READY-UPDATE` — Phase 04: Interactive UI Control Wiring, Instagram Parity, Popup Mounting & Support Ticket `details` / Error Sync (Completed) (2026-12-03T13:41:00-08:00)
+- **Strict Scope Lock Verified (`F-11`, `F-12`, `F-13`, `F-14`):** Modified only `/src/core/{config,workspaceStore,apiEngine,apiClient}.ts`, `/src/core/db/{schema,sqlStateStore}.ts`, `/src/components/entryPages/ChatsPage/layout/TopNav.tsx`, `/src/components/entryPages/ChatsPage/sections/{ChatSidebar,ChatArea,ChatInfoPanel,ChatComposer}.tsx`, `/src/components/entryPages/InstagramEntryPage/ui/Avatar.tsx`, `/src/entryPages/{ChatsPage,InstagramEntryPage,WorkspacePage}.tsx`, `/src/runner/entryRouting.tsx`, `/src/trgpages/SupportPage.tsx`, `/src/trgCore/TrgPageRenderer.tsx`, `/src/App.tsx`, `/src/core/workspaceStore.test.ts`, `/src/core/db/sqlStateStore.test.ts`, and `/server.test.ts`. Zero edits to `server.ts`, `functions/api/*`, `src/trgpages/windowsLight.tsx`, `src/App.Config.ts`, `package.json`, or `wrangler.toml`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`64/64` passing across `13` suites, `3757.33ms`), and `npm run cf:build` (`vite build` `491ms` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks).
+
+### `PRODUCTION-READY-UPDATE` — Phase 03: Optional API Auth Guard, Express Security/Shutdown/CORS Hardening & Reload Profile Protection (Completed) (2026-12-03T13:26:00-08:00)
+- **Strict Scope Lock Verified (`F-08`, `F-09`, `F-10`):** Modified only `/src/core/apiEngine.ts` (optional `apiAuthToken` `401 UNAUTHORIZED` guard, `corsOrigin` `Access-Control-Allow-Origin` headers, `Content-Type: application/json` `415 UNSUPPORTED_MEDIA_TYPE` check, and per-IP sliding-window mutating rate limiter `429 RATE_LIMITED`), `/server.ts` (`trust proxy`, `nosniff`/`SAMEORIGIN`/`Referrer-Policy` headers, client IP forwarding, dead `SyntaxError` branch cleanup, and `SIGINT`/`SIGTERM` awaited DB shutdown), `/functions/api/[[path]].ts` (`API_AUTH_TOKEN`, `CORS_ALLOWED_ORIGIN`, `RATE_LIMIT_MAX_MUTATING_PER_MIN` env support), `/src/core/apiClient.ts` (`setApiClientTimeoutMs`, `setApiAuthToken`), `/src/App.Config.ts` (`randomizeOnReload: false`), `/src/App.tsx` (reload profile preservation + dynamic timeout sync), `/.env.example`, `/wrangler.toml`, `/src/App.Config.test.ts`, `/server.test.ts`, and `/functions/api/cloudflareApi.test.ts`. Zero edits to page UI components (`src/components/**`, `src/entryPages/*`, `src/trgpages/*`), `src/core/db/*`, or `package.json`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`64/64` passing across `13` suites, `4128.92ms`), and `npm run cf:build` (`vite build` `591ms` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks).
+
+### `PRODUCTION-READY-UPDATE` — Phase 02: Multi-DB Connector Hardening (`pg.Pool` + Stateless HTTP `neon()`) & Mutation Concurrency Lock (Completed) (2026-12-03T13:09:00-08:00)
+- **Strict Scope Lock Verified (`F-02`, `F-05`):** Modified only `/src/core/db/nodeDbAdapter.ts` (`createPgPoolConnector` using `pg.Pool` with pinned `BEGIN`..`COMMIT`/`ROLLBACK` client + `pool.end()` drain, and stateless HTTP `createNodeNeonHttpConnector` using `neon(url, { fullResults: true })` + `sqlFn.transaction()`), `/functions/api/edgeDbAdapter.ts` (stateless HTTP `createNeonHttpConnector` + `normalizePgParams` with zero WebSockets), `/functions/api/[[path]].ts`, `/src/core/apiEngine.ts` (`withMutationLock` serializing concurrent mutating requests), `/src/core/db/sqlStateStore.test.ts` (`+1` Postgres/Neon SQL & transaction test), `/functions/api/cloudflareApi.test.ts` (`+1` Edge Neon HTTP test), and `/server.test.ts` (`+1` concurrent mutation serialization stress test). Zero edits to React UI/pages, `server.ts`, or `package.json`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`62/62` passing across `13` suites, `4257.76ms`), and `npm run cf:build` (`vite build` `618ms` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks).
+
+### `PRODUCTION-READY-UPDATE` — Phase 01: DB Error Propagation (`503`), Transactional Batching, Read-Cache & Live `/api/health` Probes (Completed) (2026-12-03T13:00:00-08:00)
+- **Strict Scope Lock Verified (`F-01`, `F-03`, `F-04`, `F-06`, `F-07`):** Modified only `/functions/api/edgeDbAdapter.ts` (`D1BoundStatementLike` + `d1.batch` capability detection), `/src/core/db/sqlStateStore.ts` (`ping()`, `isSupportedSchemaVersion()`, stale-row `DELETE` reconciliation, `BEGIN IMMEDIATE`/`BEGIN`..`COMMIT`/`ROLLBACK` transactions + D1 `d1.batch()`, and `save()` error propagation), `/functions/api/kvStateStore.ts` (`ping()` + `save()` error propagation), `/src/core/apiEngine.ts` (`hasHydratedFromPersistence` read-caching, `503 STORAGE_WRITE_FAILED` with full in-memory rollback across all 7 mutating endpoints, and `GET`/`HEAD /api/health` live `persistence.ping()` returning `storageHealthy` with status `200` or `503`), `/src/core/db/sqlStateStore.test.ts` (`+1` test & expanded assertions), and `/functions/api/cloudflareApi.test.ts` (D1 `batch()` count + KV/D1 outage `503` assertions). Zero edits to React UI/pages, `server.ts`, or `package.json`.
+- **Verification Proof:** `npm run lint` (`0` errors across `tsconfig.json` & `functions/tsconfig.json`), `npm test` (`59/59` passing across `13` suites, `3680.36ms`), and `npm run cf:build` (`vite build` `578ms` + Worker compiled cleanly with `0` `node:` imports and `0` React leaks).
+
+### Forensic Audit, Baseline Freeze `09` & `PRODUCTION-READY-UPDATE` Plan Setup (Completed — Docs Only) (2026-12-03T12:48:00-08:00)
+- **Strict Scope Lock Verified (Docs & Planning Only):** Zero modifications to `src/`, `functions/`, `server.ts`, `public/`, `package.json`, `wrangler.toml`, or `vite.config.ts`. Created `/notes/009-PRODUCTION-FORENSIC-AUDIT-REPORT.md`, froze `/notes/BASELINE/09_PRE_PRODUCTION_AUDIT_BASELINE_FREEZE.md`, and created `/notes/PRODUCTION-READY-UPDATE/{README,MANIFEST,001-FORENSIC-AUDIT-REPORT,002-PHASE-ROADMAP,003-PHASE-COMPLETION-LOG,004-ERROR-HANDLING,005-ACTUAL-IMPLEMENTATION-STATUS,006-EXACT-CODE-PATCH-SPEC}.md`.
 
 ### Forensic Audit & Baseline Freeze `08` (`notes/BASELINE/08_DATABASE_VERIFIED_BASELINE_FREEZE.md`) (Completed — Docs Only) (2026-12-03T10:52:00-08:00)
 - **Strict Scope Lock Verified (Docs & Baseline Freeze Only):** Zero modifications to `src/`, `functions/`, `server.ts`, `public/`, `package.json`, `wrangler.toml`, `.env.example`, or `vite.config.ts`. Created `/notes/BASELINE/08_DATABASE_VERIFIED_BASELINE_FREEZE.md` from live full-repository forensic audit and synced `/notes/BASELINE/{MANIFEST,README}.md`, `/notes/{MANIFEST,README,003-PHASE-COMPLETION-LOG}.md`, and `/project/changelog/phase-and-update-logs.md`.

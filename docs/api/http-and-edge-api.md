@@ -21,19 +21,20 @@ All 11 API routes are implemented once inside `src/core/apiEngine.ts` using Web 
 | Method & Path | Request Body | Success Status & Shape | Error Codes |
 | :--- | :--- | :--- | :--- |
 | `OPTIONS /api/*` | — | `204 No Content` (`Allow`, `Access-Control-Allow-*`) | — |
-| `HEAD /api/health` | — | `200 OK` (empty body, `Cache-Control: no-store`) | `500 INTERNAL_ERROR` |
-| `GET /api/health` | — | `200` `{ ok: true, service: 'messenger-clone-api', runtime, storageMode, timestamp }` | `500 INTERNAL_ERROR` |
+| `HEAD /api/health` | — | `200 OK` (or `503` if storage ping fails; empty body, `Cache-Control: no-store`) | `503`, `500 INTERNAL_ERROR` |
+| `GET /api/health` | — | `200` (or `503`) `{ ok: storageHealthy, service: 'messenger-clone-api', runtime, storageMode, storageHealthy, timestamp }` | `503`, `500 INTERNAL_ERROR` |
 | `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` | `500 INTERNAL_ERROR` |
-| `PATCH /api/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` |
+| `PATCH /api/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE`, `503 STORAGE_WRITE_FAILED` |
 | `GET /api/chats` | — | `200` `{ chats: ChatItem[], threadsByChatId: Record<number, ThreadItem[]>, profileConfig: ProfileConfig }` | `500 INTERNAL_ERROR` |
-| `POST /api/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` |
+| `POST /api/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE`, `503 STORAGE_WRITE_FAILED` |
 | `GET /api/chats/:id/messages` | — | `200` `{ chatId: number, items: ThreadItem[] }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
-| `POST /api/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `404 CHAT_NOT_FOUND` |
-| `PATCH /api/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
-| `PATCH /api/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND` |
+| `POST /api/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `404 CHAT_NOT_FOUND`, `503 STORAGE_WRITE_FAILED` |
+| `PATCH /api/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND`, `503 STORAGE_WRITE_FAILED` |
+| `PATCH /api/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `404 CHAT_NOT_FOUND`, `503 STORAGE_WRITE_FAILED` |
 | `GET /api/workspace/tasks` | — | `200` `{ tasks: WorkspaceTask[] }` | `500 INTERNAL_ERROR` |
-| `POST /api/workspace/tasks` | `{ title: string, linkedChatId?: number }` (`title` `1..200` chars) | `201` `{ task: WorkspaceTask }` | `400 INVALID_TASK_TITLE`, `400 INVALID_LINKED_CHAT_ID` |
-| `PATCH /api/workspace/tasks/:id` | — | `200` `{ task: WorkspaceTask }` | `400 INVALID_TASK_ID`, `404 TASK_NOT_FOUND` |
+| `POST /api/workspace/tasks` | `{ title: string, linkedChatId?: number, details?: string }` (`title` `1..200` chars, `details` `<=2000` chars) | `201` `{ task: WorkspaceTask }` | `400 INVALID_TASK_TITLE`, `400 INVALID_TASK_DETAILS`, `400 INVALID_LINKED_CHAT_ID`, `401 UNAUTHORIZED`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
+| `PATCH /api/workspace/tasks/:id` | Optional `{ title?: string, status?: WorkspaceTaskStatus, priority?: 'normal'\|'high', details?: string }` (empty body cycles status) | `200` `{ task: WorkspaceTask }` | `400 INVALID_TASK_ID`, `400 INVALID_TASK_TITLE`, `400 INVALID_TASK_STATUS`, `400 INVALID_TASK_PRIORITY`, `400 INVALID_TASK_DETAILS`, `404 TASK_NOT_FOUND`, `503 STORAGE_WRITE_FAILED` |
+| `DELETE /api/workspace/tasks/:id` | — | `200` `{ deletedId: number }` | `400 INVALID_TASK_ID`, `404 TASK_NOT_FOUND`, `401 UNAUTHORIZED`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
 
 Unhandled routes matching `/api/*` return `404` `{ error: 'API route not found', code: 'NOT_FOUND' }`.
 

@@ -29,6 +29,15 @@ export function createKvStateStore(
   key: string = CLOUDFLARE_KV_STATE_KEY
 ): ApiStatePersistence {
   return {
+    async ping(): Promise<boolean> {
+      try {
+        await kv.get(key, 'text');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     async load(): Promise<Partial<ApiEngineStateSnapshot> | null> {
       try {
         const raw = await kv.get(key, 'json');
@@ -48,11 +57,7 @@ export function createKvStateStore(
     },
 
     async save(snapshot: ApiEngineStateSnapshot): Promise<void> {
-      try {
-        await kv.put(key, JSON.stringify(snapshot));
-      } catch {
-        // Keep in-memory response resilient if KV write temporarily fails
-      }
+      await kv.put(key, JSON.stringify(snapshot));
     },
   };
 }

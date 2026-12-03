@@ -17,6 +17,7 @@ export interface ChatAreaProps {
   threadItems: ThreadItem[];
   messageDraft: string;
   mobileShowThread?: boolean;
+  isInfoPanelOpen?: boolean;
   isInChatSearchOpen?: boolean;
   inChatSearchQuery?: string;
   errorBanner?: string | null;
@@ -26,6 +27,7 @@ export interface ChatAreaProps {
   onSendMessage: (text: string) => void;
   onSendLike: () => void;
   onBackToList?: () => void;
+  onToggleInfoPanel?: () => void;
   onToggleInfoSearch?: () => void;
   onInChatSearchChange?: (query: string) => void;
   onDismissError?: () => void;
@@ -36,6 +38,7 @@ export function ChatArea({
   threadItems,
   messageDraft,
   mobileShowThread = false,
+  isInfoPanelOpen = true,
   isInChatSearchOpen = false,
   inChatSearchQuery = '',
   errorBanner = null,
@@ -45,6 +48,7 @@ export function ChatArea({
   onSendMessage,
   onSendLike,
   onBackToList,
+  onToggleInfoPanel,
   onToggleInfoSearch,
   onInChatSearchChange,
   onDismissError,
@@ -116,6 +120,7 @@ export function ChatArea({
           )}
           <button
             type="button"
+            onClick={onToggleInfoPanel ?? onToggleInfoSearch}
             className="flex items-center gap-2 xl:gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-[#f2f2f2] transition-colors text-left min-w-0"
           >
             <Avatar
@@ -136,6 +141,7 @@ export function ChatArea({
             size="md"
             variant="ghost"
             aria-label="Start a voice call"
+            onClick={() => onSendMessage('📞 Started a voice call')}
             className="text-call-accent hover:bg-[#f2f2f2]"
           >
             <Phone className="w-[18px] h-[18px] xl:w-5 xl:h-5 fill-current" strokeWidth={1.5} />
@@ -144,6 +150,7 @@ export function ChatArea({
             size="md"
             variant="ghost"
             aria-label="Start a video call"
+            onClick={() => onSendMessage('📹 Started a video call')}
             className="text-call-accent hover:bg-[#f2f2f2]"
           >
             <Video className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px] fill-current" strokeWidth={1.5} />
@@ -152,7 +159,8 @@ export function ChatArea({
             size="md"
             variant="ghost"
             aria-label="Conversation information"
-            onClick={onToggleInfoSearch}
+            aria-pressed={isInfoPanelOpen}
+            onClick={onToggleInfoPanel ?? onToggleInfoSearch}
             className="text-call-accent hover:bg-[#f2f2f2]"
           >
             <svg
@@ -284,6 +292,10 @@ export function ChatArea({
                       <button
                         type="button"
                         aria-label={`More options for item at ${item.time}`}
+                        onClick={() => {
+                          const quoteText = item.text ?? 'Missed audio call';
+                          onMessageDraftChange(`Replying to "${quoteText}": `);
+                        }}
                         className="cursor-pointer hover:text-gray-600"
                       >
                         <MoreHorizontal className="w-4 h-4 xl:w-[18px] xl:h-[18px]" />

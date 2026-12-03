@@ -31,6 +31,7 @@ import {
 } from '../App.Config';
 
 export type ServerThreadItem = ThreadItem;
+type WorkspaceTaskPriority = WorkspaceTask['priority'];
 
 export interface ApiErrorBody {
   error: string;
@@ -56,6 +57,7 @@ export interface ApiEngineStateSnapshot {
 export interface ApiStatePersistence {
   load: () => Promise<Partial<ApiEngineStateSnapshot> | null>;
   save: (snapshot: ApiEngineStateSnapshot) => Promise<void>;
+  ping?: () => Promise<boolean>;
 }
 
 export interface CreateApiEngineOptions {
@@ -65,6 +67,9 @@ export interface CreateApiEngineOptions {
   runtimeLabel?: string;
   storageLabel?: ApiStorageMode;
   persistence?: ApiStatePersistence;
+  apiAuthToken?: string;
+  corsOrigin?: string;
+  rateLimitMaxMutatingPerMinute?: number;
 }
 
 export interface ApiIncomingRequest {
@@ -81,8 +86,16 @@ export interface ApiEngine {
 }
 
 const MAX_JSON_BODY_BYTES = 100 * 1024;
+const DEFAULT_RATE_LIMIT_MAX_MUTATING_PER_MINUTE = 120;
+const RATE_LIMIT_WINDOW_MS = 60_000;
 const VALID_PROFILE_MODES = new Set<ProfileMode>(['default', 'auto', 'builtin']);
 const VALID_PROFILE_SCOPES = new Set<ProfileScope>(['direct', 'all']);
+const VALID_TASK_STATUSES = new Set<WorkspaceTaskStatus>([
+  'pending',
+  'in_progress',
+  'done',
+]);
+const VALID_TASK_PRIORITIES = new Set<WorkspaceTaskPriority>(['normal', 'high']);
 
 const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
   pending: 'in_progress',
@@ -90,18 +103,36 @@ const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
   done: 'pending',
 };
 
-function jsonResponse(body: unknown, status = 200): Response {
+function buildCorsHeaders(corsOrigin: string): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': corsOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+  };
+}
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  corsOrigin = '*'
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...buildCorsHeaders(corsOrigin),
     },
   });
 }
 
-function errorResponse(status: number, error: string, code: string): Response {
-  return jsonResponse({ error, code } satisfies ApiErrorBody, status);
+function errorResponse(
+  status: number,
+  error: string,
+  code: string,
+  corsOrigin = '*'
+): Response {
+  return jsonResponse({ error, code } satisfies ApiErrorBody, status, corsOrigin);
 }
 
 function parsePositiveId(raw: string | undefined): number | null {
@@ -136,7 +167,10 @@ type ParsedJsonResult =
   | { ok: true; value: Record<string, unknown> }
   | { ok: false; response: Response };
 
-async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResult> {
+async function readJsonBody(
+  request: ApiIncomingRequest,
+  corsOrigin = '*'
+): Promise<ParsedJsonResult> {
   const declaredLength = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
     return {
@@ -144,7 +178,8 @@ async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResu
       response: errorResponse(
         413,
         'Request payload exceeds 100kb limit',
-        'PAYLOAD_TOO_LARGE'
+        'PAYLOAD_TOO_LARGE',
+        corsOrigin
       ),
     };
   }
@@ -155,7 +190,7 @@ async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResu
   } catch {
     return {
       ok: false,
-      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON'),
+      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsOrigin),
     };
   }
 
@@ -165,13 +200,30 @@ async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResu
       response: errorResponse(
         413,
         'Request payload exceeds 100kb limit',
-        'PAYLOAD_TOO_LARGE'
+        'PAYLOAD_TOO_LARGE',
+        corsOrigin
       ),
     };
   }
 
   if (!rawText.trim()) {
     return { ok: true, value: {} };
+  }
+
+  const contentType = request.headers.get('content-type');
+  if (
+    contentType &&
+    !contentType.toLowerCase().includes('application/json')
+  ) {
+    return {
+      ok: false,
+      response: errorResponse(
+        415,
+        'Content-Type must be application/json',
+        'UNSUPPORTED_MEDIA_TYPE',
+        corsOrigin
+      ),
+    };
   }
 
   try {
@@ -183,9 +235,32 @@ async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResu
   } catch {
     return {
       ok: false,
-      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON'),
+      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsOrigin),
     };
   }
+}
+
+function extractClientIpKey(request: ApiIncomingRequest): string {
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const xff = request.headers.get('x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return 'local';
+}
+
+function extractProvidedAuthToken(request: ApiIncomingRequest): string | null {
+  const authHeader = request.headers.get('authorization')?.trim();
+  if (authHeader && /^bearer\s+/i.test(authHeader)) {
+    return authHeader.replace(/^bearer\s+/i, '').trim();
+  }
+  const apiKeyHeader = request.headers.get('x-api-key')?.trim();
+  if (apiKeyHeader) {
+    return apiKeyHeader;
+  }
+  return null;
 }
 
 /**
@@ -195,6 +270,43 @@ async function readJsonBody(request: ApiIncomingRequest): Promise<ParsedJsonResu
 export function createApiEngine(
   options: CreateApiEngineOptions = {}
 ): ApiEngine {
+  const corsOrigin = options.corsOrigin?.trim() || '*';
+  const expectedAuthToken = options.apiAuthToken?.trim() || '';
+  const maxMutatingPerMinute =
+    typeof options.rateLimitMaxMutatingPerMinute === 'number' &&
+    Number.isFinite(options.rateLimitMaxMutatingPerMinute) &&
+    options.rateLimitMaxMutatingPerMinute > 0
+      ? Math.trunc(options.rateLimitMaxMutatingPerMinute)
+      : DEFAULT_RATE_LIMIT_MAX_MUTATING_PER_MINUTE;
+  const mutatingTimestampsByIp = new Map<string, number[]>();
+
+  function isRateLimited(request: ApiIncomingRequest): boolean {
+    const now = Date.now();
+    const key = extractClientIpKey(request);
+    const windowStart = now - RATE_LIMIT_WINDOW_MS;
+    const recent = (mutatingTimestampsByIp.get(key) ?? []).filter(
+      (ts) => ts > windowStart
+    );
+    if (recent.length >= maxMutatingPerMinute) {
+      mutatingTimestampsByIp.set(key, recent);
+      return true;
+    }
+    recent.push(now);
+    if (mutatingTimestampsByIp.size >= 512 && !mutatingTimestampsByIp.has(key)) {
+      const oldestKey = mutatingTimestampsByIp.keys().next().value;
+      if (typeof oldestKey === 'string') {
+        mutatingTimestampsByIp.delete(oldestKey);
+      }
+    }
+    mutatingTimestampsByIp.set(key, recent);
+    return false;
+  }
+
+  const respondJson = (body: unknown, status = 200) =>
+    jsonResponse(body, status, corsOrigin);
+  const respondError = (status: number, error: string, code: string) =>
+    errorResponse(status, error, code, corsOrigin);
+
   let appConfig: GlobalAppConfig = resolveGlobalAppConfig(
     options.initialAppConfig,
     GLOBAL_APP_CONFIG
@@ -224,6 +336,7 @@ export function createApiEngine(
   const persistence = options.persistence;
   const resolvedStorageMode: ApiStorageMode =
     options.storageLabel ?? (persistence ? 'custom' : 'memory');
+  let hasHydratedFromPersistence = false;
 
   function buildThreadsRecord(): Record<number, ServerThreadItem[]> {
     const threadsByChatId: Record<number, ServerThreadItem[]> = {};
@@ -233,10 +346,12 @@ export function createApiEngine(
     return threadsByChatId;
   }
 
-  async function syncFromPersistence(): Promise<void> {
+  async function syncFromPersistence(force = false): Promise<void> {
     if (!persistence) return;
+    if (hasHydratedFromPersistence && !force) return;
     try {
       const snapshot = await persistence.load();
+      hasHydratedFromPersistence = true;
       if (!snapshot || typeof snapshot !== 'object') return;
 
       if (snapshot.appConfig && typeof snapshot.appConfig === 'object') {
@@ -261,6 +376,7 @@ export function createApiEngine(
         typeof snapshot.messagesByChatId === 'object' &&
         !Array.isArray(snapshot.messagesByChatId)
       ) {
+        messagesByChatId.clear();
         for (const [rawChatId, rawItems] of Object.entries(
           snapshot.messagesByChatId
         )) {
@@ -274,12 +390,12 @@ export function createApiEngine(
         }
       }
     } catch {
-      // Keep current in-memory baseline resilient if storage read fails
+      // Keep current in-memory baseline resilient if initial storage read fails
     }
   }
 
-  async function persistState(): Promise<void> {
-    if (!persistence) return;
+  async function persistState(): Promise<Response | null> {
+    if (!persistence) return null;
     try {
       await persistence.save({
         appConfig,
@@ -288,9 +404,503 @@ export function createApiEngine(
         tasks,
         messagesByChatId: buildThreadsRecord(),
       });
+      hasHydratedFromPersistence = true;
+      return null;
     } catch {
-      // Preserve successful API response if storage write fails
+      hasHydratedFromPersistence = false;
+      return respondError(
+        503,
+        'Failed to persist state to active storage backend',
+        'STORAGE_WRITE_FAILED'
+      );
     }
+  }
+
+  let mutationQueue: Promise<void> = Promise.resolve();
+
+  function withMutationLock<T>(fn: () => Promise<T>): Promise<T> {
+    const next = mutationQueue.then(fn, fn);
+    mutationQueue = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
+
+  async function executeBusinessRoute(
+    request: ApiIncomingRequest,
+    method: string,
+    pathname: string,
+    isMutatingRequest: boolean
+  ): Promise<Response> {
+    await syncFromPersistence(isMutatingRequest);
+
+    if (pathname === '/api/config') {
+      if (method === 'GET') {
+        return respondJson({ config: appConfig });
+      }
+      if (method === 'PATCH') {
+        const bodyRes = await readJsonBody(request, corsOrigin);
+        if (!bodyRes.ok) return bodyRes.response;
+        const payload =
+          '__nonObjectPayload' in bodyRes.value
+            ? bodyRes.value.__nonObjectPayload
+            : bodyRes.value;
+        const validation = validateAppConfigPatch(payload);
+        if (!validation.ok) {
+          return respondError(400, validation.error, 'INVALID_APP_CONFIG');
+        }
+        const prevConfig = appConfig;
+        appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+        const persistErr = await persistState();
+        if (persistErr) {
+          appConfig = prevConfig;
+          return persistErr;
+        }
+        return respondJson({ config: appConfig });
+      }
+    }
+
+    if (method === 'GET' && pathname === '/api/chats') {
+      return respondJson({
+        chats,
+        threadsByChatId: buildThreadsRecord(),
+        profileConfig,
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/chats/profiles') {
+      const bodyRes = await readJsonBody(request, corsOrigin);
+      if (!bodyRes.ok) return bodyRes.response;
+      const body = bodyRes.value;
+
+      const rawMode = body.mode;
+      if (
+        typeof rawMode !== 'string' ||
+        !VALID_PROFILE_MODES.has(rawMode as ProfileMode)
+      ) {
+        return respondError(
+          400,
+          'Invalid profile mode. Expected default, auto, or builtin.',
+          'INVALID_PROFILE_MODE'
+        );
+      }
+      const mode = rawMode as ProfileMode;
+
+      const rawScope = body.scope ?? profileConfig.scope;
+      if (
+        typeof rawScope !== 'string' ||
+        !VALID_PROFILE_SCOPES.has(rawScope as ProfileScope)
+      ) {
+        return respondError(
+          400,
+          'Invalid profile scope. Expected direct or all.',
+          'INVALID_PROFILE_SCOPE'
+        );
+      }
+      const scope = rawScope as ProfileScope;
+
+      const hasExplicitSeed =
+        typeof body.seed === 'number' && Number.isFinite(body.seed);
+      let resolvedSeed = hasExplicitSeed
+        ? normalizeSeed(body.seed as number)
+        : normalizeSeed(Date.now());
+      if (!hasExplicitSeed && resolvedSeed === profileConfig.seed) {
+        resolvedSeed = normalizeSeed(resolvedSeed + 1);
+      }
+
+      const updatedAt = new Date().toISOString();
+      const prevChats = chats;
+      const prevProfileConfig = profileConfig;
+
+      if (mode === 'default') {
+        chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
+        profileConfig = {
+          mode: 'default',
+          scope,
+          sourceUsed: 'baseline-default',
+          seed: resolvedSeed,
+          updatedAt,
+        };
+        const persistErr = await persistState();
+        if (persistErr) {
+          chats = prevChats;
+          profileConfig = prevProfileConfig;
+          return persistErr;
+        }
+        return respondJson({ chats, profileConfig });
+      }
+
+      const neededCount = chats.filter((chat) =>
+        shouldTransformChat(chat, scope)
+      ).length;
+
+      if (mode === 'builtin') {
+        const identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+        chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
+        profileConfig = {
+          mode: 'builtin',
+          scope,
+          sourceUsed: 'builtin-local',
+          seed: resolvedSeed,
+          updatedAt,
+        };
+        const persistErr = await persistState();
+        if (persistErr) {
+          chats = prevChats;
+          profileConfig = prevProfileConfig;
+          return persistErr;
+        }
+        return respondJson({ chats, profileConfig });
+      }
+
+      let identities = null;
+      let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
+      try {
+        const payload = await fetchRandomUsers(neededCount);
+        const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
+        if (parsed.length > 0) {
+          identities = mergeIdentitiesWithBuiltinFallback(
+            parsed,
+            neededCount,
+            resolvedSeed
+          );
+          sourceUsed = 'randomuser-api';
+        }
+      } catch {
+        // Handled cleanly by built-in fallback below
+      }
+
+      if (!identities) {
+        identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+        sourceUsed = 'builtin-fallback';
+      }
+
+      chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
+      profileConfig = {
+        mode: 'auto',
+        scope,
+        sourceUsed,
+        seed: resolvedSeed,
+        updatedAt,
+      };
+      const persistErr = await persistState();
+      if (persistErr) {
+        chats = prevChats;
+        profileConfig = prevProfileConfig;
+        return persistErr;
+      }
+      return respondJson({ chats, profileConfig });
+    }
+
+    const chatActionMatch = pathname.match(
+      /^\/api\/chats\/([^/]+)\/(messages|read|mute)$/
+    );
+    if (chatActionMatch) {
+      const [, rawId, action] = chatActionMatch;
+      const chatId = parsePositiveId(rawId);
+
+      if (action === 'messages' && (method === 'GET' || method === 'POST')) {
+        if (!chatId) {
+          return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+        }
+        const chat = chats.find((c) => c.id === chatId);
+        if (!chat) {
+          return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+        }
+
+        if (method === 'GET') {
+          return respondJson({
+            chatId,
+            items: messagesByChatId.get(chatId) ?? [],
+          });
+        }
+
+        const bodyRes = await readJsonBody(request, corsOrigin);
+        if (!bodyRes.ok) return bodyRes.response;
+        const rawText =
+          typeof bodyRes.value.text === 'string'
+            ? bodyRes.value.text.trim()
+            : '';
+        if (!rawText || rawText.length > 2000) {
+          return respondError(
+            400,
+            'Message text must be between 1 and 2000 characters',
+            'INVALID_MESSAGE'
+          );
+        }
+
+        const existing = messagesByChatId.get(chatId) ?? [];
+        const nextId =
+          existing.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        const now = new Date();
+        const time = now.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        const date = `${now.getMonth() + 1}/${now.getDate()}/${String(
+          now.getFullYear()
+        ).slice(-2)}, ${time}`;
+
+        const newItem: ServerThreadItem = {
+          id: nextId,
+          kind: 'text',
+          date,
+          time,
+          text: rawText,
+          sender: 'me',
+        };
+        const prevChatState = { ...chat };
+        existing.push(newItem);
+        messagesByChatId.set(chatId, existing);
+
+        chat.lastMsg = rawText;
+        chat.time = 'Just now';
+        chat.isUnread = false;
+        chat.hasBlueDot = false;
+        chat.isMissedCall = false;
+
+        const persistErr = await persistState();
+        if (persistErr) {
+          existing.pop();
+          Object.assign(chat, prevChatState);
+          return persistErr;
+        }
+        return respondJson({ item: newItem, chat }, 201);
+      }
+
+      if (action === 'read' && method === 'PATCH') {
+        if (!chatId) {
+          return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+        }
+        const chat = chats.find((c) => c.id === chatId);
+        if (!chat) {
+          return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+        }
+        const prevUnread = chat.isUnread;
+        const prevBlueDot = chat.hasBlueDot;
+        chat.isUnread = false;
+        chat.hasBlueDot = false;
+        const persistErr = await persistState();
+        if (persistErr) {
+          chat.isUnread = prevUnread;
+          chat.hasBlueDot = prevBlueDot;
+          return persistErr;
+        }
+        return respondJson({ chat });
+      }
+
+      if (action === 'mute' && method === 'PATCH') {
+        if (!chatId) {
+          return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+        }
+        const chat = chats.find((c) => c.id === chatId);
+        if (!chat) {
+          return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+        }
+        chat.isMuted = !chat.isMuted;
+        const persistErr = await persistState();
+        if (persistErr) {
+          chat.isMuted = !chat.isMuted;
+          return persistErr;
+        }
+        return respondJson({ chat });
+      }
+    }
+
+    if (pathname === '/api/workspace/tasks') {
+      if (method === 'GET') {
+        return respondJson({ tasks });
+      }
+      if (method === 'POST') {
+        const bodyRes = await readJsonBody(request, corsOrigin);
+        if (!bodyRes.ok) return bodyRes.response;
+        const body = bodyRes.value;
+
+        const title =
+          typeof body.title === 'string' ? body.title.trim() : '';
+        if (!title || title.length > 200) {
+          return respondError(
+            400,
+            'Task title must be between 1 and 200 characters',
+            'INVALID_TASK_TITLE'
+          );
+        }
+
+        let details: string | undefined;
+        if (body.details !== undefined && body.details !== null) {
+          if (typeof body.details !== 'string') {
+            return respondError(
+              400,
+              'Task details must be a string up to 2000 characters',
+              'INVALID_TASK_DETAILS'
+            );
+          }
+          const trimmedDetails = body.details.trim();
+          if (trimmedDetails.length > 2000) {
+            return respondError(
+              400,
+              'Task details must be at most 2000 characters',
+              'INVALID_TASK_DETAILS'
+            );
+          }
+          if (trimmedDetails.length > 0) {
+            details = trimmedDetails;
+          }
+        }
+
+        let linkedChatId: number | undefined;
+        if (body.linkedChatId !== undefined && body.linkedChatId !== null) {
+          const parsed = Number(body.linkedChatId);
+          if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+            return respondError(
+              400,
+              'Invalid linkedChatId',
+              'INVALID_LINKED_CHAT_ID'
+            );
+          }
+          linkedChatId = parsed;
+        }
+
+        const nextId = tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
+        const created: WorkspaceTask = {
+          id: nextId,
+          title,
+          ...(details ? { details } : {}),
+          linkedChatId,
+          status: 'pending',
+          priority: 'normal',
+        };
+        tasks.unshift(created);
+        const persistErr = await persistState();
+        if (persistErr) {
+          tasks.shift();
+          return persistErr;
+        }
+        return respondJson({ task: created }, 201);
+      }
+    }
+
+    const taskMatch = pathname.match(/^\/api\/workspace\/tasks\/([^/]+)$/);
+    if (taskMatch && (method === 'PATCH' || method === 'DELETE')) {
+      const taskId = parsePositiveId(taskMatch[1]);
+      if (!taskId) {
+        return respondError(400, 'Invalid task ID', 'INVALID_TASK_ID');
+      }
+
+      if (method === 'DELETE') {
+        const taskIndex = tasks.findIndex((t) => t.id === taskId);
+        if (taskIndex === -1) {
+          return respondError(404, 'Task not found', 'TASK_NOT_FOUND');
+        }
+        const [removed] = tasks.splice(taskIndex, 1);
+        const persistErr = await persistState();
+        if (persistErr) {
+          tasks.splice(taskIndex, 0, removed);
+          return persistErr;
+        }
+        return respondJson({ deletedId: taskId, tasks });
+      }
+
+      const task = tasks.find((t) => t.id === taskId);
+      if (!task) {
+        return respondError(404, 'Task not found', 'TASK_NOT_FOUND');
+      }
+
+      const bodyRes = await readJsonBody(request, corsOrigin);
+      if (!bodyRes.ok) return bodyRes.response;
+      const body = bodyRes.value;
+      if ('__nonObjectPayload' in body) {
+        return respondError(
+          400,
+          'Task patch body must be a JSON object',
+          'INVALID_TASK_PATCH'
+        );
+      }
+
+      const prevSnapshot: WorkspaceTask = { ...task };
+      const hadDetails = Object.prototype.hasOwnProperty.call(task, 'details');
+
+      if (Object.keys(body).length === 0) {
+        task.status = NEXT_STATUS[task.status];
+      } else {
+        if (body.title !== undefined) {
+          const nextTitle =
+            typeof body.title === 'string' ? body.title.trim() : '';
+          if (!nextTitle || nextTitle.length > 200) {
+            return respondError(
+              400,
+              'Task title must be between 1 and 200 characters',
+              'INVALID_TASK_TITLE'
+            );
+          }
+          task.title = nextTitle;
+        }
+        if (body.status !== undefined) {
+          if (
+            typeof body.status !== 'string' ||
+            !VALID_TASK_STATUSES.has(body.status as WorkspaceTaskStatus)
+          ) {
+            return respondError(
+              400,
+              'Invalid task status',
+              'INVALID_TASK_STATUS'
+            );
+          }
+          task.status = body.status as WorkspaceTaskStatus;
+        }
+        if (body.priority !== undefined) {
+          if (
+            typeof body.priority !== 'string' ||
+            !VALID_TASK_PRIORITIES.has(body.priority as WorkspaceTaskPriority)
+          ) {
+            return respondError(
+              400,
+              'Invalid task priority',
+              'INVALID_TASK_PRIORITY'
+            );
+          }
+          task.priority = body.priority as WorkspaceTaskPriority;
+        }
+        if (body.details !== undefined) {
+          if (body.details === null) {
+            delete task.details;
+          } else if (typeof body.details === 'string') {
+            const trimmedDetails = body.details.trim();
+            if (trimmedDetails.length > 2000) {
+              return respondError(
+                400,
+                'Task details must be at most 2000 characters',
+                'INVALID_TASK_DETAILS'
+              );
+            }
+            if (trimmedDetails.length > 0) {
+              task.details = trimmedDetails;
+            } else {
+              delete task.details;
+            }
+          } else {
+            return respondError(
+              400,
+              'Task details must be a string up to 2000 characters',
+              'INVALID_TASK_DETAILS'
+            );
+          }
+        }
+      }
+
+      const persistErr = await persistState();
+      if (persistErr) {
+        Object.assign(task, prevSnapshot);
+        if (!hadDetails) {
+          delete task.details;
+        }
+        return persistErr;
+      }
+      return respondJson({ task });
+    }
+
+    return respondError(404, 'API route not found', 'NOT_FOUND');
   }
 
   async function handleRequest(request: ApiIncomingRequest): Promise<Response> {
@@ -298,342 +908,88 @@ export function createApiEngine(
       const method = request.method.toUpperCase();
       const url = new URL(request.url);
       const pathname =
-        url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+        url.pathname.length > 1
+          ? url.pathname.replace(/\/+$/, '')
+          : url.pathname;
 
       if (method === 'OPTIONS' && pathname.startsWith('/api/')) {
         return new Response(null, {
           status: 204,
           headers: {
-            Allow: 'GET, POST, PATCH, HEAD, OPTIONS',
-            'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type',
+            Allow: 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
+            ...buildCorsHeaders(corsOrigin),
             'Cache-Control': 'no-store',
           },
         });
       }
 
-      if (method === 'HEAD' && pathname === '/api/health') {
-        return new Response(null, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store',
-          },
-        });
-      }
-
-      if (method === 'GET' && pathname === '/api/health') {
-        return jsonResponse({
-          ok: true,
-          service: 'messenger-clone-api',
-          runtime: options.runtimeLabel ?? 'web-standard',
-          storageMode: resolvedStorageMode,
-          timestamp: new Date().toISOString(),
-        });
-      }
-
-      await syncFromPersistence();
-
-      if (pathname === '/api/config') {
-        if (method === 'GET') {
-          return jsonResponse({ config: appConfig });
-        }
-        if (method === 'PATCH') {
-          const bodyRes = await readJsonBody(request);
-          if (!bodyRes.ok) return bodyRes.response;
-          const payload =
-            '__nonObjectPayload' in bodyRes.value
-              ? bodyRes.value.__nonObjectPayload
-              : bodyRes.value;
-          const validation = validateAppConfigPatch(payload);
-          if (!validation.ok) {
-            return errorResponse(400, validation.error, 'INVALID_APP_CONFIG');
+      if (
+        (method === 'HEAD' || method === 'GET') &&
+        pathname === '/api/health'
+      ) {
+        let storageHealthy = true;
+        if (persistence?.ping) {
+          try {
+            storageHealthy = await persistence.ping();
+          } catch {
+            storageHealthy = false;
           }
-          appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
-          await persistState();
-          return jsonResponse({ config: appConfig });
         }
-      }
+        const status = storageHealthy ? 200 : 503;
 
-      if (method === 'GET' && pathname === '/api/chats') {
-        return jsonResponse({
-          chats,
-          threadsByChatId: buildThreadsRecord(),
-          profileConfig,
-        });
-      }
-
-      if (method === 'POST' && pathname === '/api/chats/profiles') {
-        const bodyRes = await readJsonBody(request);
-        if (!bodyRes.ok) return bodyRes.response;
-        const body = bodyRes.value;
-
-        const rawMode = body.mode;
-        if (
-          typeof rawMode !== 'string' ||
-          !VALID_PROFILE_MODES.has(rawMode as ProfileMode)
-        ) {
-          return errorResponse(
-            400,
-            'Invalid profile mode. Expected default, auto, or builtin.',
-            'INVALID_PROFILE_MODE'
-          );
-        }
-        const mode = rawMode as ProfileMode;
-
-        const rawScope = body.scope ?? profileConfig.scope;
-        if (
-          typeof rawScope !== 'string' ||
-          !VALID_PROFILE_SCOPES.has(rawScope as ProfileScope)
-        ) {
-          return errorResponse(
-            400,
-            'Invalid profile scope. Expected direct or all.',
-            'INVALID_PROFILE_SCOPE'
-          );
-        }
-        const scope = rawScope as ProfileScope;
-
-        const hasExplicitSeed =
-          typeof body.seed === 'number' && Number.isFinite(body.seed);
-        let resolvedSeed = hasExplicitSeed
-          ? normalizeSeed(body.seed as number)
-          : normalizeSeed(Date.now());
-        if (!hasExplicitSeed && resolvedSeed === profileConfig.seed) {
-          resolvedSeed = normalizeSeed(resolvedSeed + 1);
-        }
-
-        const updatedAt = new Date().toISOString();
-
-        if (mode === 'default') {
-          chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
-          profileConfig = {
-            mode: 'default',
-            scope,
-            sourceUsed: 'baseline-default',
-            seed: resolvedSeed,
-            updatedAt,
-          };
-          await persistState();
-          return jsonResponse({ chats, profileConfig });
-        }
-
-        const neededCount = chats.filter((chat) =>
-          shouldTransformChat(chat, scope)
-        ).length;
-
-        if (mode === 'builtin') {
-          const identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
-          chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
-          profileConfig = {
-            mode: 'builtin',
-            scope,
-            sourceUsed: 'builtin-local',
-            seed: resolvedSeed,
-            updatedAt,
-          };
-          await persistState();
-          return jsonResponse({ chats, profileConfig });
-        }
-
-        let identities = null;
-        let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
-        try {
-          const payload = await fetchRandomUsers(neededCount);
-          const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
-          if (parsed.length > 0) {
-            identities = mergeIdentitiesWithBuiltinFallback(
-              parsed,
-              neededCount,
-              resolvedSeed
-            );
-            sourceUsed = 'randomuser-api';
-          }
-        } catch {
-          // Handled cleanly by built-in fallback below
-        }
-
-        if (!identities) {
-          identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
-          sourceUsed = 'builtin-fallback';
-        }
-
-        chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
-        profileConfig = {
-          mode: 'auto',
-          scope,
-          sourceUsed,
-          seed: resolvedSeed,
-          updatedAt,
-        };
-        await persistState();
-        return jsonResponse({ chats, profileConfig });
-      }
-
-      const chatActionMatch = pathname.match(
-        /^\/api\/chats\/([^/]+)\/(messages|read|mute)$/
-      );
-      if (chatActionMatch) {
-        const [, rawId, action] = chatActionMatch;
-        const chatId = parsePositiveId(rawId);
-
-        if (action === 'messages' && (method === 'GET' || method === 'POST')) {
-          if (!chatId) {
-            return errorResponse(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
-          }
-          const chat = chats.find((c) => c.id === chatId);
-          if (!chat) {
-            return errorResponse(404, 'Chat not found', 'CHAT_NOT_FOUND');
-          }
-
-          if (method === 'GET') {
-            return jsonResponse({
-              chatId,
-              items: messagesByChatId.get(chatId) ?? [],
-            });
-          }
-
-          const bodyRes = await readJsonBody(request);
-          if (!bodyRes.ok) return bodyRes.response;
-          const rawText =
-            typeof bodyRes.value.text === 'string'
-              ? bodyRes.value.text.trim()
-              : '';
-          if (!rawText || rawText.length > 2000) {
-            return errorResponse(
-              400,
-              'Message text must be between 1 and 2000 characters',
-              'INVALID_MESSAGE'
-            );
-          }
-
-          const existing = messagesByChatId.get(chatId) ?? [];
-          const nextId =
-            existing.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-          const now = new Date();
-          const time = now.toLocaleTimeString('en-US', {
-            hour: 'numeric',
-            minute: '2-digit',
+        if (method === 'HEAD') {
+          return new Response(null, {
+            status,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              ...buildCorsHeaders(corsOrigin),
+            },
           });
-          const date = `${now.getMonth() + 1}/${now.getDate()}/${String(
-            now.getFullYear()
-          ).slice(-2)}, ${time}`;
-
-          const newItem: ServerThreadItem = {
-            id: nextId,
-            kind: 'text',
-            date,
-            time,
-            text: rawText,
-            sender: 'me',
-          };
-          existing.push(newItem);
-          messagesByChatId.set(chatId, existing);
-
-          chat.lastMsg = rawText;
-          chat.time = 'Just now';
-          chat.isUnread = false;
-          chat.hasBlueDot = false;
-          chat.isMissedCall = false;
-
-          await persistState();
-          return jsonResponse({ item: newItem, chat }, 201);
         }
 
-        if (action === 'read' && method === 'PATCH') {
-          if (!chatId) {
-            return errorResponse(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
-          }
-          const chat = chats.find((c) => c.id === chatId);
-          if (!chat) {
-            return errorResponse(404, 'Chat not found', 'CHAT_NOT_FOUND');
-          }
-          chat.isUnread = false;
-          chat.hasBlueDot = false;
-          await persistState();
-          return jsonResponse({ chat });
-        }
-
-        if (action === 'mute' && method === 'PATCH') {
-          if (!chatId) {
-            return errorResponse(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
-          }
-          const chat = chats.find((c) => c.id === chatId);
-          if (!chat) {
-            return errorResponse(404, 'Chat not found', 'CHAT_NOT_FOUND');
-          }
-          chat.isMuted = !chat.isMuted;
-          await persistState();
-          return jsonResponse({ chat });
-        }
+        return respondJson(
+          {
+            ok: storageHealthy,
+            service: 'messenger-clone-api',
+            runtime: options.runtimeLabel ?? 'web-standard',
+            storageMode: resolvedStorageMode,
+            storageHealthy,
+            timestamp: new Date().toISOString(),
+          },
+          status
+        );
       }
 
-      if (pathname === '/api/workspace/tasks') {
-        if (method === 'GET') {
-          return jsonResponse({ tasks });
-        }
-        if (method === 'POST') {
-          const bodyRes = await readJsonBody(request);
-          if (!bodyRes.ok) return bodyRes.response;
-          const body = bodyRes.value;
-
-          const title =
-            typeof body.title === 'string' ? body.title.trim() : '';
-          if (!title || title.length > 200) {
-            return errorResponse(
-              400,
-              'Task title must be between 1 and 200 characters',
-              'INVALID_TASK_TITLE'
+      const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
+      if (isMutatingRequest) {
+        if (expectedAuthToken) {
+          const provided = extractProvidedAuthToken(request);
+          if (!provided || provided !== expectedAuthToken) {
+            return respondError(
+              401,
+              'Valid API authorization token required for mutating requests',
+              'UNAUTHORIZED'
             );
           }
-
-          let linkedChatId: number | undefined;
-          if (body.linkedChatId !== undefined && body.linkedChatId !== null) {
-            const parsed = Number(body.linkedChatId);
-            if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-              return errorResponse(
-                400,
-                'Invalid linkedChatId',
-                'INVALID_LINKED_CHAT_ID'
-              );
-            }
-            linkedChatId = parsed;
-          }
-
-          const nextId = tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
-          const created: WorkspaceTask = {
-            id: nextId,
-            title,
-            linkedChatId,
-            status: 'pending',
-            priority: 'normal',
-          };
-          tasks.unshift(created);
-          await persistState();
-          return jsonResponse({ task: created }, 201);
         }
+        if (isRateLimited(request)) {
+          return respondError(
+            429,
+            'Too many mutating requests. Please retry in a moment.',
+            'RATE_LIMITED'
+          );
+        }
+        return await withMutationLock(() =>
+          executeBusinessRoute(request, method, pathname, true)
+        );
       }
-
-      const taskMatch = pathname.match(/^\/api\/workspace\/tasks\/([^/]+)$/);
-      if (taskMatch && method === 'PATCH') {
-        const taskId = parsePositiveId(taskMatch[1]);
-        if (!taskId) {
-          return errorResponse(400, 'Invalid task ID', 'INVALID_TASK_ID');
-        }
-        const task = tasks.find((t) => t.id === taskId);
-        if (!task) {
-          return errorResponse(404, 'Task not found', 'TASK_NOT_FOUND');
-        }
-        task.status = NEXT_STATUS[task.status];
-        await persistState();
-        return jsonResponse({ task });
-      }
-
-      return errorResponse(404, 'API route not found', 'NOT_FOUND');
+      return await executeBusinessRoute(request, method, pathname, false);
     } catch {
-      return errorResponse(500, 'Internal server error', 'INTERNAL_ERROR');
+      return respondError(500, 'Internal server error', 'INTERNAL_ERROR');
     }
   }
 
   return { handleRequest };
 }
+

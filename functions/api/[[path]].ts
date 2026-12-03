@@ -16,6 +16,9 @@ export interface CloudflarePagesEnv {
   DB?: D1Database;
   DATABASE_URL?: string;
   APP_STATE_KV?: KVNamespace;
+  API_AUTH_TOKEN?: string;
+  CORS_ALLOWED_ORIGIN?: string;
+  RATE_LIMIT_MAX_MUTATING_PER_MIN?: string;
   [key: string]: unknown;
 }
 
@@ -27,18 +30,50 @@ export function createPagesApiHandler(
   options: CreatePagesApiHandlerOptions = {}
 ): PagesFunction<CloudflarePagesEnv> {
   const { createNeonPersistenceOverride, ...engineOptions } = options;
-  const memoryEngine = createApiEngine({
+  const defaultMemoryEngine = createApiEngine({
     runtimeLabel: 'cloudflare-pages-functions',
     storageLabel: engineOptions.persistence ? 'custom' : 'memory',
     ...engineOptions,
   });
+  const memoryEnginesBySecurityKey = new Map<string, ApiEngine>();
   const d1EnginesByBinding = new WeakMap<object, ApiEngine>();
   const neonEnginesByUrl = new Map<string, ApiEngine>();
   const kvEnginesByBinding = new WeakMap<object, ApiEngine>();
 
+  function resolveEnvEngineOptions(
+    env: CloudflarePagesEnv | undefined
+  ): CreateApiEngineOptions {
+    const rawLimit = Number(env?.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
+    return {
+      ...engineOptions,
+      apiAuthToken:
+        engineOptions.apiAuthToken ??
+        (typeof env?.API_AUTH_TOKEN === 'string'
+          ? env.API_AUTH_TOKEN.trim()
+          : undefined),
+      corsOrigin:
+        engineOptions.corsOrigin ??
+        (typeof env?.CORS_ALLOWED_ORIGIN === 'string'
+          ? env.CORS_ALLOWED_ORIGIN.trim()
+          : undefined),
+      rateLimitMaxMutatingPerMinute:
+        engineOptions.rateLimitMaxMutatingPerMinute ??
+        (Number.isFinite(rawLimit) && rawLimit > 0
+          ? Math.trunc(rawLimit)
+          : undefined),
+    };
+  }
+
   return async (context) => {
+    const resolvedOptions = resolveEnvEngineOptions(context.env);
+    const hasCustomEnvSecurity = Boolean(
+      resolvedOptions.apiAuthToken ||
+        resolvedOptions.corsOrigin ||
+        resolvedOptions.rateLimitMaxMutatingPerMinute
+    );
+
     if (engineOptions.persistence) {
-      return memoryEngine.handleRequest(context.request);
+      return defaultMemoryEngine.handleRequest(context.request);
     }
 
     const d1Binding = context.env?.DB;
@@ -48,7 +83,7 @@ export function createPagesApiHandler(
         d1Engine = createApiEngine({
           runtimeLabel: 'cloudflare-pages-functions',
           storageLabel: 'cloudflare-d1',
-          ...engineOptions,
+          ...resolvedOptions,
           persistence: createD1Persistence(d1Binding),
         });
         d1EnginesByBinding.set(d1Binding, d1Engine);
@@ -59,15 +94,17 @@ export function createPagesApiHandler(
     const rawDatabaseUrl = context.env?.DATABASE_URL;
     if (isValidPostgresConnectionUrl(rawDatabaseUrl)) {
       const normalizedUrl = rawDatabaseUrl.trim();
-      let neonEngine = neonEnginesByUrl.get(normalizedUrl);
+      const cacheKey = `${normalizedUrl}|${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
+      let neonEngine = neonEnginesByUrl.get(cacheKey);
       if (!neonEngine) {
         try {
+          // createNeonPersistence uses stateless HTTP fetch (neon()) with zero cross-request WebSockets
           const neonFactory =
             createNeonPersistenceOverride ?? createNeonPersistence;
           neonEngine = createApiEngine({
             runtimeLabel: 'cloudflare-pages-functions',
             storageLabel: 'postgresql',
-            ...engineOptions,
+            ...resolvedOptions,
             persistence: neonFactory(normalizedUrl),
           });
           if (neonEnginesByUrl.size >= 8) {
@@ -76,7 +113,7 @@ export function createPagesApiHandler(
               neonEnginesByUrl.delete(oldestKey);
             }
           }
-          neonEnginesByUrl.set(normalizedUrl, neonEngine);
+          neonEnginesByUrl.set(cacheKey, neonEngine);
         } catch {
           neonEngine = undefined;
         }
@@ -93,7 +130,7 @@ export function createPagesApiHandler(
         kvEngine = createApiEngine({
           runtimeLabel: 'cloudflare-pages-functions',
           storageLabel: 'cloudflare-kv',
-          ...engineOptions,
+          ...resolvedOptions,
           persistence: createKvStateStore(kvBinding),
         });
         kvEnginesByBinding.set(kvBinding, kvEngine);
@@ -101,7 +138,27 @@ export function createPagesApiHandler(
       return kvEngine.handleRequest(context.request);
     }
 
-    return memoryEngine.handleRequest(context.request);
+    if (hasCustomEnvSecurity) {
+      const secKey = `${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
+      let secEngine = memoryEnginesBySecurityKey.get(secKey);
+      if (!secEngine) {
+        secEngine = createApiEngine({
+          runtimeLabel: 'cloudflare-pages-functions',
+          storageLabel: 'memory',
+          ...resolvedOptions,
+        });
+        if (memoryEnginesBySecurityKey.size >= 8) {
+          const oldestKey = memoryEnginesBySecurityKey.keys().next().value;
+          if (typeof oldestKey === 'string') {
+            memoryEnginesBySecurityKey.delete(oldestKey);
+          }
+        }
+        memoryEnginesBySecurityKey.set(secKey, secEngine);
+      }
+      return secEngine.handleRequest(context.request);
+    }
+
+    return defaultMemoryEngine.handleRequest(context.request);
   };
 }
 

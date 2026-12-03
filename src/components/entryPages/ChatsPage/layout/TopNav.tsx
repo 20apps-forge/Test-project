@@ -21,10 +21,12 @@ export interface TopNavProps {
   activeView?: AppView;
   activeTopTab?: TopNavTabId;
   searchQuery?: string;
+  notificationsCount?: number;
   config?: ChatsPageConfig['topNav'];
   onSearchChange?: (query: string) => void;
   onSelectTopTab?: (tab: TopNavTabId) => void;
   onToggleWorkspace?: () => void;
+  onNotificationsClick?: () => void;
   onAccountProfileClick?: () => void;
 }
 
@@ -32,10 +34,12 @@ export function TopNav({
   activeView = 'chats',
   activeTopTab = 'home',
   searchQuery = '',
+  notificationsCount = 13,
   config = CHATS_PAGE_CONFIG.topNav,
   onSearchChange,
   onSelectTopTab,
   onToggleWorkspace,
+  onNotificationsClick,
   onAccountProfileClick,
 }: TopNavProps) {
   return (
@@ -45,11 +49,18 @@ export function TopNav({
     >
       {/* Left: Logo & Search — matches ChatSidebar width on desktop */}
       <div className="flex items-center gap-1.5 xl:gap-2 min-w-0 pl-2.5 md:pl-3 xl:pl-4 pr-1.5 md:pr-2 md:w-[232px] lg:w-[276px] xl:w-[340px] 2xl:w-[360px] flex-shrink-0">
-        <img
-          src={facebookLogo}
-          alt="Facebook logo"
-          className="w-8 h-8 xl:w-10 xl:h-10 rounded-full object-cover flex-shrink-0"
-        />
+        <button
+          type="button"
+          onClick={() => onSelectTopTab?.('home')}
+          aria-label="Messenger Home"
+          className="rounded-full flex-shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0866ff]"
+        >
+          <img
+            src={facebookLogo}
+            alt="Facebook logo"
+            className="w-8 h-8 xl:w-10 xl:h-10 rounded-full object-cover flex-shrink-0"
+          />
+        </button>
         <SearchInput
           wrapperClassName="flex-1 min-w-0 max-w-[240px] hidden md:block"
           value={searchQuery}
@@ -112,8 +123,9 @@ export function TopNav({
         <IconButton
           size="lg"
           variant="neutral"
-          badgeCount={13}
+          badgeCount={notificationsCount}
           aria-label={config.notificationsLabel}
+          onClick={onNotificationsClick}
         >
           <Bell className="w-4 h-4 xl:w-5 xl:h-5" />
         </IconButton>

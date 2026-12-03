@@ -91,27 +91,100 @@ test('API validates invalid IDs, blank messages, and unknown routes with JSON er
   });
 });
 
-test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task state', async () => {
+test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task state and details', async () => {
   await withServer(async (baseUrl) => {
     const createRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'API Verified Task', linkedChatId: 4 }),
+      body: JSON.stringify({
+        title: 'API Verified Task',
+        details: 'Detailed support ticket reproduction steps',
+        linkedChatId: 4,
+      }),
     });
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as {
-      task: { id: number; status: string; title: string };
+      task: { id: number; status: string; title: string; details?: string };
     };
     assert.equal(created.task.title, 'API Verified Task');
+    assert.equal(
+      created.task.details,
+      'Detailed support ticket reproduction steps'
+    );
     assert.equal(created.task.status, 'pending');
+
+    // Invalid details (> 2000 chars) returns 400 INVALID_TASK_DETAILS
+    const tooLongDetailsRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Valid Title',
+        details: 'x'.repeat(2005),
+      }),
+    });
+    assert.equal(tooLongDetailsRes.status, 400);
+    assert.equal(
+      ((await tooLongDetailsRes.json()) as { code: string }).code,
+      'INVALID_TASK_DETAILS'
+    );
 
     const patchRes = await fetch(
       `${baseUrl}/api/workspace/tasks/${created.task.id}`,
       { method: 'PATCH' }
     );
     assert.equal(patchRes.status, 200);
-    const patched = (await patchRes.json()) as { task: { status: string } };
+    const patched = (await patchRes.json()) as {
+      task: { status: string; details?: string };
+    };
     assert.equal(patched.task.status, 'in_progress');
+    assert.equal(
+      patched.task.details,
+      'Detailed support ticket reproduction steps'
+    );
+
+    // Rich PATCH updating title, priority, and details
+    const editRes = await fetch(
+      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Edited Task Title',
+          priority: 'high',
+          details: 'Updated ticket details',
+        }),
+      }
+    );
+    assert.equal(editRes.status, 200);
+    const edited = (await editRes.json()) as {
+      task: { title: string; priority: string; details?: string };
+    };
+    assert.equal(edited.task.title, 'Edited Task Title');
+    assert.equal(edited.task.priority, 'high');
+    assert.equal(edited.task.details, 'Updated ticket details');
+
+    // DELETE /api/workspace/tasks/:id removes the task
+    const delRes = await fetch(
+      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delRes.status, 200);
+    const deleted = (await delRes.json()) as {
+      deletedId: number;
+      tasks: Array<{ id: number }>;
+    };
+    assert.equal(deleted.deletedId, created.task.id);
+    assert.equal(
+      deleted.tasks.some((t) => t.id === created.task.id),
+      false
+    );
+
+    // Second DELETE returns 404 TASK_NOT_FOUND
+    const delMissingRes = await fetch(
+      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delMissingRes.status, 404);
   });
 });
 
@@ -672,5 +745,190 @@ test('resolveNodePersistence selects sqlite/postgresql/neon/memory safely and re
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
+});
+
+test('concurrent mutating POST/PATCH requests serialize cleanly without lost updates on SQLite', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'messenger-concurrency-'));
+  const sqliteFile = path.join(tempRoot, 'concurrent.sqlite');
+
+  try {
+    await withServer(
+      async (baseUrl) => {
+        const taskTitles = Array.from(
+          { length: 8 },
+          (_, i) => `Concurrent Task #${i + 1}`
+        );
+        const msgTexts = Array.from(
+          { length: 6 },
+          (_, i) => `Concurrent Msg #${i + 1}`
+        );
+
+        const [taskResponses, msgResponses] = await Promise.all([
+          Promise.all(
+            taskTitles.map((title) =>
+              fetch(`${baseUrl}/api/workspace/tasks`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, linkedChatId: 1 }),
+              })
+            )
+          ),
+          Promise.all(
+            msgTexts.map((text) =>
+              fetch(`${baseUrl}/api/chats/1/messages`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text }),
+              })
+            )
+          ),
+        ]);
+
+        for (const res of taskResponses) {
+          assert.equal(res.status, 201);
+        }
+        for (const res of msgResponses) {
+          assert.equal(res.status, 201);
+        }
+
+        const tasksRes = await fetch(`${baseUrl}/api/workspace/tasks`);
+        const tasksJson = (await tasksRes.json()) as {
+          tasks: Array<{ id: number; title: string }>;
+        };
+        for (const expectedTitle of taskTitles) {
+          assert.ok(
+            tasksJson.tasks.some((t) => t.title === expectedTitle),
+            `Expected task "${expectedTitle}" to be persisted without lost updates`
+          );
+        }
+        const uniqueTaskIds = new Set(tasksJson.tasks.map((t) => t.id));
+        assert.equal(uniqueTaskIds.size, tasksJson.tasks.length);
+
+        const msgsRes = await fetch(`${baseUrl}/api/chats/1/messages`);
+        const msgsJson = (await msgsRes.json()) as {
+          items: Array<{ id: number; text?: string }>;
+        };
+        for (const expectedText of msgTexts) {
+          assert.ok(
+            msgsJson.items.some((m) => m.text === expectedText),
+            `Expected message "${expectedText}" to be persisted without lost updates`
+          );
+        }
+        const uniqueMsgIds = new Set(msgsJson.items.map((m) => m.id));
+        assert.equal(uniqueMsgIds.size, msgsJson.items.length);
+      },
+      { dbDriver: 'sqlite', sqlitePath: sqliteFile }
+    );
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 401, and mutating rate limit 429 work on Express', async () => {
+  await withServer(
+    async (baseUrl) => {
+      const healthRes = await fetch(`${baseUrl}/api/health`);
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(healthRes.headers.get('x-frame-options'), 'SAMEORIGIN');
+      assert.equal(
+        healthRes.headers.get('referrer-policy'),
+        'strict-origin-when-cross-origin'
+      );
+      assert.equal(
+        healthRes.headers.get('access-control-allow-origin'),
+        'https://portal.example.com'
+      );
+
+      // Unauthenticated mutating request must return 401 UNAUTHORIZED
+      const unauthRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Blocked Task' }),
+      });
+      assert.equal(unauthRes.status, 401);
+      assert.equal(
+        ((await unauthRes.json()) as { code: string }).code,
+        'UNAUTHORIZED'
+      );
+
+      // Authenticated mutating request with wrong Content-Type must return 415 UNSUPPORTED_MEDIA_TYPE
+      const wrongMediaRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer secret-token-123',
+          'Content-Type': 'text/plain',
+        },
+        body: JSON.stringify({ title: 'Wrong Media Type' }),
+      });
+      assert.equal(wrongMediaRes.status, 415);
+      assert.equal(
+        ((await wrongMediaRes.json()) as { code: string }).code,
+        'UNSUPPORTED_MEDIA_TYPE'
+      );
+
+      // Authenticated valid mutating requests succeed up to rateLimitMaxMutatingPerMinute (2), then 3rd returns 429
+      const ok1 = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer secret-token-123',
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '203.0.113.10',
+        },
+        body: JSON.stringify({ title: 'Allowed Task 1' }),
+      });
+      assert.equal(ok1.status, 201);
+
+      const ok2 = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          'X-Api-Key': 'secret-token-123',
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '203.0.113.10',
+        },
+        body: JSON.stringify({ title: 'Allowed Task 2' }),
+      });
+      assert.equal(ok2.status, 201);
+
+      const rateLimited = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer secret-token-123',
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '203.0.113.10',
+        },
+        body: JSON.stringify({ title: 'Rate Limited Task 3' }),
+      });
+      assert.equal(rateLimited.status, 429);
+      assert.equal(
+        ((await rateLimited.json()) as { code: string }).code,
+        'RATE_LIMITED'
+      );
+    },
+    {
+      apiAuthToken: 'secret-token-123',
+      corsOrigin: 'https://portal.example.com',
+      rateLimitMaxMutatingPerMinute: 2,
+    }
+  );
+});
+
+test('Phase 06 index.html metadata and server.ts production static cache-control policy are configured', () => {
+  const indexHtml = fs.readFileSync(
+    path.resolve(process.cwd(), 'index.html'),
+    'utf-8'
+  );
+  assert.ok(
+    indexHtml.includes(
+      'Multi-channel team messaging workspace, configurable entry/target routing, and customer support desk.'
+    )
+  );
+  const serverSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'server.ts'),
+    'utf-8'
+  );
+  assert.ok(serverSource.includes("maxAge: '365d'"));
+  assert.ok(serverSource.includes('immutable: true'));
+  assert.ok(serverSource.includes("res.setHeader('Cache-Control', 'no-store')"));
 });
 

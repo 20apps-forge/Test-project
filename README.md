@@ -14,11 +14,11 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 ## Key Features
 
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
-- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside `?entry=&trg=&view=` URL overrides, timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`: `sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, or `memory`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
-- **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, and 2 notice models).
+- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside live `?view=&entry=&trg=&chat=` URL history sync (`replaceState` + `popstate`), timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`: `sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, or `memory`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
+- **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, 2 notice models, and workspace decision telemetry).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
-- **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, `PostgreSQL`, `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
-- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, strict `tsc` linting (`app` + `functions/`), and **58 automated unit, SQL, HTTP, and Worker tests across 13 suites**.
+- **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, pooled `PostgreSQL`, stateless HTTP `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, stateless HTTP `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional `API_AUTH_TOKEN` & mutating rate limiting, strict `tsc` linting (`app` + `functions/`), and **65 automated unit, SQL, HTTP, and Worker tests across 13 suites**.
 
 ---
 
@@ -86,8 +86,9 @@ npm test
 - `PATCH /api/chats/:id/read` — Mark a conversation as read
 - `PATCH /api/chats/:id/mute` — Toggle mute status on a conversation
 - `GET /api/workspace/tasks` — List workspace follow-up tasks
-- `POST /api/workspace/tasks` — Create a workspace task or support ticket
-- `PATCH /api/workspace/tasks/:id` — Cycle task status (`pending` -> `in_progress` -> `done`)
+- `POST /api/workspace/tasks` — Create a workspace task or support ticket (`{ title, linkedChatId?, details? }`)
+- `PATCH /api/workspace/tasks/:id` — Update task `{ title?, status?, priority?, details? }` or cycle task status (`pending` -> `in_progress` -> `done`)
+- `DELETE /api/workspace/tasks/:id` — Delete a workspace task by ID
 
 ---
 

@@ -18,6 +18,7 @@ export interface ChatSidebarProps {
   onFilterChange: (filter: ChatFilter) => void;
   onResetFilters?: () => void;
   onOpenWorkspace?: () => void;
+  onNewMessageClick?: () => void;
 }
 
 export function ChatSidebar({
@@ -32,6 +33,7 @@ export function ChatSidebar({
   onFilterChange,
   onResetFilters,
   onOpenWorkspace,
+  onNewMessageClick,
 }: ChatSidebarProps) {
   return (
     <aside
@@ -54,7 +56,12 @@ export function ChatSidebar({
             >
               <MoreHorizontal className="w-4 h-4 xl:w-5 xl:h-5" />
             </IconButton>
-            <IconButton size="md" variant="neutral" aria-label="New message">
+            <IconButton
+              size="md"
+              variant="neutral"
+              aria-label="New message"
+              onClick={onNewMessageClick}
+            >
               <Edit className="w-4 h-4 xl:w-5 xl:h-5" />
             </IconButton>
           </div>

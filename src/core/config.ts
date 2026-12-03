@@ -8,6 +8,7 @@ export type WorkspaceTaskStatus = 'pending' | 'in_progress' | 'done';
 export interface WorkspaceTask {
   id: number;
   title: string;
+  details?: string;
   linkedChatId?: number;
   status: WorkspaceTaskStatus;
   priority: 'normal' | 'high';

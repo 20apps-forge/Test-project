@@ -13,3 +13,10 @@ pages_build_output_dir = "dist"
 # database_name = "messenger-db"
 # database_id = "<your-d1-database-id>"
 
+# Optional Edge API security & rate limiting variables
+# [vars]
+# CORS_ALLOWED_ORIGIN = "*"
+# RATE_LIMIT_MAX_MUTATING_PER_MIN = "120"
+# (Set API_AUTH_TOKEN via: npx wrangler pages secret put API_AUTH_TOKEN)
+
+

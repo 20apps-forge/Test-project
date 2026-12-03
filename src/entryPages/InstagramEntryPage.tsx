@@ -1,5 +1,8 @@
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
+  BellOff,
   Camera,
   Heart,
   Info,
@@ -8,7 +11,9 @@ import {
   SendHorizontal,
   Video,
 } from 'lucide-react';
+import { GLOBAL_APP_CONFIG, PopupConfig } from '../App.Config';
 import { ChatItem, ThreadItem } from '../data/mockChats';
+import { InstagramEntryPopup } from '../components/entryPages/InstagramEntryPage/entryPopup';
 import {
   Avatar,
   IconButton,
@@ -18,7 +23,6 @@ import {
   INSTAGRAM_PAGE_CONFIG,
   type InstagramPageConfig,
 } from '../components/entryPages/InstagramEntryPage/page.config';
-import { FormEvent } from 'react';
 
 export const INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct' as const;
 
@@ -29,6 +33,8 @@ export interface InstagramEntryPageProps {
   searchQuery: string;
   messageDraft: string;
   mobileShowThread: boolean;
+  errorBanner?: string | null;
+  popupConfig?: PopupConfig;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -36,8 +42,11 @@ export interface InstagramEntryPageProps {
   onMessageDraftChange: (draft: string) => void;
   onSendMessage: (text: string) => void;
   onSendLike: () => void;
+  onToggleMute?: (chatId: number) => void;
+  onDismissError?: () => void;
   onOpenWorkspace: () => void;
   onOpenEntryPopup?: (sourceTrigger?: string) => void;
+  onAcceptTimedEntryPopup?: () => void;
   pageConfig?: InstagramPageConfig;
 }
 
@@ -48,6 +57,8 @@ export function InstagramEntryPage({
   searchQuery,
   messageDraft,
   mobileShowThread,
+  errorBanner = null,
+  popupConfig = GLOBAL_APP_CONFIG.popup,
   onSelectChat,
   onBackToList,
   onSearchChange,
@@ -55,11 +66,65 @@ export function InstagramEntryPage({
   onMessageDraftChange,
   onSendMessage,
   onSendLike,
+  onToggleMute,
+  onDismissError,
   onOpenWorkspace,
   onOpenEntryPopup,
+  onAcceptTimedEntryPopup,
   pageConfig = INSTAGRAM_PAGE_CONFIG,
 }: InstagramEntryPageProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isTimedPopupOpen, setIsTimedPopupOpen] = useState(false);
+  const hasHandledTimedPopupRef = useRef(false);
   const hasDraft = messageDraft.trim().length > 0;
+
+  useEffect(() => {
+    if (!popupConfig.enabled || !popupConfig.autoShowOnEntry) {
+      setIsTimedPopupOpen(false);
+      return;
+    }
+    if (hasHandledTimedPopupRef.current || isTimedPopupOpen) {
+      return;
+    }
+    const delayMs = Math.max(0, popupConfig.autoShowDelayMs);
+    const timerId = window.setTimeout(() => {
+      if (!hasHandledTimedPopupRef.current) {
+        setIsTimedPopupOpen(true);
+      }
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [
+    popupConfig.enabled,
+    popupConfig.autoShowOnEntry,
+    popupConfig.autoShowDelayMs,
+    isTimedPopupOpen,
+  ]);
+
+  const handleIgnoreTimedPopup = useCallback(() => {
+    hasHandledTimedPopupRef.current = true;
+    setIsTimedPopupOpen(false);
+  }, []);
+
+  const handleAcceptTimedPopup = useCallback(() => {
+    hasHandledTimedPopupRef.current = true;
+    setIsTimedPopupOpen(false);
+    if (onAcceptTimedEntryPopup) {
+      onAcceptTimedEntryPopup();
+      return;
+    }
+    onOpenEntryPopup?.('instagram-support');
+  }, [onAcceptTimedEntryPopup, onOpenEntryPopup]);
+
+  const handleAttachPhoto = () => {
+    const prefix =
+      messageDraft.length > 0 && !messageDraft.endsWith(' ')
+        ? `${messageDraft} `
+        : messageDraft;
+    onMessageDraftChange(`${prefix}[📷 Photo]`);
+    inputRef.current?.focus();
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -136,6 +201,7 @@ export function InstagramEntryPage({
                 >
                   <Avatar
                     src={chat.avatar}
+                    fallbackSrc={chat.fallbackAvatar}
                     alt={chat.name}
                     size="md"
                     isOnline={chat.isActive}
@@ -192,7 +258,12 @@ export function InstagramEntryPage({
               >
                 <ArrowLeft className="w-5 h-5" />
               </IconButton>
-              <Avatar src={activeChat.avatar} alt={activeChat.name} size="sm" />
+              <Avatar
+                src={activeChat.avatar}
+                fallbackSrc={activeChat.fallbackAvatar}
+                alt={activeChat.name}
+                size="sm"
+              />
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-neutral-900 truncate">
                   {activeChat.name}
@@ -216,10 +287,39 @@ export function InstagramEntryPage({
                   {pageConfig.thread.supportCenterLabel}
                 </button>
               )}
-              <IconButton size="auto" variant="ghost" aria-label="Voice call">
+              {onToggleMute && (
+                <IconButton
+                  size="auto"
+                  variant="ghost"
+                  aria-label={
+                    activeChat.isMuted
+                      ? 'Unmute notifications'
+                      : 'Mute notifications'
+                  }
+                  aria-pressed={Boolean(activeChat.isMuted)}
+                  onClick={() => onToggleMute(activeChat.id)}
+                >
+                  {activeChat.isMuted ? (
+                    <BellOff className="w-5 h-5 text-blue-600" />
+                  ) : (
+                    <Bell className="w-5 h-5 text-neutral-700" />
+                  )}
+                </IconButton>
+              )}
+              <IconButton
+                size="auto"
+                variant="ghost"
+                aria-label="Voice call"
+                onClick={() => onSendMessage('📞 Started a voice call')}
+              >
                 <Phone className="w-5 h-5 text-neutral-700" />
               </IconButton>
-              <IconButton size="auto" variant="ghost" aria-label="Video call">
+              <IconButton
+                size="auto"
+                variant="ghost"
+                aria-label="Video call"
+                onClick={() => onSendMessage('📹 Started a video call')}
+              >
                 <Video className="w-5 h-5 text-neutral-700" />
               </IconButton>
               <IconButton
@@ -233,9 +333,32 @@ export function InstagramEntryPage({
             </div>
           </header>
 
+          {errorBanner && (
+            <div
+              role="alert"
+              className="px-4 py-2 bg-red-50 border-b border-red-200 text-red-700 text-xs font-medium flex items-center justify-between"
+            >
+              <span>{errorBanner}</span>
+              {onDismissError && (
+                <button
+                  type="button"
+                  onClick={onDismissError}
+                  className="underline cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-4">
             <div className="flex flex-col items-center text-center py-4 gap-2">
-              <Avatar src={activeChat.avatar} alt={activeChat.name} size="lg" />
+              <Avatar
+                src={activeChat.avatar}
+                fallbackSrc={activeChat.fallbackAvatar}
+                alt={activeChat.name}
+                size="lg"
+              />
               <h3 className="text-base font-bold text-neutral-900">
                 {activeChat.name}
               </h3>
@@ -255,6 +378,7 @@ export function InstagramEntryPage({
                 <div key={item.id} className="flex items-end gap-2 max-w-[75%]">
                   <Avatar
                     src={activeChat.avatar}
+                    fallbackSrc={activeChat.fallbackAvatar}
                     alt={activeChat.name}
                     size="xs"
                   />
@@ -274,8 +398,16 @@ export function InstagramEntryPage({
             className="p-3 md:p-4 border-t border-neutral-100 flex items-center gap-2"
           >
             <div className="flex-1 flex items-center gap-2 border border-neutral-200 rounded-full px-3 py-2">
-              <Camera className="w-5 h-5 text-neutral-500 flex-shrink-0" />
+              <button
+                type="button"
+                aria-label="Attach photo"
+                onClick={handleAttachPhoto}
+                className="text-neutral-500 hover:text-neutral-800 cursor-pointer flex-shrink-0"
+              >
+                <Camera className="w-5 h-5" />
+              </button>
               <input
+                ref={inputRef}
                 type="text"
                 value={messageDraft}
                 onChange={(e) => onMessageDraftChange(e.target.value)}
@@ -312,6 +444,12 @@ export function InstagramEntryPage({
           </p>
         </main>
       )}
+      <InstagramEntryPopup
+        isOpen={isTimedPopupOpen}
+        config={pageConfig.entryPopup}
+        onAccept={handleAcceptTimedPopup}
+        onIgnore={handleIgnoreTimedPopup}
+      />
     </div>
   );
 }

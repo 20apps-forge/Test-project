@@ -110,6 +110,7 @@ test('resolveGlobalAppConfig merges valid DB overrides and safely falls back on 
   });
 
   assert.deepEqual(safeFallback, GLOBAL_APP_CONFIG);
+  assert.equal(GLOBAL_APP_CONFIG.profiles.randomizeOnReload, false);
 });
 
 test('validateAppConfigPatch accepts valid patches and rejects unregistered Page IDs or bad types', () => {

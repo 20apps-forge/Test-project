@@ -28,6 +28,7 @@ export interface ChatsPageProps {
   inChatSearchQuery: string;
   errorBanner: string | null;
   popupConfig?: PopupConfig;
+  disableAutoPopup?: boolean;
   pageConfig?: ChatsPageConfig;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
@@ -60,6 +61,7 @@ export function ChatsPage({
   inChatSearchQuery,
   errorBanner,
   popupConfig = GLOBAL_APP_CONFIG.popup,
+  disableAutoPopup = false,
   pageConfig = CHATS_PAGE_CONFIG,
   onSelectChat,
   onBackToList,
@@ -79,6 +81,8 @@ export function ChatsPage({
   onAcceptTimedEntryPopup,
 }: ChatsPageProps) {
   const [isTimedPopupOpen, setIsTimedPopupOpen] = useState(false);
+  const [isInfoPanelOpen, setIsInfoPanelOpen] = useState(true);
+  const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
   const hasHandledTimedPopupRef = useRef(false);
 
   useEffect(() => {
@@ -94,7 +98,11 @@ export function ChatsPage({
   }, []);
 
   useEffect(() => {
-    if (!popupConfig.enabled || !popupConfig.autoShowOnEntry) {
+    if (
+      disableAutoPopup ||
+      !popupConfig.enabled ||
+      !popupConfig.autoShowOnEntry
+    ) {
       setIsTimedPopupOpen(false);
       return;
     }
@@ -113,6 +121,7 @@ export function ChatsPage({
       window.clearTimeout(timerId);
     };
   }, [
+    disableAutoPopup,
     popupConfig.enabled,
     popupConfig.autoShowOnEntry,
     popupConfig.autoShowDelayMs,
@@ -134,6 +143,27 @@ export function ChatsPage({
     onOpenEntryPopup?.('manual');
   }, [onAcceptTimedEntryPopup, onOpenEntryPopup]);
 
+  const handleToggleInfoPanel = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsMobileInfoOpen((prev) => !prev);
+      return;
+    }
+    setIsInfoPanelOpen((prev) => !prev);
+  }, []);
+
+  const handleNewMessageClick = useCallback(() => {
+    if (activeChat) {
+      onSelectChat(activeChat.id);
+    } else if (chats.length > 0) {
+      onSelectChat(chats[0].id);
+    }
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLInputElement>('input[aria-label="Message"]')
+        ?.focus();
+    }, 0);
+  }, [activeChat, chats, onSelectChat]);
+
   return (
     <>
       <ChatSidebar
@@ -148,12 +178,14 @@ export function ChatsPage({
         onFilterChange={onFilterChange}
         onResetFilters={onResetFilters}
         onOpenWorkspace={onOpenWorkspace}
+        onNewMessageClick={handleNewMessageClick}
       />
       <ChatArea
         activeChat={activeChat}
         threadItems={threadItems}
         messageDraft={messageDraft}
         mobileShowThread={mobileShowThread}
+        isInfoPanelOpen={isInfoPanelOpen}
         isInChatSearchOpen={isInChatSearchOpen}
         inChatSearchQuery={inChatSearchQuery}
         errorBanner={errorBanner}
@@ -163,6 +195,7 @@ export function ChatsPage({
         onSendMessage={onSendMessage}
         onSendLike={onSendLike}
         onBackToList={onBackToList}
+        onToggleInfoPanel={handleToggleInfoPanel}
         onToggleInfoSearch={onToggleInChatSearch}
         onInChatSearchChange={onInChatSearchChange}
         onDismissError={onDismissError}
@@ -171,12 +204,18 @@ export function ChatsPage({
         activeChat={activeChat}
         threadItems={threadItems}
         openAccordions={openAccordions}
+        isOpen={isInfoPanelOpen}
+        isMobileOpen={isMobileInfoOpen}
         config={pageConfig.infoPanel}
         onToggleMute={onToggleMute}
-        onToggleInChatSearch={onToggleInChatSearch}
+        onToggleInChatSearch={() => {
+          setIsMobileInfoOpen(false);
+          onToggleInChatSearch();
+        }}
         onToggleAccordion={onToggleAccordion}
         onOpenWorkspace={onOpenWorkspace}
         onOpenSupportPopup={onOpenEntryPopup}
+        onCloseMobile={() => setIsMobileInfoOpen(false)}
       />
       <ChatsEntryPopup
         isOpen={isTimedPopupOpen}

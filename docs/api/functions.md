@@ -19,8 +19,8 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
 ### `createApiApp(options?: CreateApiAppOptions): express.Express` & `startServer(port?: number): Promise<http.Server>`
 - **Module:** `server.ts`
 - **Purpose:** Node.js Express adapter wrapping `createApiEngine` on `/api/*` with `express.raw({ type: '*/*', limit: '100kb' })`.
-- **`startServer(port)`:** Defaults `port` to `Number(process.env.PORT) || 3000`. Mounts `vite.middlewares` when `NODE_ENV !== 'production'`, or serves `dist/` + SPA wildcard fallback (`* -> dist/index.html`) when `NODE_ENV === 'production'`. Binds `'0.0.0.0'`.
-- **Errors:** Returns `413 PAYLOAD_TOO_LARGE` (`entity.too.large`), `400 INVALID_JSON` (`SyntaxError` with `body`), or `500 INTERNAL_ERROR`.
+- **`startServer(port)`:** Defaults `port` to `Number(process.env.PORT) || 3000`. Mounts `vite.middlewares` when `NODE_ENV !== 'production'`, or serves `/assets` (`maxAge: '365d', immutable: true`), `dist/` (`maxAge: '1h'`), and SPA wildcard fallback (`* -> dist/index.html` with `Cache-Control: no-store`) when `NODE_ENV === 'production'`. Binds `'0.0.0.0'` and drains DB pools on `SIGINT`/`SIGTERM`.
+- **Errors:** Returns `413 PAYLOAD_TOO_LARGE` (`entity.too.large`) or `500 INTERNAL_ERROR`.
 
 ### `createPagesApiHandler(options?: CreateApiEngineOptions): PagesFunction<CloudflarePagesEnv>` & `onRequest`
 - **Module:** `functions/api/[[path]].ts`
@@ -48,19 +48,20 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
   - `routing.autoTrgRoutingDelayMs` & `popup.autoShowDelayMs`: finite number in `0..120000` (truncated via `Math.trunc`).
   - `routing.triggerTargetMap`: trimmed non-empty trigger keys excluding `'__proto__' | 'constructor' | 'prototype'` mapped to valid `TrgRouteId`.
   - `popup.continueLabel`: non-empty trimmed string.
-  - `profiles.apiTimeoutMs`: finite number in `500..15000` (truncated via `Math.trunc`).
+  - `profiles.apiTimeoutMs`: finite number in `500..60000` (truncated via `Math.trunc`).
 
 ### `validateAppConfigPatch(input: unknown): AppConfigValidationResult`
-- **Purpose:** Strict validator for external/HTTP patches (`PATCH /api/config`). Rejects non-objects, unknown top-level sections outside `site | routing | popup | profiles`, prototype-pollution map keys, invalid page/view IDs, or out-of-range numeric bounds with `{ ok: false, error: string }`.
+- **Purpose:** Strict validator for external/HTTP patches (`PATCH /api/config`). Rejects non-objects, unknown top-level sections outside `site | routing | popup | profiles | pages`, prototype-pollution map keys, invalid page/view IDs, or out-of-range numeric bounds with `{ ok: false, error: string }`.
 
 ---
 
 ## 3. Typed Client SDK (`src/core/apiClient.ts`)
 
-All 11 functions use `requestJson<T>` with an internal `8000ms` `AbortController` timeout and **never throw**. On failure they resolve `{ ok: false, error, code }` (`TIMEOUT`, `NETWORK_ERROR`, `EMPTY_RESPONSE`, `HTTP_ERROR`, or server `ApiErrorBody.code`).
+All HTTP client functions use `requestJson<T>` with a configurable `AbortController` timeout (`8000ms` default, synced via `setApiClientTimeoutMs()`) and optional `Authorization: Bearer` header (`setApiAuthToken()`), and **never throw**. On failure they resolve `{ ok: false, error, code }` (`TIMEOUT`, `NETWORK_ERROR`, `EMPTY_RESPONSE`, `HTTP_ERROR`, or server `ApiErrorBody.code`).
 
 | Function Signature | HTTP Request | `data` Type on `{ ok: true, data }` |
 | :--- | :--- | :--- |
+| `fetchApiHealth()` | `GET /api/health` | `ApiHealthInfo` |
 | `fetchAppConfig()` | `GET /api/config` | `{ config: GlobalAppConfig }` |
 | `updateAppConfig(patch: PartialGlobalAppConfig)` | `PATCH /api/config` | `{ config: GlobalAppConfig }` |
 | `fetchChats()` | `GET /api/chats` | `{ chats: ChatItem[]; threadsByChatId: Record<number, ThreadItem[]>; profileConfig?: ProfileConfig }` |
@@ -70,8 +71,10 @@ All 11 functions use `requestJson<T>` with an internal `8000ms` `AbortController
 | `markChatRead(chatId: number)` | `PATCH /api/chats/${chatId}/read` | `{ chat: ChatItem }` |
 | `toggleChatMute(chatId: number)` | `PATCH /api/chats/${chatId}/mute` | `{ chat: ChatItem }` |
 | `fetchWorkspaceTasks()` | `GET /api/workspace/tasks` | `{ tasks: WorkspaceTask[] }` |
-| `createWorkspaceTask(title: string, linkedChatId?: number)` | `POST /api/workspace/tasks` | `{ task: WorkspaceTask }` |
+| `createWorkspaceTask(title: string, linkedChatId?: number, details?: string)` | `POST /api/workspace/tasks` | `{ task: WorkspaceTask }` |
 | `cycleWorkspaceTask(taskId: number)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
+| `updateWorkspaceTask(taskId: number, patch: WorkspaceTaskUpdatePatch)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
+| `deleteWorkspaceTask(taskId: number)` | `DELETE /api/workspace/tasks/${taskId}` | `{ deletedId: number }` |
 
 ---
 
@@ -81,7 +84,7 @@ All 11 functions use `requestJson<T>` with an internal `8000ms` `AbortController
 - Returns the baseline state hydrated from `APP_CONFIG`, `CHAT_LIST`, `THREAD_ITEMS_BY_CHAT_ID`, `INITIAL_WORKSPACE_TASKS`, `ACTIVE_ENTRY_PAGE_ID`, `ACTIVE_TRG_PAGE_ID`, and `createDefaultProfileConfig()`.
 
 ### `workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState`
-- Pure reducer handling 28 discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_TASKS`, `UPDATE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`).
+- Pure reducer handling 29 discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_TASKS`, `UPDATE_TASK`, `DELETE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`).
 
 ### `resolveEscapeAction(params: { searchQuery: string; activeView: AppView }): EscapeResult`
 - Returns `'clear-search'` if `searchQuery.trim().length > 0`; else `'return-chats'` if `activeView === 'workspace' || activeView === 'support'`; else `'none'`. Note: `workspaceReducer` `'HANDLE_ESCAPE'` additionally closes `entryPopup.isOpen` first before calling `resolveEscapeAction`.

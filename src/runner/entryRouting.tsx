@@ -83,6 +83,7 @@ export interface EntryPageRendererProps {
   inChatSearchQuery: string;
   errorBanner: string | null;
   popupConfig?: PopupConfig;
+  disableAutoPopup?: boolean;
   pagesConfig?: Pick<
     AppPagesConfig,
     typeof CHATS_ENTRY_PAGE_ID | typeof INSTAGRAM_ENTRY_PAGE_ID
@@ -117,6 +118,8 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
         searchQuery={props.searchQuery}
         messageDraft={props.messageDraft}
         mobileShowThread={props.mobileShowThread}
+        errorBanner={props.errorBanner}
+        popupConfig={props.popupConfig}
         pageConfig={props.pagesConfig?.[INSTAGRAM_ENTRY_PAGE_ID]}
         onSelectChat={props.onSelectChat}
         onBackToList={props.onBackToList}
@@ -125,8 +128,11 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
         onMessageDraftChange={props.onMessageDraftChange}
         onSendMessage={props.onSendMessage}
         onSendLike={props.onSendLike}
+        onToggleMute={props.onToggleMute}
+        onDismissError={props.onDismissError}
         onOpenWorkspace={props.onOpenWorkspace}
         onOpenEntryPopup={props.onOpenEntryPopup}
+        onAcceptTimedEntryPopup={props.onAcceptTimedEntryPopup}
       />
     );
   }
@@ -145,6 +151,7 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       inChatSearchQuery={props.inChatSearchQuery}
       errorBanner={props.errorBanner}
       popupConfig={props.popupConfig}
+      disableAutoPopup={props.disableAutoPopup}
       pageConfig={props.pagesConfig?.[CHATS_ENTRY_PAGE_ID]}
       onSelectChat={props.onSelectChat}
       onBackToList={props.onBackToList}

@@ -7,6 +7,13 @@ import { createDatabase } from 'db0';
 import nodeSqlite from 'db0/connectors/node-sqlite';
 import { ENTRY_PAGE_IDS, TRG_PAGE_IDS } from '../../App.Config';
 import { createApiEngine } from '../apiEngine';
+import {
+  createNodeNeonHttpConnector,
+  createPgPoolConnector,
+  type NodeNeonHttpQueryFn,
+  normalizeNodePgParams,
+  type PgPoolLike,
+} from './nodeDbAdapter';
 import { SCHEMA_STATEMENTS } from './schema';
 import { createSqlStateStore } from './sqlStateStore';
 
@@ -82,6 +89,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: 'Verify persistent SQLite row',
+          details: 'Support ticket details persisted in SQLite',
           linkedChatId: 4,
         }),
       })
@@ -144,27 +152,36 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
       new Request('http://localhost/api/workspace/tasks')
     );
     const tasksBody = (await tasksRes.json()) as {
-      tasks: Array<{ title: string }>;
+      tasks: Array<{ title: string; details?: string }>;
     };
     assert.equal(tasksBody.tasks[0]?.title, 'Verify persistent SQLite row');
+    assert.equal(
+      tasksBody.tasks[0]?.details,
+      'Support ticket details persisted in SQLite'
+    );
   } finally {
     await db2.dispose();
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
-test('sqlStateStore handles corrupt JSON rows, future page_configs rows, and DB failures without crashing', async () => {
+test('sqlStateStore handles corrupt JSON rows, future page_configs rows, unsupported schema_version, stale-row DELETEs, and propagates write errors', async () => {
   const db = createDatabase(nodeSqlite({ name: ':memory:' }));
   try {
     const store = createSqlStateStore(db);
+    assert.equal(await store.ping?.(), true);
     // First load on empty DB bootstraps tables and returns null
     const initial = await store.load();
     assert.equal(initial, null);
 
-    // Insert a corrupt row + an unregistered future page row directly
+    // Insert a corrupt row + an unsupported schema_version row + an unregistered future page row directly
     await db.sql`
       INSERT INTO app_config (key, schema_version, value_json, updated_at)
       VALUES ('site', 1, '{broken-json', '2026-12-03T00:00:00Z')
+    `;
+    await db.sql`
+      INSERT INTO app_config (key, schema_version, value_json, updated_at)
+      VALUES ('routing', 999, '{"defaultView":"support"}', '2026-12-03T00:00:00Z')
     `;
     await db.sql`
       INSERT INTO page_configs (page_id, page_group, schema_version, config_json, updated_at)
@@ -174,11 +191,80 @@ test('sqlStateStore handles corrupt JSON rows, future page_configs rows, and DB 
     const hydrated = await store.load();
     assert.ok(hydrated?.appConfig);
     assert.equal(hydrated.appConfig.site.appName, 'Messenger Clone');
+    // schema_version 999 row is safely ignored
+    assert.equal(hydrated.appConfig.routing.defaultView, 'chats');
+
+    // Verify stale-row DELETE reconciliation when tasks or messages shrink
+    const baseConfig = (await import('../../App.Config')).GLOBAL_APP_CONFIG;
+    await store.save({
+      appConfig: baseConfig,
+      chats: [
+        {
+          id: 4,
+          name: 'Ahmed',
+          avatar: '/a.jpg',
+          lastMsg: 'Hi',
+          time: '1m',
+          isUnread: false,
+          chatCategory: 'direct',
+        },
+      ],
+      profileConfig: {
+        mode: 'auto',
+        scope: 'all',
+        sourceUsed: 'builtin-local',
+        seed: 1,
+        updatedAt: '2026-12-03T00:00:00Z',
+      },
+      tasks: [
+        { id: 1, title: 'Task 1', status: 'pending', priority: 'normal' },
+        { id: 2, title: 'Task 2', status: 'done', priority: 'high' },
+      ],
+      messagesByChatId: {
+        4: [
+          { id: 1, kind: 'text', date: '12/3', time: '10:00 AM', text: 'First', sender: 'me' },
+          { id: 2, kind: 'text', date: '12/3', time: '10:01 AM', text: 'Second', sender: 'them' },
+        ],
+      },
+    });
+
+    // Save again with Task 2 and Message 2 removed
+    await store.save({
+      appConfig: baseConfig,
+      chats: [
+        {
+          id: 4,
+          name: 'Ahmed',
+          avatar: '/a.jpg',
+          lastMsg: 'First',
+          time: '1m',
+          isUnread: false,
+          chatCategory: 'direct',
+        },
+      ],
+      profileConfig: {
+        mode: 'auto',
+        scope: 'all',
+        sourceUsed: 'builtin-local',
+        seed: 1,
+        updatedAt: '2026-12-03T00:00:00Z',
+      },
+      tasks: [{ id: 1, title: 'Task 1', status: 'pending', priority: 'normal' }],
+      messagesByChatId: {
+        4: [{ id: 1, kind: 'text', date: '12/3', time: '10:00 AM', text: 'First', sender: 'me' }],
+      },
+    });
+
+    const afterDelete = await store.load();
+    assert.equal(afterDelete?.tasks?.length, 1);
+    assert.equal(afterDelete?.tasks?.[0]?.id, 1);
+    assert.equal(afterDelete?.messagesByChatId?.[4]?.length, 1);
+    assert.equal(afterDelete?.messagesByChatId?.[4]?.[0]?.id, 1);
   } finally {
     await db.dispose();
   }
 
-  // Verify load() and save() never throw even when underlying DB fails
+  // Verify load() returns null, ping() returns false, and save() rejects when underlying DB fails
   const brokenDb = {
     connector: 'node-sqlite' as const,
     dialect: 'sqlite' as const,
@@ -210,8 +296,9 @@ test('sqlStateStore handles corrupt JSON rows, future page_configs rows, and DB 
   const brokenStore = createSqlStateStore(
     brokenDb as unknown as Parameters<typeof createSqlStateStore>[0]
   );
+  assert.equal(await brokenStore.ping?.(), false);
   assert.equal(await brokenStore.load(), null);
-  await assert.doesNotReject(
+  await assert.rejects(
     brokenStore.save({
       appConfig: (await import('../../App.Config')).GLOBAL_APP_CONFIG,
       chats: [],
@@ -224,6 +311,265 @@ test('sqlStateStore handles corrupt JSON rows, future page_configs rows, and DB 
       },
       tasks: [],
       messagesByChatId: {},
-    })
+    }),
+    /DB down/
   );
 });
+
+test('apiEngine caches read hydration across GETs and returns 503 on storage outage', async () => {
+  let loadCalls = 0;
+  let shouldFailWrite = false;
+  let isHealthy = true;
+
+  const customPersistence = {
+    async ping() {
+      return isHealthy;
+    },
+    async load() {
+      loadCalls += 1;
+      return null;
+    },
+    async save() {
+      if (shouldFailWrite) {
+        throw new Error('Disk write error');
+      }
+    },
+  };
+
+  const engine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'sqlite',
+    persistence: customPersistence,
+  });
+
+  // Multiple GET calls only hydrate once
+  await engine.handleRequest(new Request('http://localhost/api/config'));
+  await engine.handleRequest(new Request('http://localhost/api/chats'));
+  await engine.handleRequest(new Request('http://localhost/api/workspace/tasks'));
+  assert.equal(loadCalls, 1);
+
+  // Failing write returns 503 STORAGE_WRITE_FAILED and rolls back in-memory mutation
+  shouldFailWrite = true;
+  const failedPatch = await engine.handleRequest(
+    new Request('http://localhost/api/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ routing: { autoTrgRouting: true } }),
+    })
+  );
+  assert.equal(failedPatch.status, 503);
+  const failedBody = (await failedPatch.json()) as { code: string };
+  assert.equal(failedBody.code, 'STORAGE_WRITE_FAILED');
+
+  // Verify config was rolled back
+  const cfgAfterFail = await engine.handleRequest(
+    new Request('http://localhost/api/config')
+  );
+  const cfgBody = (await cfgAfterFail.json()) as {
+    config: { routing: { autoTrgRouting: boolean } };
+  };
+  assert.equal(cfgBody.config.routing.autoTrgRouting, false);
+
+  // Healthcheck returns 503 when ping() reports false
+  isHealthy = false;
+  const unhealthyGet = await engine.handleRequest(
+    new Request('http://localhost/api/health')
+  );
+  assert.equal(unhealthyGet.status, 503);
+  const unhealthyBody = (await unhealthyGet.json()) as {
+    ok: boolean;
+    storageHealthy: boolean;
+  };
+  assert.equal(unhealthyBody.ok, false);
+  assert.equal(unhealthyBody.storageHealthy, false);
+
+  const unhealthyHead = await engine.handleRequest(
+    new Request('http://localhost/api/health', { method: 'HEAD' })
+  );
+  assert.equal(unhealthyHead.status, 503);
+});
+
+test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP) execute $1..$n SQL and transactions', async () => {
+  assert.equal(
+    normalizeNodePgParams("INSERT INTO t (a, b) VALUES (?, '?') AND c = ?"),
+    "INSERT INTO t (a, b) VALUES ($1, '?') AND c = $2"
+  );
+
+  const builtinSqlite = (
+    process as unknown as {
+      getBuiltinModule?: (id: string) => {
+        DatabaseSync: new (path: string) => {
+          exec: (sql: string) => void;
+          prepare: (sql: string) => {
+            all: (...params: unknown[]) => unknown[];
+            run: (...params: unknown[]) => unknown;
+          };
+          close: () => void;
+        };
+      };
+    }
+  ).getBuiltinModule?.('node:sqlite');
+  assert.ok(builtinSqlite);
+
+  // 1. Verify createPgPoolConnector pins client across BEGIN..COMMIT and drains via pool.end()
+  const pgSqlite = new builtinSqlite.DatabaseSync(':memory:');
+  let poolConnectCount = 0;
+  let clientReleaseCount = 0;
+  let poolEndCount = 0;
+  let sawBeginOnClient = false;
+  let sawCommitOnClient = false;
+  let sawDollarParams = false;
+
+  const execTranslated = (pgSql: string, params: unknown[] = []) => {
+    if (/\$\d+/.test(pgSql)) {
+      sawDollarParams = true;
+    }
+    const sqliteSql = pgSql.replace(/\$\d+/g, '?');
+    const upper = sqliteSql.trim().toUpperCase();
+    if (upper === 'BEGIN') {
+      pgSqlite.exec('BEGIN IMMEDIATE');
+      return { rows: [] };
+    }
+    if (upper === 'COMMIT' || upper === 'ROLLBACK') {
+      pgSqlite.exec(upper);
+      return { rows: [] };
+    }
+    if (/^SELECT\b/i.test(sqliteSql.trim())) {
+      return { rows: pgSqlite.prepare(sqliteSql).all(...params) };
+    }
+    if (params.length === 0) {
+      pgSqlite.exec(sqliteSql);
+      return { rows: [] };
+    }
+    pgSqlite.prepare(sqliteSql).run(...params);
+    return { rows: [] };
+  };
+
+  const mockPgPool: PgPoolLike = {
+    async query(sql, params = []) {
+      return execTranslated(sql, params);
+    },
+    async connect() {
+      poolConnectCount += 1;
+      return {
+        async query(sql, params = []) {
+          const upper = sql.trim().toUpperCase();
+          if (upper === 'BEGIN') sawBeginOnClient = true;
+          if (upper === 'COMMIT') sawCommitOnClient = true;
+          return execTranslated(sql, params);
+        },
+        release() {
+          clientReleaseCount += 1;
+        },
+      };
+    },
+    async end() {
+      poolEndCount += 1;
+    },
+  };
+
+  const pgDb = createDatabase(createPgPoolConnector({}, mockPgPool));
+  const pgStore = createSqlStateStore(pgDb, { dialect: 'postgresql' });
+  const pgEngine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'postgresql',
+    persistence: pgStore,
+  });
+
+  try {
+    assert.equal(await pgStore.ping?.(), true);
+    const taskRes = await pgEngine.handleRequest(
+      new Request('http://localhost/api/workspace/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'PgPool Pooled Task', linkedChatId: 1 }),
+      })
+    );
+    assert.equal(taskRes.status, 201);
+    assert.equal(poolConnectCount, 1);
+    assert.equal(sawBeginOnClient, true);
+    assert.equal(sawCommitOnClient, true);
+    assert.equal(clientReleaseCount, 1);
+    assert.equal(sawDollarParams, true);
+
+    const loaded = await pgStore.load();
+    assert.equal(loaded?.tasks?.[0]?.title, 'PgPool Pooled Task');
+  } finally {
+    await pgDb.dispose();
+    pgSqlite.close();
+  }
+  assert.equal(poolEndCount, 1);
+
+  // 2. Verify createNodeNeonHttpConnector batches writes via sqlFn.transaction()
+  const neonSqlite = new builtinSqlite.DatabaseSync(':memory:');
+  let neonTxCount = 0;
+
+  const execNeonTranslated = (pgSql: string, params: unknown[] = []) => {
+    const sqliteSql = pgSql.replace(/\$\d+/g, '?');
+    if (/^SELECT\b/i.test(sqliteSql.trim())) {
+      return { rows: neonSqlite.prepare(sqliteSql).all(...params) };
+    }
+    if (params.length === 0) {
+      neonSqlite.exec(sqliteSql);
+      return { rows: [] };
+    }
+    neonSqlite.prepare(sqliteSql).run(...params);
+    return { rows: [] };
+  };
+
+  const mockNeonFn: NodeNeonHttpQueryFn = {
+    async query(sql, params = []) {
+      return execNeonTranslated(sql, params);
+    },
+    async transaction(fn) {
+      neonTxCount += 1;
+      neonSqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const ops = fn({
+          query: (sql, params = []) => ({ sql, params }),
+        }) as Array<{ sql: string; params: unknown[] }>;
+        for (const op of ops) {
+          execNeonTranslated(op.sql, op.params);
+        }
+        neonSqlite.exec('COMMIT');
+        return [];
+      } catch (err) {
+        neonSqlite.exec('ROLLBACK');
+        throw err;
+      }
+    },
+  };
+
+  const neonDb = createDatabase(
+    createNodeNeonHttpConnector(
+      'postgresql://user:pass@ep-node.us-east-2.aws.neon.tech/neondb',
+      mockNeonFn
+    )
+  );
+  const neonStore = createSqlStateStore(neonDb, { dialect: 'postgresql' });
+  const neonEngine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'postgresql',
+    persistence: neonStore,
+  });
+
+  try {
+    assert.equal(await neonStore.ping?.(), true);
+    const patchRes = await neonEngine.handleRequest(
+      new Request('http://localhost/api/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ popup: { continueLabel: 'Neon HTTP Node' } }),
+      })
+    );
+    assert.equal(patchRes.status, 200);
+    assert.equal(neonTxCount, 1);
+
+    const loaded = await neonStore.load();
+    assert.equal(loaded?.appConfig?.popup.continueLabel, 'Neon HTTP Node');
+  } finally {
+    await neonDb.dispose();
+    neonSqlite.close();
+  }
+});
+

@@ -1,30 +1,36 @@
-import { Bell, BellOff, Search, User } from 'lucide-react';
+import { Bell, BellOff, Search, User, X } from 'lucide-react';
 import { ACCORDION_TITLES, ChatItem, ThreadItem } from '../../../../data/mockChats';
 import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
-import { Accordion, Avatar } from '../ui';
+import { Accordion, Avatar, IconButton } from '../ui';
 
 export interface ChatInfoPanelProps {
   activeChat: ChatItem | null;
   threadItems?: ThreadItem[];
   openAccordions?: string[];
+  isOpen?: boolean;
+  isMobileOpen?: boolean;
   config?: ChatsPageConfig['infoPanel'];
   onToggleMute?: (chatId: number) => void;
   onToggleInChatSearch?: () => void;
   onToggleAccordion?: (title: string) => void;
   onOpenWorkspace?: () => void;
   onOpenSupportPopup?: (sourceTrigger?: string) => void;
+  onCloseMobile?: () => void;
 }
 
 export function ChatInfoPanel({
   activeChat,
   threadItems = [],
   openAccordions = [],
+  isOpen = true,
+  isMobileOpen = false,
   config = CHATS_PAGE_CONFIG.infoPanel,
   onToggleMute,
   onToggleInChatSearch,
   onToggleAccordion,
   onOpenWorkspace,
   onOpenSupportPopup,
+  onCloseMobile,
 }: ChatInfoPanelProps) {
   if (!activeChat) return null;
 
@@ -90,7 +96,10 @@ export function ChatInfoPanel({
             {onOpenSupportPopup && (
               <button
                 type="button"
-                onClick={() => onOpenSupportPopup('privacy-support')}
+                onClick={() => {
+                  onCloseMobile?.();
+                  onOpenSupportPopup('privacy-support');
+                }}
                 className="w-full py-1.5 rounded-md bg-white border border-gray-200 text-blue-600 font-semibold hover:bg-gray-50 cursor-pointer transition-colors"
               >
                 {config.openSupportLabel}
@@ -103,11 +112,36 @@ export function ChatInfoPanel({
     }
   };
 
+  if (!isOpen && !isMobileOpen) {
+    return null;
+  }
+
   return (
     <aside
       aria-label="Chat information"
-      className="hidden md:flex md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px] bg-white md:my-2.5 md:mr-2.5 md:rounded-xl md:border md:border-gray-200/75 flex-col flex-shrink-0 overflow-y-auto"
+      className={`${
+        isMobileOpen
+          ? 'fixed inset-0 z-40 flex w-full bg-white md:static'
+          : 'hidden'
+      } ${
+        isOpen ? 'md:flex' : 'md:hidden'
+      } md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px] bg-white md:my-2.5 md:mr-2.5 md:rounded-xl md:border md:border-gray-200/75 flex-col flex-shrink-0 overflow-y-auto`}
     >
+      {isMobileOpen && onCloseMobile && (
+        <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-200/75 md:hidden">
+          <span className="text-sm font-semibold text-[#050505]">
+            Conversation details
+          </span>
+          <IconButton
+            size="md"
+            variant="neutral"
+            aria-label="Close conversation information"
+            onClick={onCloseMobile}
+          >
+            <X className="w-4 h-4" />
+          </IconButton>
+        </div>
+      )}
       <div className="flex flex-col items-center pt-4 pb-2.5 xl:pt-6 xl:pb-3.5 px-2.5 text-center">
         <Avatar
           src={activeChat.avatar}

@@ -19,6 +19,10 @@ export type CreateApiAppOptions = CreateApiEngineOptions & NodeDbAdapterOptions;
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  const env = options.env ?? process.env;
   const resolvedDb = options.persistence
     ? null
     : resolveNodePersistence({
@@ -26,15 +30,23 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
         sqlitePath: options.sqlitePath,
         databaseUrl: options.databaseUrl,
         pgSsl: options.pgSsl,
-        env: options.env,
+        env,
       });
 
   if (resolvedDb?.persistence) {
     app.locals.disposePersistence = resolvedDb.dispose;
   }
 
+  const rawRateLimit = Number(env.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
   const engine = createApiEngine({
     runtimeLabel: 'express-node',
+    apiAuthToken: options.apiAuthToken ?? env.API_AUTH_TOKEN?.trim(),
+    corsOrigin: options.corsOrigin ?? env.CORS_ALLOWED_ORIGIN?.trim(),
+    rateLimitMaxMutatingPerMinute:
+      options.rateLimitMaxMutatingPerMinute ??
+      (Number.isFinite(rawRateLimit) && rawRateLimit > 0
+        ? Math.trunc(rawRateLimit)
+        : undefined),
     ...(resolvedDb
       ? {
           storageLabel: resolvedDb.storageLabel,
@@ -42,6 +54,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
         }
       : {}),
     ...options,
+  });
+
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
   });
 
   app.use('/api', express.raw({ type: '*/*', limit: '100kb' }));
@@ -60,6 +79,9 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
         } else if (Array.isArray(value)) {
           headers.set(key, value.join(', '));
         }
+      }
+      if (!headers.has('x-forwarded-for') && req.ip) {
+        headers.set('x-forwarded-for', req.ip);
       }
 
       const hasBody = method !== 'GET' && method !== 'HEAD';
@@ -99,13 +121,6 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       } satisfies ApiErrorBody);
       return;
     }
-    if (err instanceof SyntaxError && 'body' in err) {
-      res.status(400).json({
-        error: 'Invalid JSON payload',
-        code: 'INVALID_JSON',
-      } satisfies ApiErrorBody);
-      return;
-    }
     res.status(500).json({
       error: 'Internal server error',
       code: 'INTERNAL_ERROR',
@@ -130,8 +145,16 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const distDir = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        '/assets',
+        express.static(path.join(distDir, 'assets'), {
+          maxAge: '365d',
+          immutable: true,
+        })
+      );
+      app.use(express.static(distDir, { index: false, maxAge: '1h' }));
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
@@ -140,12 +163,29 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`Messenger Clone server listening on http://0.0.0.0:${port}`);
   });
-  httpServer.on('close', () => {
+
+  let isDisposed = false;
+  const disposeOnce = async () => {
+    if (isDisposed) return;
+    isDisposed = true;
     const dispose = app.locals.disposePersistence as
       | (() => Promise<void>)
       | undefined;
-    void dispose?.();
+    await dispose?.();
+  };
+
+  httpServer.on('close', () => {
+    void disposeOnce();
   });
+
+  const handleShutdownSignal = () => {
+    httpServer.close(() => {
+      void disposeOnce();
+    });
+  };
+  process.once('SIGINT', handleShutdownSignal);
+  process.once('SIGTERM', handleShutdownSignal);
+
   return httpServer;
 }
 

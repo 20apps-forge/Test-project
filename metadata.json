@@ -1,6 +1,6 @@
 {
   "name": "Messenger Clone",
-  "description": "Messenger UI clone imported from HTML template.",
+  "description": "Multi-channel team messaging workspace, configurable entry/target routing, and customer support desk.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

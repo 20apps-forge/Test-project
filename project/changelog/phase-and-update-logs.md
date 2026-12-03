@@ -4,6 +4,14 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 1. JSON Page Manager Update — Phase 01: Unified `page.manifest.json` Schema & Generic Validator (`2026-12-04`)
+- **Scope Lock (`src/core/pageManifest.ts`, `src/core/pageManifest.test.ts`, & Governance Docs Only — Zero UI, `server.ts`, `functions/`, or `sqlStateStore.ts` Changes):**
+  - **Findings Resolved (`JPM-02`, `JPM-03` foundation):**
+  - **Added:**
+    - `/src/core/pageManifest.ts`: Defined `PageManifestJson`, `PageGroup`, `PageManifestMeta`, `PageManifestAssets`, and implemented Web-Standard `resolveConfigFromShape()`, `validateConfigPatchAgainstShape()`, and `validatePageManifest()` with prototype-pollution (`__proto__`, `constructor`, `prototype`) and `pageId`/`id` preservation guards.
+    - `/src/core/pageManifest.test.ts`: Added unit tests covering recursive shape resolution, strict type/unknown-key/prototype-pollution validation, and manifest validation.
+  - **Docs Updated:** `notes/JSON-PAGE-MANAGER-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`1 / 6` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 1. Forensic Audit & Baseline Freeze `10` (`notes/BASELINE/10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md`) (2026-12-03)
 - **Scope Lock (Docs-Only Freeze):** Zero modifications to `src/`, `functions/`, `server.ts`, `public/`, `package.json`, `wrangler.toml`, `.env.example`, or `vite.config.ts`. Completed full-repository forensic audit and froze `/notes/BASELINE/10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md` as the active authoritative continuation baseline.
 - **Verified Snapshot:** `289` tracked workspace files (`~3.17 MB`), `0` cross-page component import violations, `5/5` pure-JSON `page.config.tsx` modules, `20/20` governed dirs (`135` `.md` files, `0` broken relative links), `npm run lint` (`0` errors), `npm test` (`65/65` across `13` suites), `npm run cf:build` (`532ms`, `22` `dist/` files, `347,541 B` Worker with `0` `node:`/`react`), `bun audit` (`0` vuln / `308` pkgs), and live Express (`NODE_ENV=production` SQLite, `GET /` `no-store`, `/assets/*` `max-age=31536000, immutable`) & Cloudflare Pages (`createPagesApiHandler`) HTTP probes passed.

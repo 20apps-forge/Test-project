@@ -16,7 +16,7 @@
 
 | Feature / Deliverable | Target Phase | Current State |
 | :--- | :---: | :--- |
-| Generic `PageManifestJson` schema & shape-based validator (`src/core/pageManifest.ts`) | Phase 01 | Not started |
+| Generic `PageManifestJson` schema & shape-based validator (`src/core/pageManifest.ts`) | Phase 01 | **Completed** (`src/core/pageManifest.ts` + `src/core/pageManifest.test.ts`) |
 | Self-contained `src/pages/{entry,trg}/<Page>/` packages with `page.manifest.json` | Phase 02 | Not started (currently split across 4 folders with `page.config.tsx`) |
 | Zero-edit codegen script (`scripts/sync-pages.ts` -> `src/generated/pages.*.gen.ts`) | Phase 02 | Not started |
 | Dynamic routing/renderer/DB fallback & generic contract tests | Phase 03 | Not started |

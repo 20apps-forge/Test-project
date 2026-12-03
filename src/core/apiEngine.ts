@@ -68,6 +68,8 @@ export interface CreateApiEngineOptions {
   storageLabel?: ApiStorageMode;
   persistence?: ApiStatePersistence;
   apiAuthToken?: string;
+  requireAuthForReads?: boolean;
+  forceSyncOnRead?: boolean;
   corsOrigin?: string;
   rateLimitMaxMutatingPerMinute?: number;
 }
@@ -292,6 +294,16 @@ export function createApiEngine(
       return true;
     }
     recent.push(now);
+    if (mutatingTimestampsByIp.size >= 128) {
+      for (const [entryKey, timestamps] of mutatingTimestampsByIp.entries()) {
+        const active = timestamps.filter((ts) => ts > windowStart);
+        if (active.length === 0) {
+          mutatingTimestampsByIp.delete(entryKey);
+        } else if (active.length !== timestamps.length) {
+          mutatingTimestampsByIp.set(entryKey, active);
+        }
+      }
+    }
     if (mutatingTimestampsByIp.size >= 512 && !mutatingTimestampsByIp.has(key)) {
       const oldestKey = mutatingTimestampsByIp.keys().next().value;
       if (typeof oldestKey === 'string') {
@@ -433,7 +445,7 @@ export function createApiEngine(
     pathname: string,
     isMutatingRequest: boolean
   ): Promise<Response> {
-    await syncFromPersistence(isMutatingRequest);
+    await syncFromPersistence(isMutatingRequest || Boolean(options.forceSyncOnRead));
 
     if (pathname === '/api/config') {
       if (method === 'GET') {
@@ -962,17 +974,19 @@ export function createApiEngine(
       }
 
       const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
-      if (isMutatingRequest) {
-        if (expectedAuthToken) {
-          const provided = extractProvidedAuthToken(request);
-          if (!provided || provided !== expectedAuthToken) {
-            return respondError(
-              401,
-              'Valid API authorization token required for mutating requests',
-              'UNAUTHORIZED'
-            );
-          }
+      if (expectedAuthToken && (isMutatingRequest || options.requireAuthForReads)) {
+        const provided = extractProvidedAuthToken(request);
+        if (!provided || provided !== expectedAuthToken) {
+          return respondError(
+            401,
+            isMutatingRequest
+              ? 'Valid API authorization token required for mutating requests'
+              : 'Valid API authorization token required',
+            'UNAUTHORIZED'
+          );
         }
+      }
+      if (isMutatingRequest) {
         if (isRateLimited(request)) {
           return respondError(
             429,

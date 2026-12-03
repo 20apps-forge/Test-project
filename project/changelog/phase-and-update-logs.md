@@ -4,7 +4,15 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Production Bugfix Update — Phase 01: Critical UI, Routing & Client Telemetry Fixes (`2026-12-04`)
+## 1. Production Bugfix Update — Phase 02: D1 Batch, Edge Concurrency & Security Hardening (`2026-12-04`)
+- **Scope Lock (`src/core/db/sqlStateStore.ts`, `src/core/apiEngine.ts`, & Governance Docs Only — Zero React UI, `App.tsx`, `server.ts`, `functions/`, or `manage/` Changes):**
+  - **Bugs Resolved (`4`):** `BUG-03`, `BUG-06`, `BUG-07`, `BUG-08`.
+  - **Updated:**
+    - `/src/core/db/sqlStateStore.ts`: Added stale `page_configs` `DELETE` reconciliation inside `writeSnapshotWithD1Batch()` for 1:1 parity with `executeSnapshotStatements()`.
+    - `/src/core/apiEngine.ts`: Added `requireAuthForReads?: boolean` and `forceSyncOnRead?: boolean` to `CreateApiEngineOptions`, enforced `apiAuthToken` on `GET`/`HEAD` business routes when `requireAuthForReads` is enabled, forced fresh persistence sync when `forceSyncOnRead` is enabled, and added periodic expired-entry pruning for `mutatingTimestampsByIp` inside `isRateLimited()`.
+  - **Docs Updated:** `notes/PRODUCTION-BUGFIX-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`2 / 4` completed) and `project/changelog/phase-and-update-logs.md`.
+
+## 2. Production Bugfix Update — Phase 01: Critical UI, Routing & Client Telemetry Fixes (`2026-12-04`)
 - **Scope Lock (`src/entryPages/InstagramEntryPage.tsx`, `src/trgpages/SupportPage.tsx`, `src/App.tsx`, `src/core/apiClient.ts`, & Governance Docs Only — Zero `apiEngine.ts`, `sqlStateStore.ts`, `server.ts`, `functions/`, or `manage/` Changes):**
   - **Bugs Resolved (`4`):** `BUG-01`, `BUG-02`, `BUG-04`, `BUG-05`.
   - **Updated:**

@@ -21,9 +21,9 @@
 | `BUG-02` | Phase 01 | `SupportPage` `PAGE_ICON` missing fallback | **Fixed** (`SupportPage.tsx` `?? LifeBuoy`) |
 | `BUG-04` | Phase 01 | `App.tsx` unsafe `topNav` access & static `CHAT_LIST` URL validation | **Fixed** (`App.tsx` `?.topNav` + `chatsRef`) |
 | `BUG-05` | Phase 01 | `apiClient.ts` omits `storageHealthy` | **Fixed** (`apiClient.ts` `ApiHealthInfo`) |
-| `BUG-03` | Phase 02 | D1 `writeSnapshotWithD1Batch` missing stale `page_configs` delete | Pending |
-| `BUG-06` | Phase 02 | Edge multi-isolate cache staleness & non-atomic `nextId` | Pending |
-| `BUG-07` | Phase 02 | `GET /api/*` auth option when `API_AUTH_TOKEN` is configured | Pending |
-| `BUG-08` | Phase 02 | Unbounded `rateLimitMap` memory growth | Pending |
+| `BUG-03` | Phase 02 | D1 `writeSnapshotWithD1Batch` missing stale `page_configs` delete | **Fixed** (`sqlStateStore.ts`) |
+| `BUG-06` | Phase 02 | Edge multi-isolate cache staleness & non-atomic `nextId` | **Fixed** (`apiEngine.ts` `forceSyncOnRead`) |
+| `BUG-07` | Phase 02 | `GET /api/*` auth option when `API_AUTH_TOKEN` is configured | **Fixed** (`apiEngine.ts` `requireAuthForReads`) |
+| `BUG-08` | Phase 02 | Unbounded `rateLimitMap` memory growth | **Fixed** (`apiEngine.ts` expired-entry pruning) |
 | `BUG-09` | Phase 03 | Standalone page package decoupling | Pending |
 | `BUG-10` | Phase 04 | Demo clarity & full local verification gate | Pending |

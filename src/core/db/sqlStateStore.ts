@@ -568,8 +568,10 @@ export function createSqlStateStore(
     }
 
     const pages = snapshot.appConfig.pages ?? {};
+    const validPageIds: string[] = [];
     for (const [pageId, pageConfig] of Object.entries(pages)) {
       if (!pageConfig || typeof pageConfig !== 'object') continue;
+      validPageIds.push(pageId);
       const pageGroup = resolvePageGroup(pageId);
       const configJson = JSON.stringify(pageConfig);
       statements.push(
@@ -584,6 +586,19 @@ export function createSqlStateStore(
                updated_at = excluded.updated_at`
           )
           .bind(pageId, pageGroup, schemaVersion, configJson, now)
+      );
+    }
+
+    if (validPageIds.length === 0) {
+      statements.push(d1.prepare('DELETE FROM page_configs').bind());
+    } else {
+      const quotedIds = validPageIds
+        .map((id) => `'${id.replace(/'/g, "''")}'`)
+        .join(', ');
+      statements.push(
+        d1
+          .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${quotedIds})`)
+          .bind()
       );
     }
 

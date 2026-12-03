@@ -4,6 +4,15 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 2. JSON Page Manager Update — Phase 02: Self-Contained Page Packages & Zero-Edit Codegen (`2026-12-04`)
+- **Scope Lock (`src/pages/{entry,trg}/**`, `scripts/sync-pages.ts`, `src/generated/*`, `package.json`, `vite.config.ts`, & Governance Docs Only — Zero `server.ts`, `functions/`, `sqlStateStore.ts`, or `manage/` Changes):**
+  - **Findings Resolved (`JPM-01`, `JPM-05`):**
+  - **Added / Updated:**
+    - `src/pages/entry/{ChatsPage,InstagramEntryPage,WorkspacePage}/{page.manifest.json,Page.tsx}` and `src/pages/trg/{SupportPage,windowsLight}/{page.manifest.json,Page.tsx}` with 1:1 default config parity.
+    - `/scripts/sync-pages.ts` + `package.json` (`pages:sync`, `predev`, `prebuild`, `precf:build`, `pretest`) generating Web-Standard `/src/generated/pages.manifest.gen.ts` and React `/src/generated/pages.ui.gen.ts`.
+    - `/vite.config.ts`: Extended `copy-unbundled-src-assets` to copy `src/pages/{entry,trg}/*/assets/**` into `dist/`.
+  - **Docs Updated:** `notes/JSON-PAGE-MANAGER-UPDATE/{003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md` (`2 / 6` completed) and `project/changelog/phase-and-update-logs.md`.
+
 ## 1. JSON Page Manager Update — Phase 01: Unified `page.manifest.json` Schema & Generic Validator (`2026-12-04`)
 - **Scope Lock (`src/core/pageManifest.ts`, `src/core/pageManifest.test.ts`, & Governance Docs Only — Zero UI, `server.ts`, `functions/`, or `sqlStateStore.ts` Changes):**
   - **Findings Resolved (`JPM-02`, `JPM-03` foundation):**

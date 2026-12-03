@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "pageId": "instagram-direct",
+  "group": "entry",
+  "folderName": "InstagramEntryPage",
+  "routeIds": ["instagram-direct"],
+  "meta": {
+    "providerName": "Instagram Direct",
+    "title": "Instagram Direct Mockup",
+    "label": "Instagram Direct Mockup",
+    "description": "Instagram Direct inbox and thread view connected to shared conversations."
+  },
+  "assets": {
+    "photos": {},
+    "videos": {},
+    "audio": {}
+  },
+  "config": {
+    "pageId": "instagram-direct",
+    "entryPopup": {
+      "brandTitle": "Instagram",
+      "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore"
+    },
+    "inbox": {
+      "title": "Direct Messages",
+      "searchPlaceholder": "Search Direct",
+      "supportButtonLabel": "Support",
+      "emptySearchMessage": "No Direct threads match your search.",
+      "resetSearchLabel": "Reset search"
+    },
+    "thread": {
+      "supportCenterLabel": "Support Center",
+      "emptySelectionMessage": "Select a Direct thread to view messages.",
+      "composerPlaceholder": "Message...",
+      "sendLabel": "Send",
+      "inactiveSubtitle": "Instagram Direct",
+      "activeSubtitle": "Active now"
+    }
+  }
+}

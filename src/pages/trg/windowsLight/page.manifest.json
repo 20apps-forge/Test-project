@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "pageId": "windows-light-page",
+  "group": "trg",
+  "folderName": "windowsLight",
+  "routeIds": ["windows-light"],
+  "meta": {
+    "title": "DemoDesk Light Mockup",
+    "label": "DemoDesk Light",
+    "description": "Light theme mockup target page with configurable background, 2 trgPopups, and 2 notice models.",
+    "category": "DemoDesk Light",
+    "responseEta": "Mockup preview"
+  },
+  "assets": {
+    "photos": {},
+    "videos": {},
+    "audio": {}
+  },
+  "config": {
+    "pageId": "windows-light-page",
+    "topBannerPopup": {
+      "title": "DemoDesk — Lorem Ipsum Notice Banner",
+      "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+      "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+      "closeAriaLabel": "Close top banner"
+    },
+    "mainDialogPopup": {
+      "headerTitle": "DemoDesk Preference Center",
+      "headline": "Lorem Ipsum Review Completed",
+      "subHeadline": "Demo Preferences Updated",
+      "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+      "footerBrand": "DemoDesk",
+      "denyLabel": "Decline",
+      "confirmLabel": "Confirm",
+      "denyFeedback": "Lorem ipsum: selection declined (demo).",
+      "allowFeedback": "Lorem ipsum: selection confirmed (demo).",
+      "closeAriaLabel": "Close main dialog"
+    },
+    "floatingCardNotice": {
+      "brandName": "DemoDesk",
+      "subtitle": "Lorem Ipsum Help",
+      "actionLabel": "Open Workspace",
+      "closeAriaLabel": "Close floating notice"
+    },
+    "bottomBarNotice": {
+      "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+      "workspaceLabel": "Workspace",
+      "backLabel": "Back"
+    },
+    "emptyState": {
+      "closedMessage": "All mockup popups are closed.",
+      "reopenLabel": "Reopen"
+    }
+  }
+}

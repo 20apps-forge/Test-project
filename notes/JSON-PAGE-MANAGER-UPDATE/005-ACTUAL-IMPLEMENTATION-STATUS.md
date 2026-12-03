@@ -17,8 +17,8 @@
 | Feature / Deliverable | Target Phase | Current State |
 | :--- | :---: | :--- |
 | Generic `PageManifestJson` schema & shape-based validator (`src/core/pageManifest.ts`) | Phase 01 | **Completed** (`src/core/pageManifest.ts` + `src/core/pageManifest.test.ts`) |
-| Self-contained `src/pages/{entry,trg}/<Page>/` packages with `page.manifest.json` | Phase 02 | Not started (currently split across 4 folders with `page.config.tsx`) |
-| Zero-edit codegen script (`scripts/sync-pages.ts` -> `src/generated/pages.*.gen.ts`) | Phase 02 | Not started |
+| Self-contained `src/pages/{entry,trg}/<Page>/` packages with `page.manifest.json` | Phase 02 | **Completed** (All 5 pages packaged with exact config parity) |
+| Zero-edit codegen script (`scripts/sync-pages.ts` -> `src/generated/pages.*.gen.ts`) | Phase 02 | **Completed** (`pages:sync` + `pre*` hooks + `vite.config.ts` asset copy) |
 | Dynamic routing/renderer/DB fallback & generic contract tests | Phase 03 | Not started |
 | Dev-only `/manage/` route isolation in `server.ts` & `vite.config.ts` | Phase 04 | Not started |
 | Browser-based `/manage/` Page Manager UI + clean `.zip` exporter | Phase 05 | Not started |

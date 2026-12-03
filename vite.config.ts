@@ -74,6 +74,32 @@ export default defineConfig(() => {
             }
           }
 
+          // Copy self-contained page assets from src/pages/{entry,trg}/<Page>/assets
+          for (const group of ['entry', 'trg']) {
+            const groupDir = path.resolve(ROOT_DIR, 'src', 'pages', group);
+            if (!fs.existsSync(groupDir)) continue;
+            for (const entry of fs.readdirSync(groupDir, { withFileTypes: true })) {
+              if (!entry.isDirectory()) continue;
+              const srcAssets = path.join(groupDir, entry.name, 'assets');
+              const distAssets = path.resolve(
+                distDir,
+                'src',
+                'pages',
+                group,
+                entry.name,
+                'assets'
+              );
+              if (fs.existsSync(srcAssets)) {
+                fs.cpSync(srcAssets, distAssets, {
+                  recursive: true,
+                  force: true,
+                  filter: isDeployableStaticAsset,
+                });
+                pruneEmptyDirectories(distAssets);
+              }
+            }
+          }
+
           // Keep public/assets/aistudio untouched on disk, but never publish reference uploads to dist/
           const distAiStudioDir = path.resolve(distDir, 'assets', 'aistudio');
           if (fs.existsSync(distAiStudioDir)) {

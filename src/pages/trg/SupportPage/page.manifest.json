@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "pageId": "support-center",
+  "group": "trg",
+  "folderName": "SupportPage",
+  "routeIds": ["support-help", "support-privacy", "support-account"],
+  "meta": {
+    "title": "Messenger Help & Support Center",
+    "label": "Support Center",
+    "description": "Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.",
+    "category": "Support Center",
+    "responseEta": "Typical response under 1–4 hours"
+  },
+  "assets": {
+    "photos": {},
+    "videos": {},
+    "audio": {}
+  },
+  "config": {
+    "pageId": "support-center",
+    "trgPopups": {
+      "support-notice": {
+        "id": "support-notice",
+        "title": "Support Notice",
+        "message": "Review the selected support details before continuing with your request.",
+        "confirmLabel": "Continue",
+        "cancelLabel": "Close"
+      },
+      "ticket-confirm": {
+        "id": "ticket-confirm",
+        "title": "Confirm Request",
+        "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
+        "confirmLabel": "Confirm",
+        "cancelLabel": "Cancel"
+      }
+    },
+    "header": {
+      "sectionPrefix": "Support Center",
+      "workspaceTasksLabel": "Workspace Tasks",
+      "backToEntryLabel": "Back to Entry"
+    },
+    "overview": {
+      "topicsHeading": "Recommended Help Topics"
+    },
+    "form": {
+      "heading": "Submit a Support Request",
+      "description": "Logged requests appear automatically inside Task & Workspace Control.",
+      "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
+      "detailsPlaceholder": "Optional context or steps to reproduce...",
+      "emptySubjectError": "Please enter a support subject before submitting.",
+      "submitLabel": "Submit Support Ticket",
+      "viewInWorkspaceLabel": "View in Workspace"
+    }
+  }
+}

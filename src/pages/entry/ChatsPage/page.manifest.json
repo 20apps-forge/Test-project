@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "pageId": "facebook-messenger",
+  "group": "entry",
+  "folderName": "ChatsPage",
+  "routeIds": ["facebook-messenger"],
+  "meta": {
+    "providerName": "Facebook Messenger",
+    "title": "Messenger Web UI",
+    "label": "Messenger Web UI",
+    "description": "3-column Messenger conversations, call history, and chat info panel."
+  },
+  "assets": {
+    "photos": {
+      "logo": "/src/globalAsset/entryPages/ChatsPage/photos/logo.webp",
+      "girl01": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-01.jpg",
+      "girl02": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-02.jpg",
+      "girl03": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-03.jpg",
+      "girl04": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-04.jpg",
+      "girl05": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-05.jpg",
+      "girl06": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-06.jpg",
+      "girl07": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-07.jpg",
+      "girl08": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-08.jpg",
+      "girl09": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-09.jpg",
+      "girl10": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-10.jpg",
+      "girl11": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-11.jpg",
+      "girl12": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-12.jpg"
+    },
+    "videos": {},
+    "audio": {}
+  },
+  "config": {
+    "pageId": "facebook-messenger",
+    "entryPopup": {
+      "brandTitle": "facebook.",
+      "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore",
+      "closeAriaLabel": "Close popup"
+    },
+    "topNav": {
+      "searchPlaceholder": "Search Facebook",
+      "notificationsLabel": "Notifications, 13 unread"
+    },
+    "sidebar": {
+      "title": "Chats",
+      "searchPlaceholder": "Search Messenger",
+      "emptyFilterMessage": "No conversations match your filter.",
+      "resetFiltersLabel": "Reset filters"
+    },
+    "chatArea": {
+      "emptySelectionMessage": "Select a conversation to view messages.",
+      "inChatSearchPlaceholder": "Search in conversation",
+      "emptyInChatSearchMessage": "No matching messages in this conversation.",
+      "dismissErrorLabel": "Dismiss"
+    },
+    "composer": {
+      "placeholder": "Aa",
+      "sendAriaLabel": "Send message",
+      "likeAriaLabel": "Send a like"
+    },
+    "infoPanel": {
+      "profileLabel": "Profile",
+      "muteLabel": "Mute",
+      "mutedLabel": "Muted",
+      "searchLabel": "Search",
+      "themeAccentText": "Theme accent: Classic Blue",
+      "emptyMediaText": "No shared media or links yet.",
+      "openSupportLabel": "Open Support Center"
+    }
+  }
+}

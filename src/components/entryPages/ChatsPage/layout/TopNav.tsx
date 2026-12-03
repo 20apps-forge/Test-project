@@ -82,6 +82,7 @@ export function TopNav({
                 type="button"
                 onClick={() => onSelectTopTab?.(tab.id)}
                 aria-label={tab.label}
+                title={tab.id === 'home' ? 'Home' : `${tab.label} (Demo tab)`}
                 aria-current={isTabActive ? 'page' : undefined}
                 className={`group relative flex-1 min-w-0 max-w-[128px] h-full flex items-center justify-center cursor-pointer transition-colors ${
                   isTabActive ? 'text-[#0866ff]' : 'text-[#65676b]'

@@ -47,6 +47,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Send a voice clip"
+          title="Voice clip (Demo — inserts a text placeholder)"
           onClick={() => appendDraftToken('[🎤 Voice clip]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
@@ -63,6 +64,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Attach a photo or video"
+          title="Photo or video (Demo — inserts a text placeholder)"
           onClick={() => appendDraftToken('[📷 Photo]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
@@ -79,6 +81,7 @@ export function ChatComposer({
           size="md"
           variant="ghost"
           aria-label="Choose a sticker"
+          title="Sticker (Demo — inserts a text placeholder)"
           onClick={() => appendDraftToken('[✨ Sticker]')}
           className="text-[#0084ff] hover:bg-[#f2f2f2]"
         >
@@ -94,6 +97,7 @@ export function ChatComposer({
         <button
           type="button"
           aria-label="Choose a GIF"
+          title="GIF (Demo — inserts a text placeholder)"
           onClick={() => appendDraftToken('[🎬 GIF]')}
           className="w-8 h-8 xl:w-9 xl:h-9 rounded-full hover:bg-[#f2f2f2] flex items-center justify-center cursor-pointer transition-colors"
         >
@@ -116,6 +120,7 @@ export function ChatComposer({
         <button
           type="button"
           aria-label="Choose an emoji"
+          title="Emoji (Demo — inserts a quick emoji)"
           onClick={() => appendDraftToken('😊')}
           className="w-7 h-7 rounded-full hover:bg-gray-200/70 text-[#0084ff] cursor-pointer flex items-center justify-center flex-shrink-0 ml-1 transition-colors"
         >

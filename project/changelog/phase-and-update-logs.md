@@ -4,7 +4,15 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 1. Production Bugfix Update — Phase 03: True Standalone Page Package Decoupling (`2026-12-04`)
+## 1. Production Bugfix Update — Phase 04: Demo-Only Feature Labeling, Docs Sync & `Baseline 12` Freeze (`2026-12-04`)
+- **Scope Lock (`src/components/entryPages/ChatsPage/**`, `src/pages/entry/InstagramEntryPage/Page.tsx`, `README.md`, `notes/**`, `project/changelog/phase-and-update-logs.md` — Zero Backend, DB, or Routing Logic Changes):**
+  - **Findings Resolved:** `DEMO-01`–`DEMO-05`, `BUG-10` (`4 / 4` phases complete).
+  - **Updated / Added:**
+    - `src/components/entryPages/ChatsPage/{sections/{ChatArea,ChatComposer},layout/TopNav}.tsx` & `src/pages/entry/InstagramEntryPage/Page.tsx`: Added clear `(Demo)` `title` hover tooltips on simulated call buttons, composer media/sticker/GIF/emoji buttons, and `TopNav` center tabs while preserving existing `aria-label` selectors.
+    - `README.md`: Documented `requireAuthForReads`, `forceSyncOnRead`, and explicit `Demo / Simulated Controls (DEMO-01–DEMO-05)` section.
+    - `notes/BASELINE/12_PRODUCTION_BUGFIX_VERIFIED_BASELINE_FREEZE.md` & `notes/{MANIFEST,BASELINE/MANIFEST,PRODUCTION-BUGFIX-UPDATE/{003,005}*.md}`: Froze `Baseline 12` and marked `PRODUCTION-BUGFIX-UPDATE` `4 / 4` completed.
+
+## 2. Production Bugfix Update — Phase 03: True Standalone Page Package Decoupling (`2026-12-04`)
 - **Scope Lock (`src/pages/{entry,trg}/**`, `src/entryPages/**`, `src/trgpages/**`, & Governance Docs Only — Zero `App.tsx`, `apiEngine.ts`, `sqlStateStore.ts`, `server.ts`, `functions/`, or `manage/` Changes):**
   - **Bugs Resolved (`1`):** `BUG-09`.
   - **Updated:**

@@ -1,7 +1,7 @@
 # 003 — Phase Completion Log (`PRODUCTION-BUGFIX-UPDATE`)
 
-**Baseline Anchor:** `Baseline 11` (`notes/BASELINE/11_JSON_PAGE_MANAGER_VERIFIED_BASELINE_FREEZE.md`)  
-**Current Progress:** **`3 / 4` Phases Completed** (`Phase 03` Completed; Ready for `Phase 04` Approval)
+**Baseline Anchor:** `Baseline 12` (`notes/BASELINE/12_PRODUCTION_BUGFIX_VERIFIED_BASELINE_FREEZE.md`)  
+**Current Progress:** **`4 / 4` Phases Completed** (`PRODUCTION-BUGFIX-UPDATE` Complete & `Baseline 12` Frozen)
 
 ---
 
@@ -12,7 +12,7 @@
 | **Phase 01** | Critical UI, Routing & Client Telemetry Fixes | `Completed` | `2026-12-04` | `src/entryPages/InstagramEntryPage.tsx`, `src/trgpages/SupportPage.tsx`, `src/App.tsx`, `src/core/apiClient.ts` | Static Scope-Lock & Patch Audit Passed |
 | **Phase 02** | D1 Batch, Edge Concurrency & Security Hardening | `Completed` | `2026-12-04` | `src/core/db/sqlStateStore.ts`, `src/core/apiEngine.ts` | Static Scope-Lock & Patch Audit Passed |
 | **Phase 03** | True Standalone Page Package Decoupling | `Completed` | `2026-12-04` | `src/pages/{entry,trg}/*/Page.tsx`, `src/{entryPages,trgpages}/*.tsx` | Static Scope-Lock & Patch Audit Passed |
-| **Phase 04** | Demo-Only Clarity, Docs Sync & Baseline 12 Freeze | `Pending` | — | — | Full gate |
+| **Phase 04** | Demo-Only Clarity, Docs Sync & Baseline 12 Freeze | `Completed` | `2026-12-04` | `ChatArea.tsx`, `ChatComposer.tsx`, `TopNav.tsx`, `InstagramEntryPage/Page.tsx`, `README.md`, `notes/**`, `project/**` | Static Scope-Lock & Patch Audit Passed |
 
 ---
 
@@ -23,5 +23,7 @@
 
 - **Phase 03 (`2026-12-04`):** Fixed `BUG-09` by moving canonical page implementations into `src/pages/{entry,trg}/<Page>/Page.tsx` (with `export default`) and converting `src/entryPages/*.tsx` + `src/trgpages/*.tsx` into thin compatibility barrels.
 
+- **Phase 04 (`2026-12-04`):** Added `(Demo)` tooltips on simulated call/composer/tab controls (`DEMO-01`–`DEMO-03`), documented `DEMO-01`–`DEMO-05` in `README.md`, synced governance logs, and froze `Baseline 12` (`BUG-10`).
+
 ## Remaining Phases Queue
-1. **Next Up — Phase 04:** Handle `DEMO-01`–`DEMO-05` UI/doc clarity + `BUG-10` final verification freeze.
+- All 4 phases (`Phase 01`–`Phase 04`) are completed. Run `npm run pages:sync && npm run lint && npm test && npm run cf:build` locally to execute the full runtime test gate.

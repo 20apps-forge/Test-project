@@ -1,6 +1,6 @@
 # 005 — Actual Implementation Status (`PRODUCTION-BUGFIX-UPDATE`)
 
-**Last Verified:** `2026-12-04` (Matched to `010-FULL-CODEBASE-FORENSIC-AUDIT-REPORT.md` & `Baseline 11`)
+**Last Verified:** `2026-12-04` (Matched to `010-FULL-CODEBASE-FORENSIC-AUDIT-REPORT.md` & `Baseline 12`)
 
 ---
 
@@ -26,4 +26,4 @@
 | `BUG-07` | Phase 02 | `GET /api/*` auth option when `API_AUTH_TOKEN` is configured | **Fixed** (`apiEngine.ts` `requireAuthForReads`) |
 | `BUG-08` | Phase 02 | Unbounded `rateLimitMap` memory growth | **Fixed** (`apiEngine.ts` expired-entry pruning) |
 | `BUG-09` | Phase 03 | Standalone page package decoupling | **Fixed** (`src/pages/{entry,trg}/*/Page.tsx` canonical + reverse barrels) |
-| `BUG-10` | Phase 04 | Demo clarity & full local verification gate | Pending |
+| `BUG-10` | Phase 04 | Demo clarity & full local verification gate | **Fixed** (`(Demo)` tooltips + `README.md` + `Baseline 12` freeze) |

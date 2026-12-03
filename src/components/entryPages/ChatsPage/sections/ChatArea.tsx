@@ -141,6 +141,7 @@ export function ChatArea({
             size="md"
             variant="ghost"
             aria-label="Start a voice call"
+            title="Voice call (Demo — logs a simulated call message)"
             onClick={() => onSendMessage('📞 Started a voice call')}
             className="text-call-accent hover:bg-[#f2f2f2]"
           >
@@ -150,6 +151,7 @@ export function ChatArea({
             size="md"
             variant="ghost"
             aria-label="Start a video call"
+            title="Video call (Demo — logs a simulated video call message)"
             onClick={() => onSendMessage('📹 Started a video call')}
             className="text-call-accent hover:bg-[#f2f2f2]"
           >

@@ -317,6 +317,7 @@ export function InstagramEntryPage({
                 size="auto"
                 variant="ghost"
                 aria-label="Voice call"
+                title="Voice call (Demo — logs a simulated call message)"
                 onClick={() => onSendMessage('📞 Started a voice call')}
               >
                 <Phone className="w-5 h-5 text-neutral-700" />
@@ -325,6 +326,7 @@ export function InstagramEntryPage({
                 size="auto"
                 variant="ghost"
                 aria-label="Video call"
+                title="Video call (Demo — logs a simulated video call message)"
                 onClick={() => onSendMessage('📹 Started a video call')}
               >
                 <Video className="w-5 h-5 text-neutral-700" />
@@ -408,6 +410,7 @@ export function InstagramEntryPage({
               <button
                 type="button"
                 aria-label="Attach photo"
+                title="Attach photo (Demo — inserts a text placeholder)"
                 onClick={handleAttachPhoto}
                 className="text-neutral-500 hover:text-neutral-800 cursor-pointer flex-shrink-0"
               >

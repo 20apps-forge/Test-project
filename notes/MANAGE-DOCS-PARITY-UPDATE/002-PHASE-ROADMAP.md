@@ -6,7 +6,7 @@
 ---
 
 ## Phase 01: Manage Docs, Props Contract & Sync-Pages Folder Parity
-- **Status:** `PENDING` (Awaiting User Approval)
+- **Status:** `COMPLETED` (`1/1`)
 - **Fixes Included:** `MD-01`, `MD-02`, `MD-03`, `MD-04`
 - **Strict Scope Lock (Allowed Files Only):**
   1. `manage/schema/trg-page.props.schema.md` (`MD-01`: replace `onLogAction` with `onDecision?: (decision: 'allow' | 'deny') => void;` matching `TrgPageRenderer.tsx` & `windowsLight/Page.tsx`).

@@ -63,6 +63,12 @@ function scanGroup(group: PageGroup): PageManifestJson[] {
       );
     }
 
+    if (validation.manifest.folderName !== folderName) {
+      throw new Error(
+        `[pages:sync] Folder mismatch in ${path.relative(ROOT_DIR, manifestPath)}: expected "${folderName}", got "${validation.manifest.folderName}"`
+      );
+    }
+
     manifests.push(validation.manifest);
   }
 

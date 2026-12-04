@@ -25,8 +25,8 @@ export interface TrgPageCommonProps {
   pageConfig?: Record<string, unknown>;
 }
 ```
-- Optional decision-logging callback (used by `windowsLight`):
-  `onLogAction?: (title: string, linkedChatId?: number, details?: string) => Promise<boolean> | boolean | void;`
+- Optional decision callback (used by `windowsLight`, passed as `onDecision={props.onWindowsLightDecision}` in `TrgPageRenderer.tsx` L55):
+  `onDecision?: (decision: 'allow' | 'deny') => void;`
 
 ## 3. Multi-Route Mapping (`routeIds`)
 - A single `trg` page package (`pageId: "support-center"`) can serve multiple `routeIds` (e.g. `["support-help", "support-privacy", "support-account"]`).

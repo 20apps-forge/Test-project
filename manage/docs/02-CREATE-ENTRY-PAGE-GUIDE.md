@@ -67,8 +67,8 @@ export default WhatsAppEntryPage;
 ```
 
 ## Step 4: Wire Typed IDs (If Exposing as Selectable Entry Provider)
-1. Add the new ID to `ENTRY_PAGE_IDS` and `ProviderEntryPageId` in `src/App.Config.ts`.
-2. Add default page config handling in `src/App.Config.ts` (`DEFAULT_GLOBAL_APP_CONFIG.pages`).
+1. Add the new ID to `ENTRY_PAGE_IDS` and `PROVIDER_ENTRY_PAGE_IDS` in `src/App.Config.ts` (`ProviderEntryPageId` is derived automatically).
+2. Add default page config handling to `PAGES_CONFIG` (exposed via `GLOBAL_APP_CONFIG.pages`) in `src/App.Config.ts`.
 3. Ensure `src/runner/entryRouting.tsx` recognizes the page ID in `EntryPageRenderer`.
 
 ## Step 5: Sync & Verify

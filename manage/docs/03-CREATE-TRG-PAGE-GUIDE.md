@@ -77,7 +77,7 @@ export default BillingHelpPage;
 ```
 
 ## Step 4: Wire Target Routing (`src/App.Config.ts`, `src/trgCore/trgRouting.ts`, `src/trgCore/TrgPageRenderer.tsx`)
-1. Add route ID(s) to `TRG_PAGE_IDS` / `TrgPageId` in `src/App.Config.ts`.
+1. Add page/route IDs to `TRG_PAGE_IDS` and `TRG_ROUTE_IDS` in `src/App.Config.ts` (`TrgPageId` is aliased in `src/trgCore/trgRouting.ts`).
 2. Add route metadata to `src/trgCore/trgRouting.ts` (`TRG_PAGE_REGISTRY`).
 3. Render your page component in `src/trgCore/TrgPageRenderer.tsx` (or via `TRG_PAGE_COMPONENTS` from `src/generated/pages.ui.gen.ts`).
 

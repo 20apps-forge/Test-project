@@ -12,10 +12,7 @@ import {
 import {
   APP_CONFIG,
   AppView,
-  INITIAL_WORKSPACE_TASKS,
   TopNavTabId,
-  WorkspaceTask,
-  WorkspaceTaskStatus,
 } from './config';
 import { resolveEscapeAction } from './keyboard';
 import {
@@ -36,10 +33,8 @@ export interface WorkspaceState {
   activeChatId: number;
   searchQuery: string;
   activeFilter: ChatFilter;
-  messageDraft: string;
   chats: ChatItem[];
   threadsByChatId: Record<number, ThreadItem[]>;
-  tasks: WorkspaceTask[];
   openAccordions: string[];
   isInChatSearchOpen: boolean;
   inChatSearchQuery: string;
@@ -72,28 +67,13 @@ export type WorkspaceAction =
   | { type: 'SET_SEARCH_QUERY'; query: string }
   | { type: 'SET_FILTER'; filter: ChatFilter }
   | { type: 'RESET_FILTERS' }
-  | { type: 'SET_MESSAGE_DRAFT'; draft: string }
   | { type: 'SET_CHATS'; chats: ChatItem[] }
-  | { type: 'UPDATE_CHAT'; chat: ChatItem }
   | { type: 'SET_THREADS'; threadsByChatId: Record<number, ThreadItem[]> }
   | { type: 'MERGE_CHAT_THREAD'; chatId: number; items: ThreadItem[] }
-  | {
-      type: 'APPEND_THREAD_ITEM';
-      chatId: number;
-      item: ThreadItem;
-      updatedChat?: ChatItem;
-      clearDraft?: boolean;
-    }
-  | { type: 'TOGGLE_MUTE_CHAT'; chatId: number }
   | { type: 'TOGGLE_ACCORDION'; title: string }
   | { type: 'TOGGLE_IN_CHAT_SEARCH'; open?: boolean }
   | { type: 'SET_IN_CHAT_SEARCH_QUERY'; query: string }
   | { type: 'SET_ERROR_BANNER'; message: string | null }
-  | { type: 'SET_TASKS'; tasks: WorkspaceTask[] }
-  | { type: 'UPDATE_TASK'; task: WorkspaceTask }
-  | { type: 'DELETE_TASK'; taskId: number }
-  | { type: 'ADD_TASK'; title: string; linkedChatId?: number; details?: string }
-  | { type: 'CYCLE_TASK_STATUS'; taskId: number }
   | { type: 'SET_PROFILE_CONFIG'; profileConfig: ProfileConfig }
   | { type: 'HANDLE_ESCAPE' };
 
@@ -104,10 +84,8 @@ export function createInitialWorkspaceState(): WorkspaceState {
     activeChatId: APP_CONFIG.defaultChatId,
     searchQuery: '',
     activeFilter: 'All',
-    messageDraft: '',
     chats: CHAT_LIST,
     threadsByChatId: THREAD_ITEMS_BY_CHAT_ID,
-    tasks: INITIAL_WORKSPACE_TASKS,
     openAccordions: [],
     isInChatSearchOpen: false,
     inChatSearchQuery: '',
@@ -122,22 +100,6 @@ export function createInitialWorkspaceState(): WorkspaceState {
     },
     profileConfig: createDefaultProfileConfig(),
   };
-}
-
-const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
-  pending: 'in_progress',
-  in_progress: 'done',
-  done: 'pending',
-};
-
-let lastTaskSubmitError: string | null = null;
-
-export function setLastTaskSubmitError(message: string | null): void {
-  lastTaskSubmitError = message;
-}
-
-export function getLastTaskSubmitError(): string | null {
-  return lastTaskSubmitError;
 }
 
 export function workspaceReducer(
@@ -214,13 +176,6 @@ export function workspaceReducer(
           : true,
         isInChatSearchOpen: false,
         inChatSearchQuery: '',
-        chats: action.preserveMobileView
-          ? state.chats
-          : state.chats.map((chat) =>
-              chat.id === action.chatId
-                ? { ...chat, isUnread: false, hasBlueDot: false }
-                : chat
-            ),
       };
     case 'SET_MOBILE_THREAD':
       return { ...state, mobileShowThread: action.show };
@@ -230,17 +185,8 @@ export function workspaceReducer(
       return { ...state, activeFilter: action.filter };
     case 'RESET_FILTERS':
       return { ...state, searchQuery: '', activeFilter: 'All' };
-    case 'SET_MESSAGE_DRAFT':
-      return { ...state, messageDraft: action.draft };
     case 'SET_CHATS':
       return { ...state, chats: action.chats };
-    case 'UPDATE_CHAT':
-      return {
-        ...state,
-        chats: state.chats.map((chat) =>
-          chat.id === action.chat.id ? action.chat : chat
-        ),
-      };
     case 'SET_THREADS':
       return { ...state, threadsByChatId: action.threadsByChatId };
     case 'MERGE_CHAT_THREAD':
@@ -250,32 +196,6 @@ export function workspaceReducer(
           ...state.threadsByChatId,
           [action.chatId]: action.items,
         },
-      };
-    case 'APPEND_THREAD_ITEM': {
-      const existing = state.threadsByChatId[action.chatId] ?? [];
-      return {
-        ...state,
-        messageDraft: action.clearDraft ? '' : state.messageDraft,
-        errorBanner: null,
-        threadsByChatId: {
-          ...state.threadsByChatId,
-          [action.chatId]: [...existing, action.item],
-        },
-        chats: action.updatedChat
-          ? state.chats.map((c) =>
-              c.id === action.updatedChat!.id ? action.updatedChat! : c
-            )
-          : state.chats,
-      };
-    }
-    case 'TOGGLE_MUTE_CHAT':
-      return {
-        ...state,
-        chats: state.chats.map((chat) =>
-          chat.id === action.chatId
-            ? { ...chat, isMuted: !chat.isMuted }
-            : chat
-        ),
       };
     case 'TOGGLE_ACCORDION': {
       const exists = state.openAccordions.includes(action.title);
@@ -299,54 +219,6 @@ export function workspaceReducer(
       return { ...state, inChatSearchQuery: action.query };
     case 'SET_ERROR_BANNER':
       return { ...state, errorBanner: action.message };
-    case 'SET_TASKS':
-      return { ...state, tasks: action.tasks };
-    case 'UPDATE_TASK': {
-      const exists = state.tasks.some((t) => t.id === action.task.id);
-      return {
-        ...state,
-        tasks: exists
-          ? state.tasks.map((t) =>
-              t.id === action.task.id ? action.task : t
-            )
-          : [action.task, ...state.tasks],
-      };
-    }
-    case 'DELETE_TASK':
-      return {
-        ...state,
-        tasks: state.tasks.filter((t) => t.id !== action.taskId),
-      };
-    case 'ADD_TASK': {
-      const trimmedTitle = action.title.trim();
-      if (!trimmedTitle) {
-        return state;
-      }
-      const trimmedDetails =
-        typeof action.details === 'string' && action.details.trim()
-          ? action.details.trim()
-          : undefined;
-      const nextId =
-        state.tasks.reduce((max, task) => Math.max(max, task.id), 0) + 1;
-      const nextTask: WorkspaceTask = {
-        id: nextId,
-        title: trimmedTitle,
-        details: trimmedDetails,
-        linkedChatId: action.linkedChatId,
-        status: 'pending',
-        priority: 'normal',
-      };
-      return { ...state, tasks: [nextTask, ...state.tasks] };
-    }
-    case 'CYCLE_TASK_STATUS':
-      return {
-        ...state,
-        tasks: state.tasks.map((task) =>
-          task.id === action.taskId
-            ? { ...task, status: NEXT_STATUS[task.status] }
-            : task
-        ),
-      };
     case 'SET_PROFILE_CONFIG':
       return {
         ...state,

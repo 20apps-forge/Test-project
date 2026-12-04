@@ -1,15 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyChatProfiles,
-  cycleWorkspaceTask,
-  deleteWorkspaceTask,
+  fetchAppConfig,
+  fetchChatMessages,
   fetchChats,
-  markChatRead,
-  sendChatMessage,
-  setApiAuthToken,
-  toggleChatMute,
-  updateAppConfig,
 } from './apiClient';
 import { extractSafeHttpUrl } from '../components/entryPages/ChatsPage/sections/ChatInfoPanel';
 
@@ -55,54 +49,35 @@ function getHeader(headers: HeadersInit | undefined, key: string): string | unde
   return undefined;
 }
 
-test('PROD-14: apiClient omits Content-Type on bodyless GET/PATCH/DELETE and sends it when body is present', async () => {
-  setApiAuthToken(null);
+test('Phase 02: read-only apiClient issues GET requests without Content-Type or Authorization headers', async () => {
   const mock = installMockFetch((_url, _init) =>
-    new Response(JSON.stringify({ ok: true, chats: [], threadsByChatId: {}, chat: { id: 1 }, task: { id: 1 }, deletedId: 1, tasks: [], config: {} }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    new Response(
+      JSON.stringify({ ok: true, chats: [], threadsByChatId: {}, chatId: 1, items: [], config: {} }),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
   );
 
   try {
+    await fetchAppConfig();
     await fetchChats();
-    await markChatRead(1);
-    await toggleChatMute(1);
-    await cycleWorkspaceTask(2);
-    await deleteWorkspaceTask(2);
-    await sendChatMessage(1, 'hello');
-    await updateAppConfig({ site: { defaultChatId: 1 } });
-    await applyChatProfiles({ mode: 'builtin', scope: 'all', seed: 123 });
+    await fetchChatMessages(1);
 
-    assert.equal(mock.calls.length, 8);
-
-    // Bodyless calls: indices 0..4
-    for (let i = 0; i < 5; i += 1) {
-      assert.equal(
-        getHeader(mock.calls[i].init.headers, 'Content-Type'),
-        undefined,
-        `Expected no Content-Type on bodyless call #${i} (${mock.calls[i].url})`
-      );
+    assert.equal(mock.calls.length, 3);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(mock.calls[i].init.method, 'GET');
+      assert.equal(getHeader(mock.calls[i].init.headers, 'Content-Type'), undefined);
+      assert.equal(getHeader(mock.calls[i].init.headers, 'Authorization'), undefined);
       assert.equal(mock.calls[i].init.body, undefined);
-    }
-
-    // Body calls: indices 5..7
-    for (let i = 5; i < 8; i += 1) {
-      assert.equal(
-        getHeader(mock.calls[i].init.headers, 'Content-Type'),
-        'application/json',
-        `Expected application/json Content-Type on body call #${i} (${mock.calls[i].url})`
-      );
-      assert.equal(typeof mock.calls[i].init.body, 'string');
     }
   } finally {
     mock.restore();
-    setApiAuthToken(null);
   }
 });
 
-test('PROD-07: apiClient preserves HTTP status, code, and error message on 401/429 and sends Bearer token', async () => {
-  setApiAuthToken('secret-token-123');
+test('PROD-07: read-only apiClient preserves HTTP status, code, and error message on 401/429', async () => {
   let callCount = 0;
   const mock = installMockFetch(() => {
     callCount += 1;
@@ -125,19 +100,15 @@ test('PROD-07: apiClient preserves HTTP status, code, and error message on 401/4
   });
 
   try {
-    const unauth = await applyChatProfiles({ mode: 'builtin', scope: 'all' });
+    const unauth = await fetchAppConfig();
     assert.equal(unauth.ok, false);
     if (!unauth.ok) {
       assert.equal(unauth.status, 401);
       assert.equal(unauth.code, 'UNAUTHORIZED');
       assert.match(unauth.error, /Unauthorized/i);
     }
-    assert.equal(
-      getHeader(mock.calls[0].init.headers, 'Authorization'),
-      'Bearer secret-token-123'
-    );
 
-    const rateLimited = await applyChatProfiles({ mode: 'builtin', scope: 'all' });
+    const rateLimited = await fetchChats();
     assert.equal(rateLimited.ok, false);
     if (!rateLimited.ok) {
       assert.equal(rateLimited.status, 429);
@@ -146,7 +117,6 @@ test('PROD-07: apiClient preserves HTTP status, code, and error message on 401/4
     }
   } finally {
     mock.restore();
-    setApiAuthToken(null);
   }
 });
 

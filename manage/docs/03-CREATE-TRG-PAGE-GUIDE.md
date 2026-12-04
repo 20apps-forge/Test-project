@@ -83,7 +83,7 @@ export default BillingHelpPage;
 
 ## Step 5: Sync & Verify
 ```bash
-npm run sync:pages
-npm run typecheck
+npm run pages:sync
+npm run lint
 npm test
 ```

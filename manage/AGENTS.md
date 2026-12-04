@@ -23,5 +23,5 @@
 - **Rule 4 (Global Uniqueness):** `pageId` and every item in `routeIds` MUST be globally unique across **all** `entry` and `trg` pages, matching `/^[a-z0-9][a-z0-9-]*$/i`.
 - **Rule 5 (Config `pageId` Parity):** `manifest.config.pageId` MUST equal `manifest.pageId` (and is schema-locked against runtime patching).
 - **Rule 6 (Web-Standard Pure JSON):** `page.manifest.json` MUST be pure JSON with **zero** `node:*` imports, **zero** React/JSX, and **zero** forbidden keys (`__proto__`, `constructor`, `prototype`).
-- **Rule 7 (Never Edit Generated Files):** NEVER manually edit `src/generated/pages.manifest.gen.ts` or `src/generated/pages.ui.gen.ts`. Always run `npm run sync:pages`.
-- **Rule 8 (Verify Before Finishing):** Always run `npm run sync:pages && npm run typecheck && npm test`.
+- **Rule 7 (Never Edit Generated Files):** NEVER manually edit `src/generated/pages.manifest.gen.ts` or `src/generated/pages.ui.gen.ts`. Always run `npm run pages:sync`.
+- **Rule 8 (Verify Before Finishing):** Always run `npm run pages:sync && npm run lint && npm test`.

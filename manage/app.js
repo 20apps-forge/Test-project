@@ -92,15 +92,47 @@ function escapeHtml(s) {
   }[c]));
 }
 
+function isStringRecordMap(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') return false;
+    if (typeof v !== 'string') return false;
+  }
+  return true;
+}
+
 function validateManifestObject(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return 'Manifest must be a JSON object.';
   if (m.schemaVersion !== 1) return 'schemaVersion must be 1.';
-  if (typeof m.pageId !== 'string' || !/^[a-z0-9-]+$/i.test(m.pageId)) return 'Invalid pageId.';
+  if (typeof m.pageId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/i.test(m.pageId.trim())) {
+    return 'Invalid pageId (must be alphanumeric/hyphen slug).';
+  }
   if (m.group !== 'entry' && m.group !== 'trg') return 'group must be "entry" or "trg".';
   if (typeof m.folderName !== 'string' || !m.folderName.trim()) return 'folderName required.';
-  if (!Array.isArray(m.routeIds) || m.routeIds.length === 0) return 'routeIds must be non-empty array.';
-  if (!m.meta || typeof m.meta.title !== 'string') return 'meta.title required.';
-  if (!m.config || typeof m.config !== 'object') return 'config object required.';
+  if (
+    !Array.isArray(m.routeIds) ||
+    m.routeIds.length === 0 ||
+    m.routeIds.some((r) => typeof r !== 'string' || !/^[a-z0-9][a-z0-9-]*$/i.test(r.trim()))
+  ) {
+    return 'routeIds must be a non-empty array of valid route slugs.';
+  }
+  if (!m.meta || typeof m.meta !== 'object' || Array.isArray(m.meta)) return 'meta object required.';
+  if (
+    typeof m.meta.title !== 'string' || !m.meta.title.trim() ||
+    typeof m.meta.label !== 'string' || !m.meta.label.trim() ||
+    typeof m.meta.description !== 'string' || !m.meta.description.trim()
+  ) {
+    return 'meta.title, meta.label, and meta.description must be non-empty strings.';
+  }
+  if (
+    !m.assets || typeof m.assets !== 'object' || Array.isArray(m.assets) ||
+    !isStringRecordMap(m.assets.photos) ||
+    !isStringRecordMap(m.assets.videos) ||
+    !isStringRecordMap(m.assets.audio)
+  ) {
+    return 'assets.{photos,videos,audio} must be string-to-string maps.';
+  }
+  if (!m.config || typeof m.config !== 'object' || Array.isArray(m.config)) return 'config object required.';
   return null;
 }
 
@@ -117,16 +149,38 @@ function parseManifestsFromSessionFiles() {
         addLog('error', `Invalid manifest ${relPath}: ${err}`);
         continue;
       }
+      if (parsed.group !== match[1] || parsed.folderName !== match[2]) {
+        addLog('error', `Path parity mismatch in ${relPath}: expected group="${match[1]}", folderName="${match[2]}"`);
+        continue;
+      }
       manifests.push(parsed);
     } catch (err) {
       addLog('error', `Failed to parse ${relPath}: ${String(err)}`);
     }
   }
-  manifests.sort((a, b) => a.pageId.localeCompare(b.pageId));
+  manifests.sort((a, b) => a.folderName.localeCompare(b.folderName));
   session.manifests = manifests;
 }
 
 function regenerateCodegenFiles() {
+  const seenPageIds = new Set();
+  const seenRouteIds = new Set();
+  for (const m of session.manifests) {
+    if (seenPageIds.has(m.pageId)) {
+      showToast('error', `Duplicate pageId "${m.pageId}" detected.`);
+      addLog('error', `Codegen aborted: duplicate pageId "${m.pageId}"`);
+      return;
+    }
+    seenPageIds.add(m.pageId);
+    for (const r of m.routeIds) {
+      if (seenRouteIds.has(r)) {
+        showToast('error', `Duplicate routeId "${r}" detected.`);
+        addLog('error', `Codegen aborted: duplicate routeId "${r}"`);
+        return;
+      }
+      seenRouteIds.add(r);
+    }
+  }
   const entryManifests = session.manifests.filter((m) => m.group === 'entry');
   const trgManifests = session.manifests.filter((m) => m.group === 'trg');
   const all = [...entryManifests, ...trgManifests];
@@ -519,6 +573,12 @@ async function installPageEntries(rawMap) {
   }
   if (session.manifests.some((m) => m.pageId === manifest.pageId)) {
     showToast('error', `Duplicate pageId "${manifest.pageId}" already installed.`);
+    return;
+  }
+  const existingRouteIds = new Set(session.manifests.flatMap((m) => m.routeIds));
+  const dupRoute = manifest.routeIds.find((r) => existingRouteIds.has(r));
+  if (dupRoute) {
+    showToast('error', `Duplicate routeId "${dupRoute}" already installed.`);
     return;
   }
 

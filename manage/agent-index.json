@@ -43,11 +43,11 @@
     "page.manifest.json MUST have schemaVersion: 1, matching group ('entry' | 'trg'), matching folderName, and unique pageId + routeIds matching /^[a-zA-Z0-9][a-zA-Z0-9-]*$/.",
     "manifest.config.pageId MUST equal manifest.pageId.",
     "Never put node:* imports, React/JSX, or __proto__/constructor/prototype keys inside page.manifest.json.",
-    "Always run npm run sync:pages && npm run typecheck && npm test after creating or modifying a page."
+    "Always run npm run pages:sync && npm run lint && npm test after creating or modifying a page."
   ],
   "commands": {
-    "syncPages": "npm run sync:pages",
-    "typecheck": "npm run typecheck",
+    "syncPages": "npm run pages:sync",
+    "typecheck": "npm run lint",
     "test": "npm test",
     "build": "npm run build"
   }

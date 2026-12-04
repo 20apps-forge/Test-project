@@ -20,4 +20,4 @@
 
 ## 3. Pending Production Fixes (`P-01`–`P-04`)
 - **Phase 01 (Completed):** `P-01` (UI `setApiAuthToken` + `sessionStorage` wiring in `App.tsx` & `WorkspacePage/Page.tsx`), `P-04` (Node external DB `forceSyncOnRead` default in `server.ts`).
-- **Phase 02 (Pending):** `P-02` (`/manage/` validator & codegen parity), `P-03` (`package.json` & `manage/` script name alignment).
+- **Phase 02 (Completed):** `P-02` (`/manage/app.js` validator & codegen parity), `P-03` (`package.json` aliases & `manage/` script alignment).

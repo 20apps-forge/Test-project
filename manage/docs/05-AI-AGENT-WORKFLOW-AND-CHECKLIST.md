@@ -24,8 +24,8 @@
    - For `trg` pages: update `TRG_PAGE_IDS` / `TrgPageId` in `src/App.Config.ts`, `TRG_PAGE_REGISTRY` in `src/trgCore/trgRouting.ts`, and `src/trgCore/TrgPageRenderer.tsx`.
 5. **Run Codegen & Verification:**
    ```bash
-   npm run sync:pages
-   npm run typecheck
+   npm run pages:sync
+   npm run lint
    npm test
    ```
 
@@ -36,6 +36,6 @@
 - [ ] `manifest.folderName` === directory name; `manifest.group` === parent folder (`entry` or `trg`).
 - [ ] `manifest.config.pageId` === `manifest.pageId`.
 - [ ] `Page.tsx` has `export default`.
-- [ ] `npm run sync:pages` succeeded without duplicate `pageId` or `routeId` errors.
+- [ ] `npm run pages:sync` succeeded without duplicate `pageId` or `routeId` errors.
 - [ ] `src/generated/pages.manifest.gen.ts` and `src/generated/pages.ui.gen.ts` were generated (not hand-edited).
-- [ ] `npm run typecheck` and `npm test` pass with `0` errors.
+- [ ] `npm run lint` and `npm test` pass with `0` errors.

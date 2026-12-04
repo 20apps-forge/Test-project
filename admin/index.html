@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Admin Control Panel — Test-project</title>
+    <title>Admin Control Center V2 — Test-project</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <div id="auth-gate" class="auth-gate">
       <div class="auth-card">
         <div class="auth-header">
-          <span class="brand-badge">ADMIN</span>
-          <h1>Admin Control Panel</h1>
+          <span class="brand-badge">ADMIN V2</span>
+          <h1>Admin Control Center</h1>
           <p class="muted">
             Connect directly to your live database API. Zero source-code coupling.
           </p>
@@ -56,8 +56,8 @@
           >
             ☰
           </button>
-          <span class="brand-badge">ADMIN</span>
-          <strong class="topbar-title">Control Panel</strong>
+          <span class="brand-badge">ADMIN V2</span>
+          <strong class="topbar-title">Control Center</strong>
           <span id="db-health-pill" class="status-pill">
             <span class="status-dot"></span>
             <span id="db-health-text">Checking...</span>
@@ -66,6 +66,14 @@
 
         <div class="topbar-right">
           <span id="dirty-pill" class="dirty-pill hidden">Unsaved edits</span>
+          <button
+            id="preview-toggle-btn"
+            type="button"
+            class="btn btn-ghost"
+            aria-pressed="false"
+          >
+            Live Preview
+          </button>
           <button id="theme-toggle-btn" type="button" class="btn btn-ghost" aria-label="Toggle theme">
             Dark
           </button>
@@ -92,6 +100,13 @@
             <div class="nav-label">
               Pages <span class="mono muted">(Auto-Synced)</span>
             </div>
+            <input
+              id="page-search-input"
+              type="search"
+              class="sidebar-search"
+              placeholder="Filter pages..."
+              aria-label="Filter pages"
+            />
             <div id="pages-nav-list" class="nav-sublist"></div>
           </div>
 
@@ -99,6 +114,9 @@
             <div class="nav-label">Database</div>
             <button type="button" class="nav-item" data-section="live-data">
               Live Data <span class="nav-tag">DB</span>
+            </button>
+            <button type="button" class="nav-item" data-section="history">
+              Config History <span class="nav-tag">REV</span>
             </button>
             <button type="button" class="nav-item" data-section="json-inspector">
               JSON Inspector <span class="nav-tag">JSON</span>
@@ -133,6 +151,54 @@
 
           <div id="section-body" class="section-body"></div>
         </main>
+
+        <aside id="preview-pane" class="preview-pane hidden" aria-label="Live Split Preview">
+          <div class="preview-toolbar">
+            <div class="preview-toolbar-group">
+              <strong class="preview-title">Live Public Preview</strong>
+              <span id="preview-viewport-label" class="nav-tag">1440px</span>
+            </div>
+            <div class="preview-toolbar-group">
+              <button
+                id="preview-desktop-btn"
+                type="button"
+                class="btn btn-sm active"
+                data-viewport="desktop"
+              >
+                Desktop 1440px
+              </button>
+              <button
+                id="preview-mobile-btn"
+                type="button"
+                class="btn btn-sm"
+                data-viewport="mobile"
+              >
+                Mobile 390px
+              </button>
+              <button id="preview-reload-btn" type="button" class="btn btn-sm">
+                Reload
+              </button>
+              <a
+                id="preview-open-link"
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-sm"
+              >
+                Open ↗
+              </a>
+            </div>
+          </div>
+          <div class="preview-stage">
+            <div id="preview-frame-wrap" class="preview-frame-wrap viewport-desktop">
+              <iframe
+                id="preview-iframe"
+                class="preview-iframe"
+                title="Public App Live Preview"
+              ></iframe>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
 

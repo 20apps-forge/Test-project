@@ -1,4 +1,4 @@
-// Standalone Admin Control Panel (Zero coupling to src/)
+// Standalone Admin Control Center V2 (Zero coupling to src/)
 
 const state = {
   apiBaseUrl: '',
@@ -8,12 +8,16 @@ const state = {
   schema: null,
   config: null,
   draftConfig: null,
+  configHistory: [],
   chats: [],
   threadsByChatId: {},
   tasks: [],
   selectedChatId: 1,
   liveDataTab: 'chats', // 'chats' | 'messages' | 'tasks'
-  activeSection: 'overview', // 'overview' | 'global' | 'page:<pageId>' | 'live-data' | 'json-inspector'
+  activeSection: 'overview', // 'overview' | 'global' | 'page:<pageId>' | 'live-data' | 'history' | 'json-inspector'
+  pageSearchQuery: '',
+  previewOpen: false,
+  previewViewport: 'desktop', // 'desktop' (1440px) | 'mobile' (390px)
   dirty: false,
   saving: false,
   theme: 'light',
@@ -30,12 +34,14 @@ const el = {
   dbHealthPill: document.getElementById('db-health-pill'),
   dbHealthText: document.getElementById('db-health-text'),
   dirtyPill: document.getElementById('dirty-pill'),
+  previewToggleBtn: document.getElementById('preview-toggle-btn'),
   themeToggleBtn: document.getElementById('theme-toggle-btn'),
   refreshBtn: document.getElementById('refresh-btn'),
   disconnectBtn: document.getElementById('disconnect-btn'),
   sidebar: document.getElementById('sidebar'),
   sidebarBackdrop: document.getElementById('sidebar-backdrop'),
   mobileNavBtn: document.getElementById('mobile-nav-btn'),
+  pageSearchInput: document.getElementById('page-search-input'),
   pagesNavList: document.getElementById('pages-nav-list'),
   mainAlert: document.getElementById('main-alert'),
   mainAlertText: document.getElementById('main-alert-text'),
@@ -46,6 +52,14 @@ const el = {
   saveConfigBtn: document.getElementById('save-config-btn'),
   resetConfigBtn: document.getElementById('reset-config-btn'),
   sectionBody: document.getElementById('section-body'),
+  previewPane: document.getElementById('preview-pane'),
+  previewViewportLabel: document.getElementById('preview-viewport-label'),
+  previewDesktopBtn: document.getElementById('preview-desktop-btn'),
+  previewMobileBtn: document.getElementById('preview-mobile-btn'),
+  previewReloadBtn: document.getElementById('preview-reload-btn'),
+  previewOpenLink: document.getElementById('preview-open-link'),
+  previewFrameWrap: document.getElementById('preview-frame-wrap'),
+  previewIframe: document.getElementById('preview-iframe'),
 };
 
 function deepClone(obj) {
@@ -71,6 +85,54 @@ function setDirty(isDirty) {
   el.dirtyPill.classList.toggle('hidden', !isDirty);
 }
 
+function buildPublicPreviewUrl() {
+  const base = state.apiBaseUrl || window.location.origin;
+  return `${base}/?_preview_ts=${Date.now()}`;
+}
+
+function reloadLivePreview(forceLoad = false) {
+  if (!el.previewIframe) return;
+  const openBase = state.apiBaseUrl || window.location.origin;
+  if (el.previewOpenLink) {
+    el.previewOpenLink.href = `${openBase}/`;
+  }
+  if (!state.previewOpen && !forceLoad) return;
+  el.previewIframe.src = buildPublicPreviewUrl();
+}
+
+function setPreviewViewport(viewport) {
+  const next = viewport === 'mobile' ? 'mobile' : 'desktop';
+  state.previewViewport = next;
+  if (el.previewFrameWrap) {
+    el.previewFrameWrap.classList.toggle('viewport-desktop', next === 'desktop');
+    el.previewFrameWrap.classList.toggle('viewport-mobile', next === 'mobile');
+  }
+  if (el.previewViewportLabel) {
+    el.previewViewportLabel.textContent = next === 'mobile' ? '390px' : '1440px';
+  }
+  if (el.previewDesktopBtn) {
+    el.previewDesktopBtn.classList.toggle('active', next === 'desktop');
+  }
+  if (el.previewMobileBtn) {
+    el.previewMobileBtn.classList.toggle('active', next === 'mobile');
+  }
+}
+
+function togglePreviewPane(forceState) {
+  const next = typeof forceState === 'boolean' ? forceState : !state.previewOpen;
+  state.previewOpen = next;
+  if (el.previewPane) {
+    el.previewPane.classList.toggle('hidden', !next);
+  }
+  if (el.previewToggleBtn) {
+    el.previewToggleBtn.setAttribute('aria-pressed', String(next));
+    el.previewToggleBtn.textContent = next ? 'Hide Preview' : 'Live Preview';
+  }
+  if (next) {
+    reloadLivePreview(true);
+  }
+}
+
 async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (state.authToken) {
@@ -80,6 +142,7 @@ async function apiFetch(path, options = {}) {
     headers.set('Content-Type', 'application/json');
   }
   const response = await fetch(`${state.apiBaseUrl}${path}`, {
+    cache: 'no-store',
     ...options,
     headers,
   });
@@ -100,18 +163,29 @@ async function apiFetch(path, options = {}) {
   return payload;
 }
 
+async function refreshConfigHistory() {
+  try {
+    const res = await apiFetch('/api/admin/config/history');
+    state.configHistory = Array.isArray(res.history) ? res.history : [];
+  } catch {
+    state.configHistory = [];
+  }
+}
+
 async function connectAndSync() {
-  const [health, schema, configRes, chatsRes, tasksRes] = await Promise.all([
-    apiFetch('/api/health'),
+  const [health, schema, configRes, historyRes, chatsRes, tasksRes] = await Promise.all([
+    apiFetch('/api/admin/health'),
     apiFetch('/api/admin/schema'),
     apiFetch('/api/config'),
+    apiFetch('/api/admin/config/history'),
     apiFetch('/api/chats'),
-    apiFetch('/api/workspace/tasks'),
+    apiFetch('/api/admin/tasks'),
   ]);
   state.health = health;
   state.schema = schema;
   state.config = configRes.config;
   state.draftConfig = deepClone(configRes.config);
+  state.configHistory = Array.isArray(historyRes.history) ? historyRes.history : [];
   state.chats = Array.isArray(chatsRes.chats) ? chatsRes.chats : [];
   state.threadsByChatId = chatsRes.threadsByChatId || {};
   state.tasks = Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [];
@@ -146,10 +220,26 @@ function renderSidebar() {
   const manifests = (state.schema && state.schema.manifests) || {};
   const entryIds = (state.schema && state.schema.entryPageIds) || [];
   const trgIds = (state.schema && state.schema.trgPageIds) || [];
+  const query = String(state.pageSearchQuery || '').trim().toLowerCase();
+
+  let renderedCount = 0;
 
   const renderGroup = (ids, groupLabel) => {
     ids.forEach((pageId) => {
       const m = manifests[pageId];
+      const title = (m && m.meta && m.meta.title) || pageId;
+      const desc = (m && m.meta && m.meta.description) || '';
+      if (
+        query &&
+        !pageId.toLowerCase().includes(query) &&
+        !title.toLowerCase().includes(query) &&
+        !desc.toLowerCase().includes(query) &&
+        !groupLabel.toLowerCase().includes(query)
+      ) {
+        return;
+      }
+
+      renderedCount += 1;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'nav-item';
@@ -158,7 +248,7 @@ function renderSidebar() {
       btn.dataset.section = sectionKey;
 
       const labelSpan = document.createElement('span');
-      labelSpan.textContent = (m && m.meta && m.meta.title) || pageId;
+      labelSpan.textContent = title;
 
       const tagSpan = document.createElement('span');
       tagSpan.className = 'nav-tag';
@@ -173,6 +263,15 @@ function renderSidebar() {
 
   renderGroup(entryIds, 'entry');
   renderGroup(trgIds, 'trg');
+
+  if (renderedCount === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.style.padding = '6px 10px';
+    empty.style.fontSize = '12px';
+    empty.textContent = 'No matching pages';
+    el.pagesNavList.appendChild(empty);
+  }
 }
 
 function setNestedValue(target, pathParts, value) {
@@ -197,7 +296,7 @@ function getEnumOptions(pathStr) {
     return s.trgRouteIds || [];
   }
   if (pathStr === 'routing.defaultView') {
-    return ['chats', 'workspace', 'support'];
+    return ['chats', 'support'];
   }
   if (pathStr === 'profiles.defaultMode') {
     return ['default', 'auto', 'builtin'];
@@ -375,7 +474,7 @@ function renderObjectCards(obj, rootObj, basePath = [], cardTitlePrefix = '') {
 function renderOverview() {
   el.sectionTitle.textContent = 'Overview & DB Health';
   el.sectionSubtitle.textContent =
-    'Live storage telemetry and auto-discovered page registry from /api/admin/schema.';
+    'Live storage telemetry from /api/admin/health and auto-discovered page registry.';
   el.sectionActions.classList.add('hidden');
   el.sectionBody.textContent = '';
 
@@ -391,7 +490,9 @@ function renderOverview() {
     ['Runtime', h.runtime || 'unknown'],
     ['Entry Pages', String((s.entryPageIds || []).length)],
     ['Target Pages', String((s.trgPageIds || []).length)],
+    ['Config Snapshots', String(state.configHistory.length)],
     ['Active Entry', (cfg.routing && cfg.routing.activeEntryPageId) || '-'],
+    ['Active Target', (cfg.routing && cfg.routing.activeTrgPageId) || '-'],
   ];
 
   metrics.forEach(([label, val]) => {
@@ -413,7 +514,7 @@ function renderOverview() {
 function renderLiveData() {
   el.sectionTitle.textContent = 'Live Data (Database)';
   el.sectionSubtitle.textContent =
-    'Inspect and mutate live Chats, Messages, and Workspace Tasks directly in the database.';
+    'Inspect and mutate live Chats, Messages, and Admin Tasks directly via /api/admin/* endpoints.';
   el.sectionActions.classList.add('hidden');
   el.sectionBody.textContent = '';
 
@@ -422,7 +523,7 @@ function renderLiveData() {
   const tabs = [
     ['chats', `Chats (${state.chats.length})`],
     ['messages', `Messages (Chat #${state.selectedChatId})`],
-    ['tasks', `Workspace Tasks (${state.tasks.length})`],
+    ['tasks', `Admin Tasks (${state.tasks.length})`],
   ];
   tabs.forEach(([key, label]) => {
     const btn = document.createElement('button');
@@ -476,6 +577,7 @@ function renderLiveData() {
           });
           Object.assign(chat, res.chat);
           renderActiveSection();
+          reloadLivePreview();
           setAlert('ok', `Chat #${chat.id} unread status updated.`);
         } catch (err) {
           setAlert('error', err.message);
@@ -496,6 +598,7 @@ function renderLiveData() {
           });
           Object.assign(chat, res.chat);
           renderActiveSection();
+          reloadLivePreview();
           setAlert('ok', `Chat #${chat.id} mute status updated.`);
         } catch (err) {
           setAlert('error', err.message);
@@ -517,6 +620,7 @@ function renderLiveData() {
             body: JSON.stringify({ name: nameInput.value }),
           });
           Object.assign(chat, res.chat);
+          reloadLivePreview();
           setAlert('ok', `Chat #${chat.id} name saved.`);
         } catch (err) {
           setAlert('error', err.message);
@@ -574,7 +678,7 @@ function renderLiveData() {
       e.preventDefault();
       if (!msgInput.value.trim()) return;
       try {
-        const res = await apiFetch(`/api/chats/${state.selectedChatId}/messages`, {
+        const res = await apiFetch(`/api/admin/chats/${state.selectedChatId}/messages`, {
           method: 'POST',
           body: JSON.stringify({ text: msgInput.value.trim() }),
         });
@@ -584,6 +688,7 @@ function renderLiveData() {
         const targetChat = state.chats.find((c) => c.id === state.selectedChatId);
         if (targetChat && res.chat) Object.assign(targetChat, res.chat);
         renderActiveSection();
+        reloadLivePreview();
         setAlert('ok', `Message #${res.item.id} added to Chat #${state.selectedChatId}.`);
       } catch (err) {
         setAlert('error', err.message);
@@ -629,6 +734,7 @@ function renderLiveData() {
           const targetChat = state.chats.find((c) => c.id === state.selectedChatId);
           if (targetChat && res.chat) Object.assign(targetChat, res.chat);
           renderActiveSection();
+          reloadLivePreview();
           setAlert('ok', `Message #${m.id} deleted.`);
         } catch (err) {
           setAlert('error', err.message);
@@ -644,12 +750,12 @@ function renderLiveData() {
     return;
   }
 
-  // Workspace Tasks Tab
+  // Admin Tasks Tab
   const taskForm = document.createElement('form');
   taskForm.className = 'toolbar-form';
   const titleInput = document.createElement('input');
   titleInput.type = 'text';
-  titleInput.placeholder = 'New workspace task title...';
+  titleInput.placeholder = 'New admin task title...';
   const addBtn = document.createElement('button');
   addBtn.type = 'submit';
   addBtn.className = 'btn btn-primary';
@@ -659,7 +765,7 @@ function renderLiveData() {
     e.preventDefault();
     if (!titleInput.value.trim()) return;
     try {
-      const res = await apiFetch('/api/workspace/tasks', {
+      const res = await apiFetch('/api/admin/tasks', {
         method: 'POST',
         body: JSON.stringify({ title: titleInput.value.trim() }),
       });
@@ -697,7 +803,7 @@ function renderLiveData() {
     });
     statusSel.addEventListener('change', async () => {
       try {
-        const res = await apiFetch(`/api/workspace/tasks/${task.id}`, {
+        const res = await apiFetch(`/api/admin/tasks/${task.id}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: statusSel.value }),
         });
@@ -720,7 +826,7 @@ function renderLiveData() {
     delBtn.textContent = 'Delete';
     delBtn.addEventListener('click', async () => {
       try {
-        const res = await apiFetch(`/api/workspace/tasks/${task.id}`, {
+        const res = await apiFetch(`/api/admin/tasks/${task.id}`, {
           method: 'DELETE',
         });
         state.tasks = res.tasks;
@@ -739,10 +845,94 @@ function renderLiveData() {
   el.sectionBody.appendChild(wrap);
 }
 
+function renderConfigHistory() {
+  el.sectionTitle.textContent = 'Config Rollback History';
+  el.sectionSubtitle.textContent =
+    'Restore any of the last 10 configuration snapshots in 1 click via /api/admin/config/rollback.';
+  el.sectionActions.classList.add('hidden');
+  el.sectionBody.textContent = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'data-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  table.innerHTML =
+    '<thead><tr><th>Snapshot ID</th><th>Saved At</th><th>Entry Page</th><th>Target Page</th><th>Action</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+
+  if (!state.configHistory || state.configHistory.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 5;
+    td.className = 'muted';
+    td.textContent = 'No config snapshots yet. Snapshots are recorded automatically on Save or Reset.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    state.configHistory.forEach((entry) => {
+      const tr = document.createElement('tr');
+      const tdId = document.createElement('td');
+      tdId.className = 'mono';
+      tdId.textContent = entry.id || '-';
+
+      const tdTime = document.createElement('td');
+      tdTime.className = 'mono muted';
+      tdTime.textContent = entry.savedAt || '-';
+
+      const routing = (entry.config && entry.config.routing) || {};
+      const tdEntry = document.createElement('td');
+      tdEntry.className = 'mono';
+      tdEntry.textContent = routing.activeEntryPageId || '-';
+
+      const tdTrg = document.createElement('td');
+      tdTrg.className = 'mono';
+      tdTrg.textContent = routing.activeTrgPageId || '-';
+
+      const tdAct = document.createElement('td');
+      const rollbackBtn = document.createElement('button');
+      rollbackBtn.type = 'button';
+      rollbackBtn.className = 'btn btn-sm btn-primary';
+      rollbackBtn.textContent = 'Rollback';
+      rollbackBtn.addEventListener('click', async () => {
+        if (!window.confirm(`Rollback configuration to snapshot ${entry.id}?`)) {
+          return;
+        }
+        clearAlert();
+        rollbackBtn.disabled = true;
+        try {
+          const res = await apiFetch('/api/admin/config/rollback', {
+            method: 'POST',
+            body: JSON.stringify({ id: entry.id }),
+          });
+          state.config = res.config;
+          state.draftConfig = deepClone(res.config);
+          state.configHistory = Array.isArray(res.history) ? res.history : state.configHistory;
+          setDirty(false);
+          renderActiveSection();
+          reloadLivePreview();
+          setAlert('ok', `Configuration rolled back to snapshot ${entry.id}.`);
+        } catch (err) {
+          setAlert('error', err.message);
+        } finally {
+          rollbackBtn.disabled = false;
+        }
+      });
+      tdAct.appendChild(rollbackBtn);
+
+      tr.append(tdId, tdTime, tdEntry, tdTrg, tdAct);
+      tbody.appendChild(tr);
+    });
+  }
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  el.sectionBody.appendChild(wrap);
+}
+
 function renderJsonInspector() {
   el.sectionTitle.textContent = 'JSON Inspector & Export';
   el.sectionSubtitle.textContent =
-    'Inspect, export, or apply raw JSON config patches directly to the database.';
+    'Inspect, export, or apply raw JSON config patches directly to /api/admin/config.';
   el.sectionActions.classList.add('hidden');
   el.sectionBody.textContent = '';
 
@@ -789,14 +979,16 @@ function renderJsonInspector() {
     }
     const { schemaVersion: _v, ...patch } = parsed;
     try {
-      const res = await apiFetch('/api/config', {
+      const res = await apiFetch('/api/admin/config', {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });
       state.config = res.config;
       state.draftConfig = deepClone(res.config);
+      await refreshConfigHistory();
       setDirty(false);
       renderActiveSection();
+      reloadLivePreview();
       setAlert('ok', 'Raw JSON configuration validated and saved to database.');
     } catch (err) {
       setAlert('error', err.message);
@@ -818,6 +1010,11 @@ function renderActiveSection() {
 
   if (state.activeSection === 'live-data') {
     renderLiveData();
+    return;
+  }
+
+  if (state.activeSection === 'history') {
+    renderConfigHistory();
     return;
   }
 
@@ -873,14 +1070,16 @@ async function handleSaveConfig() {
   clearAlert();
   try {
     const { schemaVersion: _v, ...patch } = state.draftConfig || {};
-    const res = await apiFetch('/api/config', {
+    const res = await apiFetch('/api/admin/config', {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
     state.config = res.config;
     state.draftConfig = deepClone(res.config);
+    await refreshConfigHistory();
     setDirty(false);
     renderActiveSection();
+    reloadLivePreview();
     setAlert('ok', 'Configuration saved to database.');
   } catch (err) {
     if (err.status === 401) {
@@ -906,8 +1105,10 @@ async function handleResetConfig() {
     const res = await apiFetch('/api/admin/config/reset', { method: 'POST' });
     state.config = res.config;
     state.draftConfig = deepClone(res.config);
+    await refreshConfigHistory();
     setDirty(false);
     renderActiveSection();
+    reloadLivePreview();
     setAlert('ok', 'Configuration reset to defaults and persisted.');
   } catch (err) {
     setAlert('error', err.message);
@@ -941,6 +1142,26 @@ el.themeToggleBtn.addEventListener('click', () => {
   applyTheme(state.theme === 'dark' ? 'light' : 'dark');
 });
 
+if (el.previewToggleBtn) {
+  el.previewToggleBtn.addEventListener('click', () => togglePreviewPane());
+}
+if (el.previewDesktopBtn) {
+  el.previewDesktopBtn.addEventListener('click', () => setPreviewViewport('desktop'));
+}
+if (el.previewMobileBtn) {
+  el.previewMobileBtn.addEventListener('click', () => setPreviewViewport('mobile'));
+}
+if (el.previewReloadBtn) {
+  el.previewReloadBtn.addEventListener('click', () => reloadLivePreview(true));
+}
+
+if (el.pageSearchInput) {
+  el.pageSearchInput.addEventListener('input', () => {
+    state.pageSearchQuery = el.pageSearchInput.value;
+    renderSidebar();
+  });
+}
+
 el.authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   el.authAlert.classList.add('hidden');
@@ -951,6 +1172,7 @@ el.authForm.addEventListener('submit', async (e) => {
     await connectAndSync();
     el.authGate.classList.add('hidden');
     el.appShell.classList.remove('hidden');
+    setPreviewViewport(state.previewViewport);
     renderActiveSection();
   } catch (err) {
     el.authAlert.textContent = err.message;
@@ -969,7 +1191,8 @@ el.refreshBtn.addEventListener('click', async () => {
   try {
     await connectAndSync();
     renderActiveSection();
-    setAlert('ok', 'Synced latest schema and config from database.');
+    reloadLivePreview();
+    setAlert('ok', 'Synced latest schema, config, and history from database.');
   } catch (err) {
     setAlert('error', err.message);
   }
@@ -979,6 +1202,7 @@ el.disconnectBtn.addEventListener('click', () => {
   state.connected = false;
   state.authToken = '';
   el.apiTokenInput.value = '';
+  togglePreviewPane(false);
   el.appShell.classList.add('hidden');
   el.authGate.classList.remove('hidden');
 });

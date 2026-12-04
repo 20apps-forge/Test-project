@@ -18,9 +18,12 @@ export interface CloudflarePagesEnv {
   APP_STATE_KV?: KVNamespace;
   API_AUTH_TOKEN?: string;
   REQUIRE_AUTH_FOR_READS?: string;
+  REQUIRE_ADMIN_AUTH?: string;
+  ALLOW_UNAUTHENTICATED_ADMIN?: string;
   FORCE_SYNC_ON_READ?: string;
   CORS_ALLOWED_ORIGIN?: string;
   RATE_LIMIT_MAX_MUTATING_PER_MIN?: string;
+  NODE_ENV?: string;
   [key: string]: unknown;
 }
 
@@ -48,7 +51,7 @@ export function createPagesApiHandler(
   const kvEnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
 
   function buildSecurityCacheKey(opts: CreateApiEngineOptions): string {
-    return `${opts.apiAuthToken ?? ''}|${opts.requireAuthForReads ?? ''}|${opts.forceSyncOnRead ?? ''}|${opts.corsOrigin ?? ''}|${opts.rateLimitMaxMutatingPerMinute ?? ''}|${opts.trustProxyHeaders ?? ''}`;
+    return `${opts.apiAuthToken ?? ''}|${opts.requireAuthForReads ?? ''}|${opts.requireAdminAuth ?? ''}|${opts.forceSyncOnRead ?? ''}|${opts.corsOrigin ?? ''}|${opts.rateLimitMaxMutatingPerMinute ?? ''}|${opts.trustProxyHeaders ?? ''}`;
   }
 
   function getOrCreateBindingEngine(
@@ -96,6 +99,13 @@ export function createPagesApiHandler(
     const parsedRequireAuthForReads = parseOptionalBool(
       env?.REQUIRE_AUTH_FOR_READS
     );
+    const parsedRequireAdminAuth = parseOptionalBool(env?.REQUIRE_ADMIN_AUTH);
+    const parsedAllowUnauthAdmin = parseOptionalBool(
+      env?.ALLOW_UNAUTHENTICATED_ADMIN
+    );
+    const isProductionEnv =
+      typeof env?.NODE_ENV === 'string' &&
+      env.NODE_ENV.trim().toLowerCase() === 'production';
     const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
     const hasPersistentBinding = Boolean(
       env?.DB || env?.DATABASE_URL || env?.APP_STATE_KV
@@ -110,6 +120,14 @@ export function createPagesApiHandler(
           : undefined),
       requireAuthForReads:
         engineOptions.requireAuthForReads ?? parsedRequireAuthForReads,
+      requireAdminAuth:
+        engineOptions.requireAdminAuth ??
+        parsedRequireAdminAuth ??
+        (parsedAllowUnauthAdmin === false
+          ? true
+          : isProductionEnv && parsedAllowUnauthAdmin !== true
+            ? true
+            : undefined),
       forceSyncOnRead:
         engineOptions.forceSyncOnRead ??
         parsedForceSyncOnRead ??
@@ -133,6 +151,7 @@ export function createPagesApiHandler(
     const hasCustomEnvSecurity = Boolean(
       resolvedOptions.apiAuthToken ||
         resolvedOptions.requireAuthForReads !== undefined ||
+        resolvedOptions.requireAdminAuth !== undefined ||
         resolvedOptions.forceSyncOnRead !== undefined ||
         resolvedOptions.corsOrigin ||
         resolvedOptions.rateLimitMaxMutatingPerMinute

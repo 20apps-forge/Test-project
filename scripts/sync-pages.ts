@@ -27,6 +27,9 @@ function scanGroup(group: PageGroup): PageManifestJson[] {
   const manifests: PageManifestJson[] = [];
   for (const folderName of dirs) {
     const folderPath = path.join(groupDir, folderName);
+    if (fs.readdirSync(folderPath).length === 0) {
+      continue;
+    }
     const manifestPath = path.join(folderPath, 'page.manifest.json');
     const pageEntryPath = path.join(folderPath, 'Page.tsx');
 

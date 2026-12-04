@@ -24,8 +24,6 @@ export interface InstagramInboxConfig {
 export interface InstagramThreadConfig {
   supportCenterLabel: string;
   emptySelectionMessage: string;
-  composerPlaceholder: string;
-  sendLabel: string;
   inactiveSubtitle: string;
   activeSubtitle: string;
 }
@@ -62,8 +60,6 @@ export const INSTAGRAM_PAGE_CONFIG: InstagramPageConfig = {
   thread: {
     supportCenterLabel: 'Support Center',
     emptySelectionMessage: 'Select a Direct thread to view messages.',
-    composerPlaceholder: 'Message...',
-    sendLabel: 'Send',
     inactiveSubtitle: 'Instagram Direct',
     activeSubtitle: 'Active now',
   },

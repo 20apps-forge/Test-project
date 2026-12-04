@@ -173,9 +173,13 @@ export default function App() {
       if (reqId !== hydrateReqIdRef.current) return;
 
       const firstHydrationError = !configRes.ok
-        ? configRes.error
+        ? configRes.status === 401
+          ? 'Public read access requires API authorization token.'
+          : configRes.error
         : !chatsRes.ok
-          ? chatsRes.error
+          ? chatsRes.status === 401
+            ? 'Public read access requires API authorization token.'
+            : chatsRes.error
           : null;
       dispatch({ type: 'SET_ERROR_BANNER', message: firstHydrationError });
 
@@ -225,11 +229,44 @@ export default function App() {
         }
       }
 
+      const serverIsBaseline =
+        !chatsRes.ok ||
+        !chatsRes.data.profileConfig ||
+        chatsRes.data.profileConfig.sourceUsed === 'baseline-default';
+      const shouldRandomizeOnBoot =
+        isInitialBoot &&
+        hydratedConfig.profiles.randomizeOnReload &&
+        hydratedConfig.profiles.defaultMode !== 'default' &&
+        serverIsBaseline;
+
       if (chatsRes.ok) {
         dispatch({
           type: 'SET_THREADS',
           threadsByChatId: chatsRes.data.threadsByChatId,
         });
+      }
+
+      if (shouldRandomizeOnBoot) {
+        const seed = createRandomSeed();
+        const identities = generateUsaGirlIdentities(hydratedChats.length, seed);
+        const randomizedChats = applyProfilesToChats(
+          hydratedChats,
+          identities,
+          hydratedConfig.profiles.defaultScope,
+          CHAT_LIST
+        );
+        dispatch({ type: 'SET_CHATS', chats: randomizedChats });
+        dispatch({
+          type: 'SET_PROFILE_CONFIG',
+          profileConfig: {
+            mode: hydratedConfig.profiles.defaultMode as ProfileMode,
+            scope: hydratedConfig.profiles.defaultScope as ProfileScope,
+            sourceUsed: 'builtin-local',
+            seed,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      } else if (chatsRes.ok) {
         if (chatsRes.data.chats.length > 0) {
           dispatch({ type: 'SET_CHATS', chats: chatsRes.data.chats });
         }

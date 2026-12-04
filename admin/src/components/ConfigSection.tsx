@@ -50,11 +50,18 @@ function SettingControl({
     typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : '';
   const [jsonDraft, setJsonDraft] = useState(serializedValue);
   const [jsonErr, setJsonErr] = useState(false);
+  const [numDraft, setNumDraft] = useState(typeof value === 'number' ? String(value) : '');
 
   useEffect(() => {
     setJsonDraft(serializedValue);
     setJsonErr(false);
   }, [serializedValue]);
+
+  useEffect(() => {
+    if (typeof value === 'number') {
+      setNumDraft(String(value));
+    }
+  }, [value]);
 
   const inputClass =
     'w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
@@ -95,11 +102,19 @@ function SettingControl({
     return (
       <input
         type="number"
-        value={String(value)}
+        value={numDraft}
         onChange={(e) => {
-          const num = Number(e.target.value);
+          const raw = e.target.value;
+          setNumDraft(raw);
+          if (raw.trim() === '') return;
+          const num = Number(raw);
           if (Number.isFinite(num)) {
             onUpdatePath(pathParts, num);
+          }
+        }}
+        onBlur={() => {
+          if (numDraft.trim() === '' || !Number.isFinite(Number(numDraft))) {
+            setNumDraft(String(value));
           }
         }}
         className={inputClass}

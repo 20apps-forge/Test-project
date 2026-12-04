@@ -97,6 +97,16 @@ export default defineConfig(() => {
 
           const adminDistDir = path.resolve(ROOT_DIR, 'admin', 'dist');
           server.middlewares.use('/admin', (req, res) => {
+            const origUrl = req.originalUrl ?? '';
+            const queryIdx = origUrl.indexOf('?');
+            const origPath = queryIdx >= 0 ? origUrl.slice(0, queryIdx) : origUrl;
+            if (origPath === '/admin') {
+              const query = queryIdx >= 0 ? origUrl.slice(queryIdx) : '';
+              res.statusCode = 302;
+              res.setHeader('Location', `/admin/${query}`);
+              res.end();
+              return;
+            }
             if (!fs.existsSync(adminDistDir)) {
               res.statusCode = 503;
               res.setHeader('Content-Type', 'text/html; charset=utf-8');

@@ -208,7 +208,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
             mainDialogPopup: { headline: 'KV Custom Headline' },
           },
           'support-center': {
-            trgPopups: { 'support-notice': { confirmLabel: 'Proceed KV' } },
+            header: { backToEntryLabel: 'Proceed KV' },
           },
         },
       }),
@@ -254,7 +254,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
       routing: { autoTrgRouting: boolean; autoTrgRoutingDelayMs: number };
       pages: {
         'windows-light-page': { mainDialogPopup: { headline: string; confirmLabel: string } };
-        'support-center': { trgPopups: { 'support-notice': { confirmLabel: string } } };
+        'support-center': { header: { backToEntryLabel: string } };
       };
     };
   };
@@ -266,7 +266,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   );
   assert.equal(cfgB.config.pages['windows-light-page'].mainDialogPopup.confirmLabel, 'Confirm');
   assert.equal(
-    cfgB.config.pages['support-center'].trgPopups['support-notice'].confirmLabel,
+    cfgB.config.pages['support-center'].header.backToEntryLabel,
     'Proceed KV'
   );
 
@@ -478,7 +478,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
 
     const patchRes = await invokePagesFunction(
       isolateA,
-      '/api/config',
+      '/api/admin/config',
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -512,7 +512,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
 
     const taskRes = await invokePagesFunction(
       isolateA,
-      '/api/workspace/tasks',
+      '/api/admin/tasks',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -560,7 +560,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
 
     const tasksBRes = await invokePagesFunction(
       isolateB,
-      '/api/workspace/tasks',
+      '/api/admin/tasks',
       undefined,
       { DB: d1 }
     );
@@ -833,7 +833,7 @@ test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Co
   // Wrong Content-Type on body -> 415
   const badContentType = await invokePagesFunction(
     handler,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: {
@@ -849,7 +849,7 @@ test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Co
   // Valid authenticated mutation #1 -> 201
   const okMutation = await invokePagesFunction(
     handler,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: {
@@ -866,7 +866,7 @@ test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Co
   // Mutation #2 from same IP exceeds RATE_LIMIT_MAX_MUTATING_PER_MIN=1 -> 429
   const rateLimited = await invokePagesFunction(
     handler,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: {
@@ -1151,8 +1151,9 @@ test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): Edge blocks public writes with 403 AD
   assert.ok(etag && etag.startsWith('"cfg-'));
   assert.equal(
     cfgRes.headers.get('cache-control'),
-    'public, max-age=60, stale-while-revalidate=300'
+    'public, max-age=0, must-revalidate'
   );
+  assert.equal(cfgRes.headers.get('vary'), 'Origin');
 
   const notModified = await invokePagesFunction(handler, '/api/config', {
     headers: { 'If-None-Match': etag },
@@ -1185,7 +1186,64 @@ test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): Edge blocks public writes with 403 AD
   assert.notEqual(rollbackJson.config.site.appName, 'Edge V2 App');
 });
 
+test('Phase 02 (AUDIT25-03, 04, 16): Edge enforces REQUIRE_ADMIN_AUTH fail-closed 503, private auth /api/config cache, and multi-origin CORS allowlist', async () => {
+  const handler = createPagesApiHandler();
 
+  // 1) REQUIRE_ADMIN_AUTH=true without API_AUTH_TOKEN blocks /api/admin/* with 503 ADMIN_AUTH_NOT_CONFIGURED
+  const failClosedRes = await invokePagesFunction(
+    handler,
+    '/api/admin/health',
+    undefined,
+    { REQUIRE_ADMIN_AUTH: 'true' }
+  );
+  assert.equal(failClosedRes.status, 503);
+  assert.equal(
+    ((await failClosedRes.json()) as { code: string }).code,
+    'ADMIN_AUTH_NOT_CONFIGURED'
+  );
 
+  // Public /api/config remains readable even when admin API fails closed
+  const pubRead = await invokePagesFunction(
+    handler,
+    '/api/config',
+    undefined,
+    { REQUIRE_ADMIN_AUTH: 'true' }
+  );
+  assert.equal(pubRead.status, 200);
 
+  // 2) Auth-protected /api/config sends private, no-store + Vary
+  const authEnv: CloudflarePagesEnv = {
+    API_AUTH_TOKEN: 'edge-phase02-token',
+    REQUIRE_AUTH_FOR_READS: 'true',
+    CORS_ALLOWED_ORIGIN: 'https://admin.edge.test, https://studio.edge.test',
+  };
+  const authCfg = await invokePagesFunction(
+    handler,
+    '/api/config',
+    {
+      headers: {
+        Authorization: 'Bearer edge-phase02-token',
+        Origin: 'https://studio.edge.test',
+      },
+    },
+    authEnv
+  );
+  assert.equal(authCfg.status, 200);
+  assert.equal(authCfg.headers.get('cache-control'), 'private, no-store');
+  assert.equal(authCfg.headers.get('vary'), 'Origin, Authorization, X-Api-Key');
+  assert.equal(
+    authCfg.headers.get('access-control-allow-origin'),
+    'https://studio.edge.test'
+  );
 
+  // 3) Disallowed origin gets no Access-Control-Allow-Origin
+  const disallowed = await invokePagesFunction(
+    handler,
+    '/api/health',
+    { headers: { Origin: 'https://untrusted.edge.test' } },
+    authEnv
+  );
+  assert.equal(disallowed.status, 200);
+  assert.equal(disallowed.headers.get('access-control-allow-origin'), null);
+  assert.equal(disallowed.headers.get('vary'), 'Origin');
+});

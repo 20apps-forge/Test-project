@@ -42,7 +42,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       "pageId": "facebook-messenger",
       "entryPopup": {
         "brandTitle": "facebook.",
-        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
+        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
         "acceptLabel": "Accept",
         "ignoreLabel": "Ignore",
         "closeAriaLabel": "Close popup"
@@ -63,15 +63,8 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "emptyInChatSearchMessage": "No matching messages in this conversation.",
         "dismissErrorLabel": "Dismiss"
       },
-      "composer": {
-        "placeholder": "Aa",
-        "sendAriaLabel": "Send message",
-        "likeAriaLabel": "Send a like"
-      },
       "infoPanel": {
         "profileLabel": "Profile",
-        "muteLabel": "Mute",
-        "mutedLabel": "Muted",
         "searchLabel": "Search",
         "themeAccentText": "Theme accent: Classic Blue",
         "emptyMediaText": "No shared media or links yet.",
@@ -116,8 +109,6 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       "thread": {
         "supportCenterLabel": "Support Center",
         "emptySelectionMessage": "Select a Direct thread to view messages.",
-        "composerPlaceholder": "Message...",
-        "sendLabel": "Send",
         "inactiveSubtitle": "Instagram Direct",
         "activeSubtitle": "Active now"
       }
@@ -147,38 +138,12 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
     },
     "config": {
       "pageId": "support-center",
-      "trgPopups": {
-        "support-notice": {
-          "id": "support-notice",
-          "title": "Support Notice",
-          "message": "Review the selected support details before continuing with your request.",
-          "confirmLabel": "Continue",
-          "cancelLabel": "Close"
-        },
-        "ticket-confirm": {
-          "id": "ticket-confirm",
-          "title": "Confirm Request",
-          "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
-          "confirmLabel": "Confirm",
-          "cancelLabel": "Cancel"
-        }
-      },
       "header": {
         "sectionPrefix": "Support Center",
-        "workspaceTasksLabel": "Workspace Tasks",
         "backToEntryLabel": "Back to Entry"
       },
       "overview": {
         "topicsHeading": "Recommended Help Topics"
-      },
-      "form": {
-        "heading": "Submit a Support Request",
-        "description": "Logged requests appear automatically inside Task & Workspace Control.",
-        "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
-        "detailsPlaceholder": "Optional context or steps to reproduce...",
-        "emptySubjectError": "Please enter a support subject before submitting.",
-        "submitLabel": "Submit Support Ticket",
-        "viewInWorkspaceLabel": "View in Workspace"
       }
     }
   },
@@ -225,12 +190,10 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       "floatingCardNotice": {
         "brandName": "DemoDesk",
         "subtitle": "Lorem Ipsum Help",
-        "actionLabel": "Open Workspace",
         "closeAriaLabel": "Close floating notice"
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-        "workspaceLabel": "Workspace",
         "backLabel": "Back"
       },
       "emptyState": {
@@ -279,7 +242,7 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
       "pageId": "facebook-messenger",
       "entryPopup": {
         "brandTitle": "facebook.",
-        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
+        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
         "acceptLabel": "Accept",
         "ignoreLabel": "Ignore",
         "closeAriaLabel": "Close popup"
@@ -300,15 +263,8 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
         "emptyInChatSearchMessage": "No matching messages in this conversation.",
         "dismissErrorLabel": "Dismiss"
       },
-      "composer": {
-        "placeholder": "Aa",
-        "sendAriaLabel": "Send message",
-        "likeAriaLabel": "Send a like"
-      },
       "infoPanel": {
         "profileLabel": "Profile",
-        "muteLabel": "Mute",
-        "mutedLabel": "Muted",
         "searchLabel": "Search",
         "themeAccentText": "Theme accent: Classic Blue",
         "emptyMediaText": "No shared media or links yet.",
@@ -353,8 +309,6 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
       "thread": {
         "supportCenterLabel": "Support Center",
         "emptySelectionMessage": "Select a Direct thread to view messages.",
-        "composerPlaceholder": "Message...",
-        "sendLabel": "Send",
         "inactiveSubtitle": "Instagram Direct",
         "activeSubtitle": "Active now"
       }
@@ -387,38 +341,12 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
     },
     "config": {
       "pageId": "support-center",
-      "trgPopups": {
-        "support-notice": {
-          "id": "support-notice",
-          "title": "Support Notice",
-          "message": "Review the selected support details before continuing with your request.",
-          "confirmLabel": "Continue",
-          "cancelLabel": "Close"
-        },
-        "ticket-confirm": {
-          "id": "ticket-confirm",
-          "title": "Confirm Request",
-          "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
-          "confirmLabel": "Confirm",
-          "cancelLabel": "Cancel"
-        }
-      },
       "header": {
         "sectionPrefix": "Support Center",
-        "workspaceTasksLabel": "Workspace Tasks",
         "backToEntryLabel": "Back to Entry"
       },
       "overview": {
         "topicsHeading": "Recommended Help Topics"
-      },
-      "form": {
-        "heading": "Submit a Support Request",
-        "description": "Logged requests appear automatically inside Task & Workspace Control.",
-        "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
-        "detailsPlaceholder": "Optional context or steps to reproduce...",
-        "emptySubjectError": "Please enter a support subject before submitting.",
-        "submitLabel": "Submit Support Ticket",
-        "viewInWorkspaceLabel": "View in Workspace"
       }
     }
   },
@@ -465,12 +393,10 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
       "floatingCardNotice": {
         "brandName": "DemoDesk",
         "subtitle": "Lorem Ipsum Help",
-        "actionLabel": "Open Workspace",
         "closeAriaLabel": "Close floating notice"
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-        "workspaceLabel": "Workspace",
         "backLabel": "Back"
       },
       "emptyState": {
@@ -492,7 +418,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     "pageId": "facebook-messenger",
     "entryPopup": {
       "brandTitle": "facebook.",
-      "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
+      "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
       "acceptLabel": "Accept",
       "ignoreLabel": "Ignore",
       "closeAriaLabel": "Close popup"
@@ -513,15 +439,8 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "emptyInChatSearchMessage": "No matching messages in this conversation.",
       "dismissErrorLabel": "Dismiss"
     },
-    "composer": {
-      "placeholder": "Aa",
-      "sendAriaLabel": "Send message",
-      "likeAriaLabel": "Send a like"
-    },
     "infoPanel": {
       "profileLabel": "Profile",
-      "muteLabel": "Mute",
-      "mutedLabel": "Muted",
       "searchLabel": "Search",
       "themeAccentText": "Theme accent: Classic Blue",
       "emptyMediaText": "No shared media or links yet.",
@@ -546,46 +465,18 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     "thread": {
       "supportCenterLabel": "Support Center",
       "emptySelectionMessage": "Select a Direct thread to view messages.",
-      "composerPlaceholder": "Message...",
-      "sendLabel": "Send",
       "inactiveSubtitle": "Instagram Direct",
       "activeSubtitle": "Active now"
     }
   },
   "support-center": {
     "pageId": "support-center",
-    "trgPopups": {
-      "support-notice": {
-        "id": "support-notice",
-        "title": "Support Notice",
-        "message": "Review the selected support details before continuing with your request.",
-        "confirmLabel": "Continue",
-        "cancelLabel": "Close"
-      },
-      "ticket-confirm": {
-        "id": "ticket-confirm",
-        "title": "Confirm Request",
-        "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
-        "confirmLabel": "Confirm",
-        "cancelLabel": "Cancel"
-      }
-    },
     "header": {
       "sectionPrefix": "Support Center",
-      "workspaceTasksLabel": "Workspace Tasks",
       "backToEntryLabel": "Back to Entry"
     },
     "overview": {
       "topicsHeading": "Recommended Help Topics"
-    },
-    "form": {
-      "heading": "Submit a Support Request",
-      "description": "Logged requests appear automatically inside Task & Workspace Control.",
-      "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
-      "detailsPlaceholder": "Optional context or steps to reproduce...",
-      "emptySubjectError": "Please enter a support subject before submitting.",
-      "submitLabel": "Submit Support Ticket",
-      "viewInWorkspaceLabel": "View in Workspace"
     }
   },
   "windows-light-page": {
@@ -611,12 +502,10 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     "floatingCardNotice": {
       "brandName": "DemoDesk",
       "subtitle": "Lorem Ipsum Help",
-      "actionLabel": "Open Workspace",
       "closeAriaLabel": "Close floating notice"
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-      "workspaceLabel": "Workspace",
       "backLabel": "Back"
     },
     "emptyState": {

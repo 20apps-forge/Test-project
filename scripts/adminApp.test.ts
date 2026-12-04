@@ -76,8 +76,32 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   assert.ok(sidebarTsx.includes('id="page-search-input"'));
   assert.ok(appTsx.includes('data-theme'));
 
-  // Root Vite dev middleware serves admin/dist and excludes dist/admin from main dist/
+  // Root Vite dev middleware serves admin/dist, redirects bare /admin -> /admin/, and excludes dist/admin from main dist/
   assert.ok(rootVite.includes("server.middlewares.use('/admin'"));
+  assert.ok(rootVite.includes("if (origPath === '/admin')"));
+  assert.ok(rootVite.includes('`/admin/${query}`'));
   assert.ok(rootVite.includes("path.resolve(ROOT_DIR, 'admin', 'dist')"));
   assert.ok(rootVite.includes("path.resolve(distDir, 'admin')"));
+
+  // Phase 03 (AUDIT25-06, 13, 14, 15, 16) hardening assertions
+  const overviewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'OverviewSection.tsx'),
+    'utf8'
+  );
+  const jsonInspectorTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'JsonInspectorSection.tsx'),
+    'utf8'
+  );
+  assert.ok(adminVite.includes('root: ADMIN_DIR'));
+  assert.ok(adminVite.includes("path.resolve(ADMIN_DIR, 'dist')"));
+  assert.ok(apiTs.includes('export function resolveSafeHttpBaseUrl'));
+  assert.ok(previewTsx.includes('resolveSafeHttpBaseUrl'));
+  assert.ok(configSectionTsx.includes('numDraft'));
+  assert.ok(appTsx.includes('FORBIDDEN_PATH_KEYS'));
+  assert.ok(appTsx.includes('sanitizeConfigPatchForApi'));
+  assert.ok(liveDataTsx.includes('msgBusy'));
+  assert.ok(liveDataTsx.includes('taskBusy'));
+  assert.ok(liveDataTsx.includes('chatsSyncKey'));
+  assert.ok(overviewTsx.includes('Offline / Unknown'));
+  assert.ok(jsonInspectorTsx.includes("draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}'"));
 });

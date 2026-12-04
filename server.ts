@@ -8,6 +8,7 @@ import {
   CreateApiEngineOptions,
   ServerThreadItem,
   createApiEngine,
+  resolveCorsHeaders,
 } from './src/core/apiEngine';
 import {
   NodeDbAdapterOptions,
@@ -15,7 +16,30 @@ import {
 } from './src/core/db/nodeDbAdapter';
 
 export type { ApiErrorBody, ServerThreadItem };
-export type CreateApiAppOptions = CreateApiEngineOptions & NodeDbAdapterOptions;
+export type CreateApiAppOptions = CreateApiEngineOptions &
+  NodeDbAdapterOptions & {
+    adminFrameAncestors?: string;
+  };
+
+function parseFrameAncestorOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const origins: string[] = [];
+  for (const part of raw.split(/[\s,]+/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (!origins.includes(parsed.origin)) {
+          origins.push(parsed.origin);
+        }
+      }
+    } catch {
+      // Ignore invalid origin entries safely
+    }
+  }
+  return origins;
+}
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
@@ -73,6 +97,11 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     requireAuthForReads:
       options.requireAuthForReads ??
       parseOptionalBool(env.REQUIRE_AUTH_FOR_READS),
+    requireAdminAuth:
+      options.requireAdminAuth ??
+      parseOptionalBool(env.REQUIRE_ADMIN_AUTH) ??
+      (env.NODE_ENV === 'production' &&
+        parseOptionalBool(env.ALLOW_UNAUTHENTICATED_ADMIN) !== true),
     forceSyncOnRead:
       options.forceSyncOnRead ??
       parseOptionalBool(env.FORCE_SYNC_ON_READ) ??
@@ -94,10 +123,21 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   const resolvedCorsOrigin =
     (options.corsOrigin ?? env.CORS_ALLOWED_ORIGIN?.trim()) ||
     (resolvedAuthToken ? '' : '*');
+  const frameAncestorOrigins = parseFrameAncestorOrigins(
+    options.adminFrameAncestors ?? env.ADMIN_FRAME_ANCESTORS
+  );
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    if (frameAncestorOrigins.length > 0) {
+      res.setHeader(
+        'Content-Security-Policy',
+        `frame-ancestors 'self' ${frameAncestorOrigins.join(' ')}`
+      );
+    }
+    if (frameAncestorOrigins.length === 0) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Permissions-Policy',
@@ -151,18 +191,16 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     }
   });
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (resolvedCorsOrigin) {
-      res.setHeader('Access-Control-Allow-Origin', resolvedCorsOrigin);
-      res.setHeader(
-        'Access-Control-Allow-Methods',
-        'GET, POST, PATCH, DELETE, HEAD, OPTIONS'
-      );
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, X-Api-Key'
-      );
+    const requestOrigin =
+      typeof req.headers.origin === 'string' ? req.headers.origin : null;
+    const errorCorsHeaders = resolveCorsHeaders(
+      resolvedCorsOrigin,
+      requestOrigin
+    );
+    for (const [key, value] of Object.entries(errorCorsHeaders)) {
+      res.setHeader(key, value);
     }
     if (
       typeof err === 'object' &&

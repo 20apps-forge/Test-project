@@ -24,9 +24,7 @@ import {
   SUPPORT_PAGE_CONFIG,
   resolveSupportPageConfig,
   type PartialSupportPageConfig,
-  type SupportConfigPopupId,
   type SupportPageConfig,
-  type SupportPopupCopyConfig,
 } from './components/trgpages/SupportPage/page.config';
 import {
   WINDOWS_LIGHT_PAGE_CONFIG,
@@ -113,7 +111,6 @@ export interface PopupConfig {
   autoShowDelayMs: number;
   continueLabel: string;
   showTargetSelector: boolean;
-  showWorkspaceShortcut: boolean;
 }
 
 export interface ProfileDefaultsConfig {
@@ -187,7 +184,6 @@ export const POPUP_CONFIG: PopupConfig = {
   autoShowDelayMs: 2500,
   continueLabel: 'Continue',
   showTargetSelector: true,
-  showWorkspaceShortcut: false,
 };
 
 export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
@@ -260,10 +256,6 @@ const ALLOWED_PAGE_CONFIG_IDS = new Set<string>([
   ENTRY_PAGE_IDS.instagram,
   TRG_PAGE_IDS.support,
   TRG_PAGE_IDS.windowsLight,
-]);
-const SUPPORT_POPUP_IDS = new Set<SupportConfigPopupId>([
-  'support-notice',
-  'ticket-confirm',
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -419,9 +411,6 @@ export function resolveGlobalAppConfig(
     if (typeof override.popup.showTargetSelector === 'boolean') {
       safeBase.popup.showTargetSelector = override.popup.showTargetSelector;
     }
-    if (typeof override.popup.showWorkspaceShortcut === 'boolean') {
-      safeBase.popup.showWorkspaceShortcut = override.popup.showWorkspaceShortcut;
-    }
   }
 
   if (isPlainObject(override.profiles)) {
@@ -488,7 +477,6 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     'autoShowDelayMs',
     'continueLabel',
     'showTargetSelector',
-    'showWorkspaceShortcut',
   ]);
   const ALLOWED_PROFILES_KEYS = new Set([
     'defaultMode',
@@ -677,12 +665,6 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       }
       popupPatch.showTargetSelector = input.popup.showTargetSelector;
     }
-    if (input.popup.showWorkspaceShortcut !== undefined) {
-      if (typeof input.popup.showWorkspaceShortcut !== 'boolean') {
-        return { ok: false, error: 'popup.showWorkspaceShortcut must be a boolean.' };
-      }
-      popupPatch.showWorkspaceShortcut = input.popup.showWorkspaceShortcut;
-    }
     patch.popup = popupPatch;
   }
 
@@ -820,95 +802,6 @@ function validateSimpleSectionsPage<
   return { ok: true, patch: pagePatch };
 }
 
-function validateSupportPagePatch(
-  rawPage: unknown
-): { ok: true; patch: PartialSupportPageConfig } | { ok: false; error: string } {
-  if (!isPlainObject(rawPage)) {
-    return {
-      ok: false,
-      error: `pages.${TRG_PAGE_IDS.support} must be an object.`,
-    };
-  }
-  const allowedSections = new Set<string>(['trgPopups', 'header', 'overview', 'form']);
-  const pagePatch: PartialSupportPageConfig = {};
-  for (const [sectionKey, rawSection] of Object.entries(rawPage)) {
-    if (FORBIDDEN_MAP_KEYS.has(sectionKey) || !allowedSections.has(sectionKey)) {
-      return {
-        ok: false,
-        error: `Unknown page section "pages.${TRG_PAGE_IDS.support}.${sectionKey}".`,
-      };
-    }
-    if (rawSection === undefined) {
-      continue;
-    }
-    if (sectionKey === 'trgPopups') {
-      if (!isPlainObject(rawSection)) {
-        return {
-          ok: false,
-          error: `pages.${TRG_PAGE_IDS.support}.trgPopups must be an object.`,
-        };
-      }
-      const trgPopupsPatch: NonNullable<PartialSupportPageConfig['trgPopups']> = {};
-      for (const [popupId, rawPopup] of Object.entries(rawSection)) {
-        if (
-          FORBIDDEN_MAP_KEYS.has(popupId) ||
-          !SUPPORT_POPUP_IDS.has(popupId as SupportConfigPopupId)
-        ) {
-          return {
-            ok: false,
-            error: `Unknown support popup ID "pages.${TRG_PAGE_IDS.support}.trgPopups.${popupId}".`,
-          };
-        }
-        if (rawPopup === undefined) {
-          continue;
-        }
-        const basePopup = SUPPORT_PAGE_CONFIG.trgPopups[popupId as SupportConfigPopupId];
-        const basePopupCopy: Omit<SupportPopupCopyConfig, 'id'> = {
-          title: basePopup.title,
-          message: basePopup.message,
-          confirmLabel: basePopup.confirmLabel,
-          cancelLabel: basePopup.cancelLabel,
-        };
-        const popupRes = validateTextSectionPatch(
-          rawPopup,
-          basePopupCopy,
-          `pages.${TRG_PAGE_IDS.support}.trgPopups.${popupId}`
-        );
-        if (!popupRes.ok) {
-          return popupRes;
-        }
-        trgPopupsPatch[popupId as SupportConfigPopupId] = popupRes.patch;
-      }
-      pagePatch.trgPopups = trgPopupsPatch;
-    } else if (sectionKey === 'header') {
-      const res = validateTextSectionPatch(
-        rawSection,
-        SUPPORT_PAGE_CONFIG.header,
-        `pages.${TRG_PAGE_IDS.support}.header`
-      );
-      if (!res.ok) return res;
-      pagePatch.header = res.patch;
-    } else if (sectionKey === 'overview') {
-      const res = validateTextSectionPatch(
-        rawSection,
-        SUPPORT_PAGE_CONFIG.overview,
-        `pages.${TRG_PAGE_IDS.support}.overview`
-      );
-      if (!res.ok) return res;
-      pagePatch.overview = res.patch;
-    } else if (sectionKey === 'form') {
-      const res = validateTextSectionPatch(
-        rawSection,
-        SUPPORT_PAGE_CONFIG.form,
-        `pages.${TRG_PAGE_IDS.support}.form`
-      );
-      if (!res.ok) return res;
-      pagePatch.form = res.patch;
-    }
-  }
-  return { ok: true, patch: pagePatch };
-}
-
 function validateAppPagesPatch(
   rawPages: unknown
 ): { ok: true; patch: PartialAppPagesConfig } | { ok: false; error: string } {
@@ -931,7 +824,6 @@ function validateAppPagesPatch(
           topNav: CHATS_PAGE_CONFIG.topNav,
           sidebar: CHATS_PAGE_CONFIG.sidebar,
           chatArea: CHATS_PAGE_CONFIG.chatArea,
-          composer: CHATS_PAGE_CONFIG.composer,
           infoPanel: CHATS_PAGE_CONFIG.infoPanel,
         },
         pageId
@@ -951,7 +843,14 @@ function validateAppPagesPatch(
       if (!res.ok) return res;
       pagesPatch[ENTRY_PAGE_IDS.instagram] = res.patch;
     } else if (pageId === TRG_PAGE_IDS.support) {
-      const res = validateSupportPagePatch(rawPage);
+      const res = validateSimpleSectionsPage(
+        rawPage,
+        {
+          header: SUPPORT_PAGE_CONFIG.header,
+          overview: SUPPORT_PAGE_CONFIG.overview,
+        },
+        pageId
+      );
       if (!res.ok) return res;
       pagesPatch[TRG_PAGE_IDS.support] = res.patch;
     } else if (pageId === TRG_PAGE_IDS.windowsLight) {

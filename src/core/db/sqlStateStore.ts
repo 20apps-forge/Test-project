@@ -257,27 +257,23 @@ export function createSqlStateStore(
         );
       }
 
-      if (historyRows.length > 0) {
-        const hydratedHistory: ConfigHistoryEntry[] = [];
-        for (const row of historyRows) {
-          const id = typeof row.id === 'string' ? row.id.trim() : '';
-          const savedAt =
-            typeof row.saved_at === 'string' ? row.saved_at.trim() : '';
-          const parsedConfig = safeJsonParseObject(row.config_json);
-          if (!id || !savedAt || !parsedConfig) continue;
-          hydratedHistory.push({
-            id,
-            savedAt,
-            config: resolveGlobalAppConfig(
-              parsedConfig as PartialGlobalAppConfig,
-              GLOBAL_APP_CONFIG
-            ),
-          });
-        }
-        if (hydratedHistory.length > 0) {
-          snapshot.configHistory = hydratedHistory.slice(0, 10);
-        }
+      const hydratedHistory: ConfigHistoryEntry[] = [];
+      for (const row of historyRows) {
+        const id = typeof row.id === 'string' ? row.id.trim() : '';
+        const savedAt =
+          typeof row.saved_at === 'string' ? row.saved_at.trim() : '';
+        const parsedConfig = safeJsonParseObject(row.config_json);
+        if (!id || !savedAt || !parsedConfig) continue;
+        hydratedHistory.push({
+          id,
+          savedAt,
+          config: resolveGlobalAppConfig(
+            parsedConfig as PartialGlobalAppConfig,
+            GLOBAL_APP_CONFIG
+          ),
+        });
       }
+      snapshot.configHistory = hydratedHistory.slice(0, 10);
 
       if (chatRows.length > 0) {
         const hydratedChats: ChatItem[] = [];

@@ -1,3 +1,5 @@
+# For standalone cross-origin Admin V2 Live Preview, replace X-Frame-Options below with:
+#   Content-Security-Policy: frame-ancestors 'self' https://<your-admin-pages-domain>
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

@@ -1,9 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import {
-  SUPPORT_PAGE_CONFIG,
-  type SupportPageConfig,
-} from './page.config';
 
 /**
  * Page-scoped popup IDs for `SupportPage`.
@@ -22,11 +18,28 @@ export interface SupportTrgPopupDefinition {
 export const SUPPORT_TRG_POPUPS: Record<
   SupportTrgPopupId,
   SupportTrgPopupDefinition
-> = SUPPORT_PAGE_CONFIG.trgPopups;
+> = {
+  'support-notice': {
+    id: 'support-notice',
+    title: 'Support Notice',
+    message:
+      'Review the selected support details before continuing with your request.',
+    confirmLabel: 'Continue',
+    cancelLabel: 'Close',
+  },
+  'ticket-confirm': {
+    id: 'ticket-confirm',
+    title: 'Confirm Request',
+    message:
+      'Review and confirm your support details before continuing.',
+    confirmLabel: 'Confirm',
+    cancelLabel: 'Cancel',
+  },
+};
 
 export function resolveSupportTrgPopup(
   popupId?: string | null,
-  registry: SupportPageConfig['trgPopups'] = SUPPORT_PAGE_CONFIG.trgPopups
+  registry: Record<SupportTrgPopupId, SupportTrgPopupDefinition> = SUPPORT_TRG_POPUPS
 ): SupportTrgPopupDefinition {
   if (
     popupId &&
@@ -40,7 +53,7 @@ export function resolveSupportTrgPopup(
 export interface SupportTrgPopupProps {
   isOpen: boolean;
   popupId?: SupportTrgPopupId;
-  trgPopupsConfig?: SupportPageConfig['trgPopups'];
+  trgPopupsConfig?: Record<SupportTrgPopupId, SupportTrgPopupDefinition>;
   title?: string;
   message?: string;
   confirmLabel?: string;
@@ -52,7 +65,7 @@ export interface SupportTrgPopupProps {
 export function SupportTrgPopup({
   isOpen,
   popupId = 'support-notice',
-  trgPopupsConfig = SUPPORT_PAGE_CONFIG.trgPopups,
+  trgPopupsConfig = SUPPORT_TRG_POPUPS,
   title,
   message,
   confirmLabel,

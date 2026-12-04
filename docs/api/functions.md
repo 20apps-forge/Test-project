@@ -13,7 +13,8 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
   - `options.fetchRandomUsers?: (count: number) => Promise<unknown>` — Optional upstream override (defaults to `https://randomuser.me/api/?results=...&gender=female&nat=us&inc=name,picture` with `AbortController` timeout).
   - `options.randomUserTimeoutMs?: number` — Overrides `appConfig.profiles.apiTimeoutMs` (`3000` default).
   - `options.initialAppConfig?: PartialGlobalAppConfig` — Merged onto `GLOBAL_APP_CONFIG` via `resolveGlobalAppConfig()` at boot.
-  - `options.runtimeLabel?: string` — Returned in `GET /api/health` (`'web-standard'` default; `'express-node'` in `server.ts`; `'cloudflare-pages-functions'` in `functions/api/[[path]].ts`).
+  - `options.runtimeLabel?: string` — Returned in `GET /api/admin/health` (`'web-standard'` default; `'express-node'` in `server.ts`; `'cloudflare-pages-functions'` in `functions/api/[[path]].ts`). Public `GET /api/health` intentionally omits `runtime` for minimal liveness exposure.
+  - `options.requireAdminAuth?: boolean` — When `true`, `/api/admin/*` fails closed with `503 ADMIN_AUTH_NOT_CONFIGURED` if `authToken` is unset (enabled automatically in `server.ts` when `NODE_ENV === 'production'` unless `ALLOW_UNAUTHENTICATED_ADMIN=true`).
 - **Returns:** `{ handleRequest: (request: Request) => Promise<Response> }`. Never rejects; internal errors map to HTTP `500 INTERNAL_ERROR`.
 
 ### `createApiApp(options?: CreateApiAppOptions): express.Express` & `startServer(port?: number): Promise<http.Server>`
@@ -38,7 +39,7 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
 - Checks whether `value` is a string in `TRG_ROUTE_IDS` (`'support-help' | 'support-privacy' | 'support-account' | 'windows-light'`).
 
 ### `isAppConfigView(value: unknown): value is AppConfigView`
-- Checks whether `value` is `'chats' | 'workspace' | 'support'`.
+- Checks whether `value` is `'chats' | 'support'`.
 
 ### `resolveGlobalAppConfig(override?: PartialGlobalAppConfig | null, base: GlobalAppConfig = GLOBAL_APP_CONFIG): GlobalAppConfig`
 - **Purpose:** Deep-clones `base` and merges only valid, in-range fields from `override`. Unknown or out-of-range fields silently fall back to `base`.
@@ -51,43 +52,35 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
   - `profiles.apiTimeoutMs`: finite number in `500..60000` (truncated via `Math.trunc`).
 
 ### `validateAppConfigPatch(input: unknown): AppConfigValidationResult`
-- **Purpose:** Strict validator for external/HTTP patches (`PATCH /api/config`). Rejects non-objects, unknown top-level sections outside `site | routing | popup | profiles | pages`, prototype-pollution map keys, invalid page/view IDs, or out-of-range numeric bounds with `{ ok: false, error: string }`.
+- **Purpose:** Strict validator for external/HTTP patches (`PATCH /api/admin/config`). Rejects non-objects, unknown top-level sections outside `site | routing | popup | profiles | pages`, prototype-pollution map keys, invalid page/view IDs, or out-of-range numeric bounds with `{ ok: false, error: string }`.
 
 ---
 
-## 3. Typed Client SDK (`src/core/apiClient.ts`)
+## 3. Typed Read-Only Client SDK (`src/core/apiClient.ts`)
 
-All HTTP client functions use `requestJson<T>` with a configurable `AbortController` timeout (`8000ms` default, synced via `setApiClientTimeoutMs()`) and optional `Authorization: Bearer` header (`setApiAuthToken()`), and **never throw**. On failure they resolve `{ ok: false, error, code }` (`TIMEOUT`, `NETWORK_ERROR`, `EMPTY_RESPONSE`, `HTTP_ERROR`, or server `ApiErrorBody.code`).
+Public frontend HTTP reads use `requestReadJson<T>` with a configurable `AbortController` timeout (`8000ms` default, clamped to `500..60000ms` via `setApiClientTimeoutMs()` / `getApiClientTimeoutMs()`), send zero write/auth credentials, and **never throw**. On failure they resolve `{ ok: false, error, code }` (`TIMEOUT`, `NETWORK_ERROR`, `EMPTY_RESPONSE`, `HTTP_ERROR`, or server `ApiErrorBody.code`). All mutating `/api/admin/*` calls live exclusively inside the decoupled `admin/src/api.ts` sub-app.
 
-| Function Signature | HTTP Request | `data` Type on `{ ok: true, data }` |
+| Exported Function Signature | Purpose / HTTP Request | Return / `data` Type on `{ ok: true, data }` |
 | :--- | :--- | :--- |
-| `fetchApiHealth()` | `GET /api/health` | `ApiHealthInfo` |
+| `setApiClientTimeoutMs(timeoutMs: number): void` | Updates read request timeout (`500..60000ms`) | `void` |
+| `getApiClientTimeoutMs(): number` | Returns active read request timeout in ms | `number` |
+| `clampRuntimeDelayMs(value: number): number` | Clamps popup/routing delay to `0..120000ms` | `number` |
 | `fetchAppConfig()` | `GET /api/config` | `{ config: GlobalAppConfig }` |
-| `updateAppConfig(patch: PartialGlobalAppConfig)` | `PATCH /api/config` | `{ config: GlobalAppConfig }` |
 | `fetchChats()` | `GET /api/chats` | `{ chats: ChatItem[]; threadsByChatId: Record<number, ThreadItem[]>; profileConfig?: ProfileConfig }` |
-| `applyChatProfiles(input: { mode: ProfileMode; scope: ProfileScope; seed?: number })` | `POST /api/chats/profiles` | `{ chats: ChatItem[]; profileConfig: ProfileConfig }` |
 | `fetchChatMessages(chatId: number)` | `GET /api/chats/${chatId}/messages` | `{ chatId: number; items: ThreadItem[] }` |
-| `sendChatMessage(chatId: number, text: string)` | `POST /api/chats/${chatId}/messages` | `{ item: ThreadItem; chat: ChatItem }` |
-| `markChatRead(chatId: number)` | `PATCH /api/chats/${chatId}/read` | `{ chat: ChatItem }` |
-| `toggleChatMute(chatId: number)` | `PATCH /api/chats/${chatId}/mute` | `{ chat: ChatItem }` |
-| `fetchWorkspaceTasks()` | `GET /api/workspace/tasks` | `{ tasks: WorkspaceTask[] }` |
-| `createWorkspaceTask(title: string, linkedChatId?: number, details?: string)` | `POST /api/workspace/tasks` | `{ task: WorkspaceTask }` |
-| `cycleWorkspaceTask(taskId: number)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
-| `updateWorkspaceTask(taskId: number, patch: WorkspaceTaskUpdatePatch)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
-| `deleteWorkspaceTask(taskId: number)` | `DELETE /api/workspace/tasks/${taskId}` | `{ deletedId: number; tasks: WorkspaceTask[] }` |
 
 ---
 
 ## 4. State Reducer & Keyboard (`src/core/workspaceStore.ts`, `src/core/keyboard.ts`)
 
 ### `createInitialWorkspaceState(): WorkspaceState`
-- Returns the baseline state hydrated from `APP_CONFIG`, `CHAT_LIST`, `THREAD_ITEMS_BY_CHAT_ID`, `INITIAL_WORKSPACE_TASKS`, `ACTIVE_ENTRY_PAGE_ID`, `ACTIVE_TRG_PAGE_ID`, and `createDefaultProfileConfig()`.
+- Returns the baseline read-only state hydrated from `APP_CONFIG`, `CHAT_LIST`, `THREAD_ITEMS_BY_CHAT_ID`, `ACTIVE_ENTRY_PAGE_ID`, `ACTIVE_TRG_PAGE_ID`, and `createDefaultProfileConfig()`.
 
 ### `workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState`
-- Pure reducer handling 30 discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `MERGE_CHAT_THREAD`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_TASKS`, `UPDATE_TASK`, `DELETE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`).
+- Pure reducer handling **21** discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_CHATS`, `SET_THREADS`, `MERGE_CHAT_THREAD`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`). Selecting a chat manually (`SELECT_CHAT` without `preserveMobileView: true`) also clears local `isUnread` and `hasBlueDot` flags on that chat.
 
 ### `resolveEscapeAction(params: { searchQuery: string; activeView: AppView }): EscapeResult`
-- Returns `'clear-search'` if `searchQuery.trim().length > 0`; else `'return-chats'` if `activeView === 'workspace' || activeView === 'support'`; else `'none'`. Note: `workspaceReducer` `'HANDLE_ESCAPE'` additionally closes `entryPopup.isOpen` first before calling `resolveEscapeAction`.
+- Returns `'clear-search'` if `searchQuery.trim().length > 0`; else `'return-chats'` if `activeView === 'support'`; else `'none'`. Note: `workspaceReducer` `'HANDLE_ESCAPE'` additionally closes `entryPopup.isOpen` first before calling `resolveEscapeAction`.
 
 ---
 

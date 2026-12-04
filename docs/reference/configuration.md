@@ -15,7 +15,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 ### `routing` (`RoutingConfig`)
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `defaultView` | `'chats' \| 'workspace' \| 'support'` | `'chats'` | `isAppConfigView()`. |
+| `defaultView` | `'chats' \| 'support'` | `'chats'` | `isAppConfigView()`. |
 | `activeEntryPageId` | `'facebook-messenger' \| 'instagram-direct'` | `'facebook-messenger'` | `isProviderEntryPageId()`. |
 | `activeTrgPageId` | `'support-help' \| 'support-privacy' \| 'support-account' \| 'windows-light'` | `'windows-light'` | `isTrgRouteId()`. |
 | `triggerTargetMap` | `Record<string, TrgRouteId>` | `{ 'privacy-support': 'support-privacy', 'account-help': 'support-account', 'instagram-support': 'support-help', manual: 'windows-light' }` | Plain object; non-empty keys; forbids `__proto__`, `constructor`, `prototype`; values must pass `isTrgRouteId()`. |
@@ -31,7 +31,6 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). |
 | `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string. |
 | `showTargetSelector` | `boolean` | `true` | Boolean. Shows target `<select>` inside global `EntryPopup`. |
-| `showWorkspaceShortcut` | `boolean` | `true` | Boolean. Shows Workspace button inside global `EntryPopup`. |
 
 ### `profiles` (`ProfileDefaultsConfig`)
 | Key | Type | Default | Validation Rule |
@@ -44,10 +43,9 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 ### `pages` (`AppPagesConfig` — Built-in & Dynamically Installed `PAGE_MANIFESTS` Packages)
 | Page ID Key | Source (`page.manifest.json` + `page.config.tsx`) | Validated Sections |
 | :--- | :--- | :--- |
-| `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `composer`, `infoPanel` (non-empty trimmed strings) |
+| `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `infoPanel` (non-empty trimmed strings) |
 | `'instagram-direct'` | `src/pages/entry/InstagramEntryPage/page.manifest.json` & `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup`, `inbox`, `thread` (non-empty trimmed strings) |
-| `'workspace-control'` | `src/pages/entry/WorkspacePage/page.manifest.json` & `src/components/entryPages/WorkspacePage/page.config.tsx` | `entryPopup`, `header`, `sections` (non-empty trimmed strings) |
-| `'support-center'` | `src/pages/trg/SupportPage/page.manifest.json` & `src/components/trgpages/SupportPage/page.config.tsx` | `trgPopups` (`support-notice`, `ticket-confirm`), `header`, `overview`, `form` (non-empty trimmed strings) |
+| `'support-center'` | `src/pages/trg/SupportPage/page.manifest.json` & `src/components/trgpages/SupportPage/page.config.tsx` | `header`, `overview` (non-empty trimmed strings) |
 | `'windows-light-page'` | `src/pages/trg/windowsLight/page.manifest.json` & `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup`, `mainDialogPopup`, `floatingCardNotice`, `bottomBarNotice`, `emptyState` (non-empty trimmed strings) |
 | *Installed packages* | `src/pages/{entry,trg}/<Folder>/page.manifest.json` (synced via `npm run pages:sync` into `PAGE_MANIFESTS`) | Dynamically validated against each manifest's `config` shape via `validateConfigPatchAgainstShape()` & `resolveConfigFromShape()` |
 
@@ -67,10 +65,13 @@ All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly
 | `SQLITE_PATH` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Filesystem path for built-in `node:sqlite` database (e.g. `./data/messenger.sqlite`). |
 | `DATABASE_URL` | `.env.example`, `nodeDbAdapter.ts`, `functions/api/[[path]].ts` | `undefined` | PostgreSQL or Neon connection string (`postgres://` / `postgresql://`) used on Node or Cloudflare Edge. |
 | `PG_SSL` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Controls TLS for `pg` pools (`'require'`/`'true'`/`'1'` enables verified TLS `{ ssl: true }`; `'no-verify'` enables opt-in `{ ssl: { rejectUnauthorized: false } }` for self-signed certs; `'false'`/`'disable'` disables SSL). |
-| `API_AUTH_TOKEN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `undefined` | Optional shared secret required via `Authorization: Bearer <token>` or `X-API-Key` on mutating API calls (constant-time verified with pre-auth per-IP brute-force `429` limiter). |
-| `REQUIRE_AUTH_FOR_READS` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'` (and `API_AUTH_TOKEN` is set), also requires auth on `GET` endpoints (except `/api/health`). |
+| `API_AUTH_TOKEN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `undefined` | Shared secret required via `Authorization: Bearer <token>` or `X-API-Key` on `/api/admin/*` routes (constant-time verified with pre-auth per-IP brute-force `429` limiter). |
+| `REQUIRE_ADMIN_AUTH` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'true'` in production (`NODE_ENV=production`) | Fails closed with `503 ADMIN_AUTH_NOT_CONFIGURED` on `/api/admin/*` if `API_AUTH_TOKEN` is unset. |
+| `ALLOW_UNAUTHENTICATED_ADMIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | Explicit opt-in (`'true'`) to bypass production fail-closed `/api/admin/*` guard when running without `API_AUTH_TOKEN`. |
+| `REQUIRE_AUTH_FOR_READS` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'` (and `API_AUTH_TOKEN` is set), requires auth on public `GET` endpoints (except `/api/health`) and forces `Cache-Control: private, no-store` on `GET /api/config`. |
 | `FORCE_SYNC_ON_READ` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | Dynamic (`true` on CF persistent bindings & Node `postgresql`/`neon`; `false` otherwise) | Reloads persisted state before `GET` reads for multi-isolate / multi-instance freshness; set `'true'` or `'false'` to explicitly override runtime default. |
-| `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` (or same-origin when `API_AUTH_TOKEN` is set) | Sets `Access-Control-Allow-Origin` on `/api/*` responses; omitted (same-origin) by default when `API_AUTH_TOKEN` is enabled without an explicit origin. |
+| `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` (or same-origin when `API_AUTH_TOKEN` is set) | Single origin, `*`, or comma-separated allowlist matched dynamically against incoming `Origin` with `Vary: Origin`. |
+| `ADMIN_FRAME_ANCESTORS` | `.env.example`, `server.ts` | `undefined` | Optional space/comma-separated `http:`/`https:` Admin origins allowed to embed the public app in `LivePreviewPane` via `Content-Security-Policy: frame-ancestors 'self' <origins>` (replaces `X-Frame-Options: SAMEORIGIN`). |
 | `RATE_LIMIT_MAX_MUTATING_PER_MIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'120'` | Max mutating API requests per client IP per 60-second sliding window (`429 RATE_LIMITED`). |
 
 ---

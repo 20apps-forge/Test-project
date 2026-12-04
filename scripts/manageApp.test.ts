@@ -269,7 +269,7 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
         checked++;
       }
     }
-    assert.ok(checked >= 5, `Expected at least 5 real manifests, checked ${checked}`);
+    assert.ok(checked >= 4, `Expected at least 4 real manifests, checked ${checked}`);
   });
 
   it('enforces strict page.manifest.schema.json parity in validateManifestObject (AUDIT-01)', () => {
@@ -629,12 +629,12 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     );
   });
 
-  it('blocks deleting required core page workspace-control in confirmDeletePage and doDeletePage (AUDIT20-12)', () => {
+  it('blocks deleting any page registered in PROTECTED_CORE_PAGE_IDS in confirmDeletePage and doDeletePage (AUDIT20-12)', () => {
     const sb = createManageSandbox();
-    const wsManifest = buildValidManifest({
-      pageId: 'workspace-control',
-      folderName: 'Workspace',
-      routeIds: ['workspace-control'],
+    const coreManifest = buildValidManifest({
+      pageId: 'protected-core-page',
+      folderName: 'ProtectedCore',
+      routeIds: ['protected-core-page'],
     });
     const otherEntry = buildValidManifest({
       pageId: 'custom-entry',
@@ -642,11 +642,12 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       routeIds: ['custom-entry'],
     });
 
-    sb.ctx.__ws = wsManifest;
+    sb.ctx.__core = coreManifest;
     sb.ctx.__other = otherEntry;
     sb.run(`
-      session.files.set('src/pages/entry/Workspace/page.manifest.json', JSON.stringify(__ws));
-      session.files.set('src/pages/entry/Workspace/Page.tsx', 'export default function Workspace() { return null; }');
+      PROTECTED_CORE_PAGE_IDS.add('protected-core-page');
+      session.files.set('src/pages/entry/ProtectedCore/page.manifest.json', JSON.stringify(__core));
+      session.files.set('src/pages/entry/ProtectedCore/Page.tsx', 'export default function ProtectedCore() { return null; }');
       session.files.set('src/pages/entry/CustomEntry/page.manifest.json', JSON.stringify(__other));
       session.files.set('src/pages/entry/CustomEntry/Page.tsx', 'export default function CustomEntry() { return null; }');
       parseManifestsFromSessionFiles();
@@ -654,28 +655,28 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
 
     // 1. confirmDeletePage refuses protected core page
     sb.toasts.length = 0;
-    sb.run("window.confirmDeletePage('workspace-control')");
+    sb.run("window.confirmDeletePage('protected-core-page')");
     assert.equal(
       sb.elements.get('deletePageModal')?.classList.contains('active') ?? false,
       false,
-      'deletePageModal must not open for protected workspace-control page',
+      'deletePageModal must not open for a protected core page',
     );
     assert.equal(
-      sb.toasts.some((t) => t.type === 'error' && t.html.includes('workspace-control')),
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('protected-core-page')),
       true,
     );
 
     // 2. Direct doDeletePage also refuses protected core page (defense in depth)
     sb.toasts.length = 0;
-    sb.run("deleteTargetId = 'workspace-control'; window.doDeletePage();");
+    sb.run("deleteTargetId = 'protected-core-page'; window.doDeletePage();");
     assert.equal(
-      sb.run<boolean>("session.files.has('src/pages/entry/Workspace/Page.tsx')"),
+      sb.run<boolean>("session.files.has('src/pages/entry/ProtectedCore/Page.tsx')"),
       true,
-      'workspace-control files must remain intact',
+      'protected-core-page files must remain intact',
     );
     assert.equal(sb.run<number>('session.removed.length'), 0);
     assert.equal(
-      sb.toasts.some((t) => t.type === 'error' && t.html.includes('workspace-control')),
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('protected-core-page')),
       true,
     );
 
@@ -685,6 +686,99 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.equal(
       sb.run<boolean>("session.files.has('src/pages/entry/CustomEntry/Page.tsx')"),
       false,
+    );
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
+  });
+
+  it('refuses deleting the last remaining entry or trg page in both confirmDeletePage and direct doDeletePage (AUDIT25-19)', () => {
+    const sb = createManageSandbox();
+    const soleEntry = buildValidManifest({
+      pageId: 'sole-entry',
+      group: 'entry',
+      folderName: 'SoleEntry',
+      routeIds: ['sole-entry'],
+    });
+    const soleTrg = buildValidManifest({
+      pageId: 'sole-trg',
+      group: 'trg',
+      folderName: 'SoleTrg',
+      routeIds: ['sole-trg'],
+    });
+    const secondTrg = buildValidManifest({
+      pageId: 'extra-trg',
+      group: 'trg',
+      folderName: 'ExtraTrg',
+      routeIds: ['extra-trg'],
+    });
+
+    sb.ctx.__soleEntry = soleEntry;
+    sb.ctx.__soleTrg = soleTrg;
+    sb.ctx.__secondTrg = secondTrg;
+    sb.run(`
+      session.files.set('src/pages/entry/SoleEntry/page.manifest.json', JSON.stringify(__soleEntry));
+      session.files.set('src/pages/entry/SoleEntry/Page.tsx', 'export default function SoleEntry() { return null; }');
+      session.files.set('src/pages/trg/SoleTrg/page.manifest.json', JSON.stringify(__soleTrg));
+      session.files.set('src/pages/trg/SoleTrg/Page.tsx', 'export default function SoleTrg() { return null; }');
+      parseManifestsFromSessionFiles();
+    `);
+
+    // 1. confirmDeletePage refuses last remaining entry page
+    sb.toasts.length = 0;
+    sb.run("window.confirmDeletePage('sole-entry')");
+    assert.equal(
+      sb.elements.get('deletePageModal')?.classList.contains('active') ?? false,
+      false,
+      'deletePageModal must not open for last remaining entry page',
+    );
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('last remaining entry page')),
+      true,
+    );
+
+    // 2. Direct doDeletePage also refuses last remaining entry page
+    sb.toasts.length = 0;
+    sb.run("deleteTargetId = 'sole-entry'; window.doDeletePage();");
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/entry/SoleEntry/Page.tsx')"),
+      true,
+      'last remaining entry page files must stay intact',
+    );
+    assert.equal(sb.run<number>('session.removed.length'), 0);
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('last remaining entry page')),
+      true,
+    );
+
+    // 3. Direct doDeletePage also refuses last remaining trg page
+    sb.toasts.length = 0;
+    sb.run("deleteTargetId = 'sole-trg'; window.doDeletePage();");
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/trg/SoleTrg/Page.tsx')"),
+      true,
+      'last remaining trg page files must stay intact',
+    );
+    assert.equal(sb.run<number>('session.removed.length'), 0);
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('last remaining trg page')),
+      true,
+    );
+
+    // 4. Adding a second trg page allows deleting one trg page cleanly
+    sb.toasts.length = 0;
+    sb.run(`
+      session.files.set('src/pages/trg/ExtraTrg/page.manifest.json', JSON.stringify(__secondTrg));
+      session.files.set('src/pages/trg/ExtraTrg/Page.tsx', 'export default function ExtraTrg() { return null; }');
+      parseManifestsFromSessionFiles();
+      window.confirmDeletePage('extra-trg');
+      window.doDeletePage();
+    `);
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/trg/ExtraTrg/Page.tsx')"),
+      false,
+    );
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/trg/SoleTrg/Page.tsx')"),
+      true,
     );
     assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
   });

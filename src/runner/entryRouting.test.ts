@@ -36,6 +36,7 @@ test('buildEntryPopupConfig maps source triggers and respects App.Config popup o
   });
   assert.equal(igPopup.defaultTargetPageId, 'support-help');
   assert.ok(igPopup.description.includes('Instagram Direct'));
+  assert.equal(/follow-up ticket/i.test(igPopup.description), false);
 
   const customPopup = buildEntryPopupConfig({
     entryPageId: 'facebook-messenger',
@@ -46,7 +47,6 @@ test('buildEntryPopupConfig maps source triggers and respects App.Config popup o
       autoShowDelayMs: 1500,
       continueLabel: 'Go Now',
       showTargetSelector: false,
-      showWorkspaceShortcut: false,
     },
     routingConfig: {
       activeTrgPageId: 'support-help',

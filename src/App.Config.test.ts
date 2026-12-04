@@ -13,14 +13,12 @@ import {
 import {
   CHATS_ENTRY_PAGE_ID,
   INSTAGRAM_ENTRY_PAGE_ID,
-  WORKSPACE_ENTRY_PAGE_ID,
 } from './entryPages';
 import { SUPPORT_TRG_PAGE_ID, WINDOWS_LIGHT_TRG_PAGE_ID } from './trgpages';
 
 test('all entryPages and trgpages export unique, collision-free Page IDs synced with App.Config', () => {
   assert.equal(CHATS_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.chats);
   assert.equal(INSTAGRAM_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.instagram);
-  assert.equal(WORKSPACE_ENTRY_PAGE_ID, ENTRY_PAGE_IDS.workspace);
   assert.equal(SUPPORT_TRG_PAGE_ID, TRG_PAGE_IDS.support);
   assert.equal(WINDOWS_LIGHT_TRG_PAGE_ID, TRG_PAGE_IDS.windowsLight);
 
@@ -183,16 +181,12 @@ test('validateAppConfigPatch accepts valid patches and rejects unregistered Page
   assert.equal(badTriggerKey.ok, false);
 });
 
-test('GLOBAL_APP_CONFIG.pages links all five per-page configs and resolveGlobalAppConfig safely merges/falls back', () => {
+test('GLOBAL_APP_CONFIG.pages links all four per-page configs and resolveGlobalAppConfig safely merges/falls back', () => {
   assert.equal(GLOBAL_APP_CONFIG.pages['facebook-messenger'].entryPopup.brandTitle, 'facebook.');
   assert.equal(GLOBAL_APP_CONFIG.pages['instagram-direct'].inbox.title, 'Direct Messages');
   assert.equal(
-    GLOBAL_APP_CONFIG.pages['workspace-control'].header.title,
-    'Task & Workspace Control'
-  );
-  assert.equal(
-    GLOBAL_APP_CONFIG.pages['support-center'].trgPopups['support-notice'].confirmLabel,
-    'Continue'
+    GLOBAL_APP_CONFIG.pages['support-center'].header.backToEntryLabel,
+    'Back to Entry'
   );
   assert.equal(
     GLOBAL_APP_CONFIG.pages['windows-light-page'].mainDialogPopup.confirmLabel,
@@ -203,12 +197,11 @@ test('GLOBAL_APP_CONFIG.pages links all five per-page configs and resolveGlobalA
     pages: {
       'facebook-messenger': {
         entryPopup: { brandTitle: '  Meta Messenger  ' },
-        composer: { placeholder: 'Write a message...' },
+        sidebar: { searchPlaceholder: 'Find chats...' },
       },
       'support-center': {
-        trgPopups: {
-          'support-notice': { title: 'Custom Support Notice' },
-        },
+        header: { backToEntryLabel: 'Return to Messenger' },
+        overview: { topicsHeading: 'Featured Help Articles' },
       },
       'windows-light-page': {
         mainDialogPopup: { confirmLabel: 'Allow Demo' },
@@ -218,14 +211,14 @@ test('GLOBAL_APP_CONFIG.pages links all five per-page configs and resolveGlobalA
 
   assert.equal(merged.pages['facebook-messenger'].entryPopup.brandTitle, 'Meta Messenger');
   assert.equal(merged.pages['facebook-messenger'].entryPopup.acceptLabel, 'Accept');
-  assert.equal(merged.pages['facebook-messenger'].composer.placeholder, 'Write a message...');
+  assert.equal(merged.pages['facebook-messenger'].sidebar.searchPlaceholder, 'Find chats...');
   assert.equal(
-    merged.pages['support-center'].trgPopups['support-notice'].title,
-    'Custom Support Notice'
+    merged.pages['support-center'].header.backToEntryLabel,
+    'Return to Messenger'
   );
   assert.equal(
-    merged.pages['support-center'].trgPopups['ticket-confirm'].title,
-    'Confirm Request'
+    merged.pages['support-center'].overview.topicsHeading,
+    'Featured Help Articles'
   );
   assert.equal(
     merged.pages['windows-light-page'].mainDialogPopup.confirmLabel,
@@ -241,25 +234,20 @@ test('GLOBAL_APP_CONFIG.pages links all five per-page configs and resolveGlobalA
   assert.deepEqual(fallback, GLOBAL_APP_CONFIG);
 });
 
-test('validateAppConfigPatch validates nested pages patches and rejects invalid page IDs, fields, or empty strings', () => {
+test('validateAppConfigPatch validates nested pages patches and rejects invalid or removed dead fields', () => {
   const validPatch = validateAppConfigPatch({
     pages: {
       'facebook-messenger': {
         entryPopup: { acceptLabel: '  Continue  ' },
       },
       'instagram-direct': {
-        thread: { sendLabel: 'Reply' },
-      },
-      'workspace-control': {
-        sections: { addTaskLabel: 'Create Task' },
+        thread: { activeSubtitle: 'Online now' },
       },
       'support-center': {
-        trgPopups: {
-          'ticket-confirm': { confirmLabel: 'Submit Now' },
-        },
+        header: { backToEntryLabel: 'Go Back' },
       },
       'windows-light-page': {
-        bottomBarNotice: { workspaceLabel: 'Console' },
+        bottomBarNotice: { backLabel: 'Return' },
       },
     },
   });
@@ -270,8 +258,8 @@ test('validateAppConfigPatch validates nested pages patches and rejects invalid 
       'Continue'
     );
     assert.equal(
-      validPatch.patch.pages?.['support-center']?.trgPopups?.['ticket-confirm']?.confirmLabel,
-      'Submit Now'
+      validPatch.patch.pages?.['support-center']?.header?.backToEntryLabel,
+      'Go Back'
     );
   }
 
@@ -299,15 +287,45 @@ test('validateAppConfigPatch validates nested pages patches and rejects invalid 
     }).ok,
     false
   );
+
+  // Phase 03 (AUDIT25-12): removed dead config keys must be rejected
+  assert.equal(
+    validateAppConfigPatch({ popup: { showWorkspaceShortcut: true } }).ok,
+    false
+  );
   assert.equal(
     validateAppConfigPatch({
-      pages: { 'support-center': { trgPopups: { 'bogus-popup': { title: 'Hi' } } } },
+      pages: { 'facebook-messenger': { composer: { placeholder: 'Aa' } } },
     }).ok,
     false
   );
   assert.equal(
     validateAppConfigPatch({
-      pages: { 'support-center': { trgPopups: { 'support-notice': { id: 'other' } } } },
+      pages: { 'facebook-messenger': { infoPanel: { muteLabel: 'Mute' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'instagram-direct': { thread: { sendLabel: 'Send' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'support-center': { trgPopups: { 'support-notice': { title: 'Hi' } } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'support-center': { form: { submitLabel: 'Send' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'windows-light-page': { bottomBarNotice: { workspaceLabel: 'Console' } } },
     }).ok,
     false
   );

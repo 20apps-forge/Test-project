@@ -464,8 +464,8 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
             entryPopup: { brandTitle: 'Messenger Beta', acceptLabel: 'Agree' },
           },
           'support-center': {
-            trgPopups: {
-              'ticket-confirm': { title: 'Send Ticket?' },
+            header: {
+              backToEntryLabel: 'Return to Messenger',
             },
           },
           'windows-light-page': {
@@ -482,7 +482,7 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
       config: {
         pages: {
           'facebook-messenger': { entryPopup: { brandTitle: string; acceptLabel: string; ignoreLabel: string } };
-          'support-center': { trgPopups: { 'ticket-confirm': { title: string } } };
+          'support-center': { header: { backToEntryLabel: string } };
           'windows-light-page': { mainDialogPopup: { confirmLabel: string } };
         };
       };
@@ -491,8 +491,8 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
     assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.acceptLabel, 'Agree');
     assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.ignoreLabel, 'Ignore');
     assert.equal(
-      getJson.config.pages['support-center'].trgPopups['ticket-confirm'].title,
-      'Send Ticket?'
+      getJson.config.pages['support-center'].header.backToEntryLabel,
+      'Return to Messenger'
     );
     assert.equal(
       getJson.config.pages['windows-light-page'].mainDialogPopup.confirmLabel,
@@ -553,7 +553,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
                 entryPopup: { brandTitle: 'Messenger SQLite' },
               },
               'support-center': {
-                trgPopups: { 'ticket-confirm': { title: 'Save To SQLite?' } },
+                overview: { topicsHeading: 'SQLite Support Topics' },
               },
             },
           }),
@@ -614,7 +614,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
             routing: { activeEntryPageId: string };
             pages: {
               'facebook-messenger': { entryPopup: { brandTitle: string; acceptLabel: string } };
-              'support-center': { trgPopups: { 'ticket-confirm': { title: string } } };
+              'support-center': { overview: { topicsHeading: string } };
             };
           };
         };
@@ -628,8 +628,8 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
           'Accept'
         );
         assert.equal(
-          configJson.config.pages['support-center'].trgPopups['ticket-confirm'].title,
-          'Save To SQLite?'
+          configJson.config.pages['support-center'].overview.topicsHeading,
+          'SQLite Support Topics'
         );
 
         const msgRes = await fetch(`${baseUrl}/api/chats/4/messages`);
@@ -1170,7 +1170,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
 });
 
 test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): /api/admin/schema, config reset, chat patch, message delete & admin read auth', async () => {
-  await withApiServer(
+  await withServer(
     async (baseUrl) => {
       // 1) ADMIN-05: GET /api/admin/schema requires token even when requireAuthForReads is false
       const unauthSchema = await fetch(`${baseUrl}/api/admin/schema`);
@@ -1306,13 +1306,18 @@ test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): public writes return 403 ADMIN_ONLY, 
     assert.ok(etag && etag.startsWith('"cfg-'));
     assert.equal(
       cfgRes1.headers.get('cache-control'),
-      'public, max-age=60, stale-while-revalidate=300'
+      'public, max-age=0, must-revalidate'
     );
+    assert.equal(cfgRes1.headers.get('vary'), 'Origin');
 
     const cfgRes304 = await fetch(`${baseUrl}/api/config`, {
       headers: { 'If-None-Match': etag },
     });
     assert.equal(cfgRes304.status, 304);
+    assert.equal(
+      cfgRes304.headers.get('cache-control'),
+      'public, max-age=0, must-revalidate'
+    );
 
     // 3) Admin config patch records history & rollback restores previous snapshot
     const initialBody = (await cfgRes1.json()) as { config: { site: { appName: string } } };
@@ -1348,5 +1353,202 @@ test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): public writes return 403 ADMIN_ONLY, 
   });
 });
 
+test('Phase 02 (AUDIT25-03, 04, 08, 09, 16): fail-closed production admin auth, private auth config cache, call-aware delete, strict patch/rollback validation, and multi-origin CORS', async () => {
+  // 1) AUDIT25-03: In NODE_ENV=production without API_AUTH_TOKEN, /api/admin/* returns 503 ADMIN_AUTH_NOT_CONFIGURED
+  await withServer(
+    async (baseUrl) => {
+      const pubConfig = await fetch(`${baseUrl}/api/config`);
+      assert.equal(pubConfig.status, 200);
 
+      const adminHealth = await fetch(`${baseUrl}/api/admin/health`);
+      assert.equal(adminHealth.status, 503);
+      assert.equal(
+        ((await adminHealth.json()) as { code: string }).code,
+        'ADMIN_AUTH_NOT_CONFIGURED'
+      );
 
+      const adminConfigPatch = await fetch(`${baseUrl}/api/admin/config`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site: { appName: 'Should Fail Closed' } }),
+      });
+      assert.equal(adminConfigPatch.status, 503);
+      assert.equal(
+        ((await adminConfigPatch.json()) as { code: string }).code,
+        'ADMIN_AUTH_NOT_CONFIGURED'
+      );
+    },
+    {
+      env: { NODE_ENV: 'production' },
+    }
+  );
+
+  // Explicit ALLOW_UNAUTHENTICATED_ADMIN=true opts out cleanly
+  await withServer(
+    async (baseUrl) => {
+      const adminHealth = await fetch(`${baseUrl}/api/admin/health`);
+      assert.equal(adminHealth.status, 200);
+    },
+    {
+      env: { NODE_ENV: 'production', ALLOW_UNAUTHENTICATED_ADMIN: 'true' },
+    }
+  );
+
+  // 2) AUDIT25-04: Auth-protected GET /api/config sends private, no-store & Vary on 200 and 304
+  await withServer(
+    async (baseUrl) => {
+      const authRes = await fetch(`${baseUrl}/api/config`, {
+        headers: { Authorization: 'Bearer cache-secret' },
+      });
+      assert.equal(authRes.status, 200);
+      assert.equal(authRes.headers.get('cache-control'), 'private, no-store');
+      assert.equal(
+        authRes.headers.get('vary'),
+        'Origin, Authorization, X-Api-Key'
+      );
+      const etag = authRes.headers.get('etag');
+      assert.ok(etag);
+
+      const auth304 = await fetch(`${baseUrl}/api/config`, {
+        headers: {
+          Authorization: 'Bearer cache-secret',
+          'If-None-Match': etag,
+        },
+      });
+      assert.equal(auth304.status, 304);
+      assert.equal(auth304.headers.get('cache-control'), 'private, no-store');
+      assert.equal(
+        auth304.headers.get('vary'),
+        'Origin, Authorization, X-Api-Key'
+      );
+    },
+    {
+      apiAuthToken: 'cache-secret',
+      requireAuthForReads: true,
+    }
+  );
+
+  // 3) AUDIT25-08, AUDIT25-09 & AUDIT25-16: Call-aware message delete, strict chat patch/rollback, multi-origin CORS
+  await withServer(
+    async (baseUrl) => {
+      // Multi-origin CORS allowlist matching
+      const allowedOrigin1 = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://admin.example.com' },
+      });
+      assert.equal(
+        allowedOrigin1.headers.get('access-control-allow-origin'),
+        'https://admin.example.com'
+      );
+      assert.equal(allowedOrigin1.headers.get('vary'), 'Origin');
+
+      const allowedOrigin2 = await fetch(`${baseUrl}/api/config`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'http://localhost:3001' },
+      });
+      assert.equal(allowedOrigin2.status, 204);
+      assert.equal(
+        allowedOrigin2.headers.get('access-control-allow-origin'),
+        'http://localhost:3001'
+      );
+      assert.equal(allowedOrigin2.headers.get('vary'), 'Origin');
+
+      const disallowedOrigin = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      assert.equal(
+        disallowedOrigin.headers.get('access-control-allow-origin'),
+        null
+      );
+      assert.equal(disallowedOrigin.headers.get('vary'), 'Origin');
+
+      // AUDIT25-09: Unknown key rejected on PATCH /api/admin/chats/:id
+      const badChatPatch = await fetch(`${baseUrl}/api/admin/chats/1`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Valid', unknownField: true }),
+      });
+      assert.equal(badChatPatch.status, 400);
+      assert.equal(
+        ((await badChatPatch.json()) as { code: string }).code,
+        'INVALID_CHAT_PATCH'
+      );
+
+      // AUDIT25-09: Non-object JSON rejected on POST /api/admin/config/rollback
+      const badRollback = await fetch(`${baseUrl}/api/admin/config/rollback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(['cfg-1']),
+      });
+      assert.equal(badRollback.status, 400);
+      assert.equal(
+        ((await badRollback.json()) as { code: string }).code,
+        'INVALID_ROLLBACK_ID'
+      );
+
+      // AUDIT25-08: Call-aware message delete on chat 2 (initially has call item id=1)
+      const postTextRes = await fetch(`${baseUrl}/api/admin/chats/2/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Follow-up after missed call' }),
+      });
+      assert.equal(postTextRes.status, 201);
+      const posted = (await postTextRes.json()) as {
+        item: { id: number };
+        chat: { name: string; lastMsg: string; isMissedCall: boolean };
+      };
+      assert.equal(posted.chat.lastMsg, 'Follow-up after missed call');
+      assert.equal(posted.chat.isMissedCall, false);
+
+      // Delete the text message -> latest remaining item is kind='call'
+      const delTextRes = await fetch(
+        `${baseUrl}/api/admin/chats/2/messages/${posted.item.id}`,
+        { method: 'DELETE' }
+      );
+      assert.equal(delTextRes.status, 200);
+      const afterTextDel = (await delTextRes.json()) as {
+        chat: { name: string; lastMsg: string; isMissedCall: boolean };
+        items: Array<{ id: number; kind: string }>;
+      };
+      assert.equal(
+        afterTextDel.chat.lastMsg,
+        `You missed a call from ${afterTextDel.chat.name}.`
+      );
+      assert.equal(afterTextDel.chat.isMissedCall, true);
+
+      // Delete the remaining call item -> thread empty -> 'No messages' & isMissedCall=false
+      const remainingCallId = afterTextDel.items[0]?.id;
+      assert.ok(remainingCallId);
+      const delCallRes = await fetch(
+        `${baseUrl}/api/admin/chats/2/messages/${remainingCallId}`,
+        { method: 'DELETE' }
+      );
+      assert.equal(delCallRes.status, 200);
+      const afterCallDel = (await delCallRes.json()) as {
+        chat: { lastMsg: string; isMissedCall: boolean };
+      };
+      assert.equal(afterCallDel.chat.lastMsg, 'No messages');
+      assert.equal(afterCallDel.chat.isMissedCall, false);
+    },
+    {
+      corsOrigin: 'https://admin.example.com, http://localhost:3001/',
+    }
+  );
+});
+
+test('Phase 03 (AUDIT25-06): ADMIN_FRAME_ANCESTORS emits CSP frame-ancestors without X-Frame-Options SAMEORIGIN', async () => {
+  await withServer(
+    async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/health`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('x-frame-options'), null);
+      assert.equal(
+        res.headers.get('content-security-policy'),
+        "frame-ancestors 'self' https://admin.example.com http://localhost:3001"
+      );
+    },
+    {
+      adminFrameAncestors:
+        'https://admin.example.com, http://localhost:3001/path, javascript:alert(1)',
+    }
+  );
+});

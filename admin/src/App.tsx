@@ -42,8 +42,29 @@ import type {
   ProfileConfig,
 } from './types';
 
+const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+function sanitizeConfigPatchForApi(rawPatch: Record<string, unknown>): Record<string, unknown> {
+  const cloned = deepClone(rawPatch);
+  delete cloned.schemaVersion;
+  if (cloned.pages && typeof cloned.pages === 'object' && !Array.isArray(cloned.pages)) {
+    const cleanPages: Record<string, unknown> = {};
+    for (const [pageId, pageVal] of Object.entries(cloned.pages as Record<string, unknown>)) {
+      if (FORBIDDEN_PATH_KEYS.has(pageId)) continue;
+      if (pageVal && typeof pageVal === 'object' && !Array.isArray(pageVal)) {
+        const { pageId: _ignoredPageId, ...sections } = pageVal as Record<string, unknown>;
+        cleanPages[pageId] = sections;
+      } else {
+        cleanPages[pageId] = pageVal;
+      }
+    }
+    cloned.pages = cleanPages;
+  }
+  return cloned;
 }
 
 export default function App() {
@@ -147,6 +168,12 @@ export default function App() {
   };
 
   const handleUpdatePath = (pathParts: string[], value: unknown) => {
+    if (
+      pathParts.length === 0 ||
+      pathParts.some((key) => !key || FORBIDDEN_PATH_KEYS.has(key))
+    ) {
+      return;
+    }
     setDraftConfig((prev) => {
       const next = deepClone(prev || {});
       let cursor: Record<string, unknown> = next;
@@ -168,7 +195,8 @@ export default function App() {
     setSaving(true);
     setAlert(null);
     try {
-      const res = await saveConfigPatch(apiBaseUrl, authToken, patch);
+      const cleanPatch = sanitizeConfigPatchForApi(patch);
+      const res = await saveConfigPatch(apiBaseUrl, authToken, cleanPatch);
       setDraftConfig(deepClone(res.config));
       const history = await fetchConfigHistory(apiBaseUrl, authToken);
       setConfigHistory(history);
@@ -345,8 +373,13 @@ export default function App() {
                   type="button"
                   disabled={saving}
                   onClick={() => {
-                    const { schemaVersion: _sv, ...patch } = draftConfig || {};
-                    void handleSaveConfigPatch(patch);
+                    if (activeSection.startsWith('page:')) {
+                      const pageId = activeSection.slice(5);
+                      const pageObj = draftConfig?.pages?.[pageId] || {};
+                      void handleSaveConfigPatch({ pages: { [pageId]: pageObj } });
+                    } else {
+                      void handleSaveConfigPatch(globalSections);
+                    }
                   }}
                   className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                 >
@@ -432,11 +465,13 @@ export default function App() {
                   );
                   setPreviewNonce(Date.now());
                   setAlert({ type: 'ok', message: `Chat #${chatId} updated.` });
+                  return true;
                 } catch (err) {
                   setAlert({
                     type: 'error',
                     message: err instanceof Error ? err.message : 'Update failed',
                   });
+                  return false;
                 }
               }}
               onSendMessage={async (chatId, text) => {
@@ -456,11 +491,13 @@ export default function App() {
                     type: 'ok',
                     message: `Message #${res.item.id} added to Chat #${chatId}.`,
                   });
+                  return true;
                 } catch (err) {
                   setAlert({
                     type: 'error',
                     message: err instanceof Error ? err.message : 'Send failed',
                   });
+                  return false;
                 }
               }}
               onDeleteMessage={async (chatId, messageId) => {
@@ -494,11 +531,13 @@ export default function App() {
                   const res = await createAdminTask(apiBaseUrl, authToken, payload);
                   setTasks((prev) => [res.task, ...prev]);
                   setAlert({ type: 'ok', message: `Task #${res.task.id} created.` });
+                  return true;
                 } catch (err) {
                   setAlert({
                     type: 'error',
                     message: err instanceof Error ? err.message : 'Create task failed',
                   });
+                  return false;
                 }
               }}
               onPatchTask={async (taskId, patch) => {
@@ -508,11 +547,13 @@ export default function App() {
                     prev.map((t) => (t.id === taskId ? { ...t, ...res.task } : t))
                   );
                   setAlert({ type: 'ok', message: `Task #${taskId} updated.` });
+                  return true;
                 } catch (err) {
                   setAlert({
                     type: 'error',
                     message: err instanceof Error ? err.message : 'Update task failed',
                   });
+                  return false;
                 }
               }}
               onDeleteTask={async (taskId) => {

@@ -83,6 +83,7 @@ export interface CreateApiEngineOptions {
   persistence?: ApiStatePersistence;
   apiAuthToken?: string;
   requireAuthForReads?: boolean;
+  requireAdminAuth?: boolean;
   forceSyncOnRead?: boolean;
   corsOrigin?: string;
   rateLimitMaxMutatingPerMinute?: number;
@@ -124,21 +125,54 @@ const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
   done: 'pending',
 };
 
-function buildCorsHeaders(corsOrigin: string): Record<string, string> {
-  if (!corsOrigin) {
+export function resolveCorsHeaders(
+  configuredCorsOrigin: string,
+  requestOrigin: string | null = null
+): Record<string, string> {
+  const entries = configuredCorsOrigin
+    .split(',')
+    .map((entry) => entry.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (entries.length === 0) {
     return {};
   }
+
+  if (entries.includes('*')) {
+    return {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+    };
+  }
+
+  const normalizedRequestOrigin =
+    requestOrigin?.trim().replace(/\/+$/, '') || '';
+  let matchedOrigin = '';
+  if (normalizedRequestOrigin) {
+    if (entries.includes(normalizedRequestOrigin)) {
+      matchedOrigin = normalizedRequestOrigin;
+    }
+  } else if (entries.length === 1) {
+    matchedOrigin = entries[0];
+  }
+
+  if (!matchedOrigin) {
+    return { Vary: 'Origin' };
+  }
+
   return {
-    'Access-Control-Allow-Origin': corsOrigin,
+    'Access-Control-Allow-Origin': matchedOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+    Vary: 'Origin',
   };
 }
 
 function jsonResponse(
   body: unknown,
   status = 200,
-  corsOrigin = '*',
+  corsHeaders: Record<string, string> = {},
   extraHeaders: Record<string, string> = {}
 ): Response {
   return new Response(JSON.stringify(body), {
@@ -146,7 +180,7 @@ function jsonResponse(
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      ...buildCorsHeaders(corsOrigin),
+      ...corsHeaders,
       ...extraHeaders,
     },
   });
@@ -156,9 +190,9 @@ function errorResponse(
   status: number,
   error: string,
   code: string,
-  corsOrigin = '*'
+  corsHeaders: Record<string, string> = {}
 ): Response {
-  return jsonResponse({ error, code } satisfies ApiErrorBody, status, corsOrigin);
+  return jsonResponse({ error, code } satisfies ApiErrorBody, status, corsHeaders);
 }
 
 function parsePositiveId(raw: string | undefined): number | null {
@@ -204,7 +238,7 @@ type ParsedJsonResult =
 
 async function readJsonBody(
   request: ApiIncomingRequest,
-  corsOrigin = '*'
+  corsHeaders: Record<string, string> = {}
 ): Promise<ParsedJsonResult> {
   const declaredLength = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
@@ -214,7 +248,7 @@ async function readJsonBody(
         413,
         'Request payload exceeds 100kb limit',
         'PAYLOAD_TOO_LARGE',
-        corsOrigin
+        corsHeaders
       ),
     };
   }
@@ -225,7 +259,7 @@ async function readJsonBody(
   } catch {
     return {
       ok: false,
-      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsOrigin),
+      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsHeaders),
     };
   }
 
@@ -236,7 +270,7 @@ async function readJsonBody(
         413,
         'Request payload exceeds 100kb limit',
         'PAYLOAD_TOO_LARGE',
-        corsOrigin
+        corsHeaders
       ),
     };
   }
@@ -256,7 +290,7 @@ async function readJsonBody(
         415,
         'Content-Type must be application/json',
         'UNSUPPORTED_MEDIA_TYPE',
-        corsOrigin
+        corsHeaders
       ),
     };
   }
@@ -270,7 +304,7 @@ async function readJsonBody(
   } catch {
     return {
       ok: false,
-      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsOrigin),
+      response: errorResponse(400, 'Invalid JSON payload', 'INVALID_JSON', corsHeaders),
     };
   }
 }
@@ -416,13 +450,18 @@ export function createApiEngine(
     return false;
   }
 
-  const respondJson = (
+  const respondJsonWithCors = (
+    corsHeaders: Record<string, string>,
     body: unknown,
     status = 200,
     extraHeaders: Record<string, string> = {}
-  ) => jsonResponse(body, status, corsOrigin, extraHeaders);
-  const respondError = (status: number, error: string, code: string) =>
-    errorResponse(status, error, code, corsOrigin);
+  ) => jsonResponse(body, status, corsHeaders, extraHeaders);
+  const respondErrorWithCors = (
+    corsHeaders: Record<string, string>,
+    status: number,
+    error: string,
+    code: string
+  ) => errorResponse(status, error, code, corsHeaders);
 
   let appConfig: GlobalAppConfig = resolveGlobalAppConfig(
     options.initialAppConfig,
@@ -475,7 +514,8 @@ export function createApiEngine(
 
   async function syncFromPersistence(
     force = false,
-    failClosed = false
+    failClosed = false,
+    corsHeaders: Record<string, string> = {}
   ): Promise<Response | null> {
     if (!persistence) return null;
     if (hasHydratedFromPersistence && !force) return null;
@@ -540,7 +580,8 @@ export function createApiEngine(
       return null;
     } catch {
       if (failClosed) {
-        return respondError(
+        return respondErrorWithCors(
+          corsHeaders,
           503,
           'Failed to sync latest state from active storage backend before writing',
           'STORAGE_WRITE_FAILED'
@@ -551,7 +592,9 @@ export function createApiEngine(
     }
   }
 
-  async function persistState(): Promise<Response | null> {
+  async function persistState(
+    corsHeaders: Record<string, string> = {}
+  ): Promise<Response | null> {
     if (!persistence) return null;
     try {
       await persistence.save({
@@ -566,7 +609,8 @@ export function createApiEngine(
       return null;
     } catch {
       hasHydratedFromPersistence = false;
-      return respondError(
+      return respondErrorWithCors(
+        corsHeaders,
         503,
         'Failed to persist state to active storage backend',
         'STORAGE_WRITE_FAILED'
@@ -589,11 +633,21 @@ export function createApiEngine(
     request: ApiIncomingRequest,
     method: string,
     pathname: string,
-    isMutatingRequest: boolean
+    isMutatingRequest: boolean,
+    corsHeaders: Record<string, string>
   ): Promise<Response> {
+    const respondJson = (
+      body: unknown,
+      status = 200,
+      extraHeaders: Record<string, string> = {}
+    ) => respondJsonWithCors(corsHeaders, body, status, extraHeaders);
+    const respondError = (status: number, error: string, code: string) =>
+      respondErrorWithCors(corsHeaders, status, error, code);
+
     const syncErr = await syncFromPersistence(
       isMutatingRequest || Boolean(options.forceSyncOnRead),
-      isMutatingRequest
+      isMutatingRequest,
+      corsHeaders
     );
     if (syncErr) return syncErr;
 
@@ -616,7 +670,7 @@ export function createApiEngine(
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
-            ...buildCorsHeaders(corsOrigin),
+            ...corsHeaders,
           },
         });
       }
@@ -635,6 +689,15 @@ export function createApiEngine(
 
     if (pathname === '/api/config') {
       if (method === 'GET') {
+        const isAuthProtectedRead = Boolean(
+          expectedAuthToken && options.requireAuthForReads
+        );
+        const configCacheControl = isAuthProtectedRead
+          ? 'private, no-store'
+          : 'public, max-age=0, must-revalidate';
+        const varyHeader = isAuthProtectedRead
+          ? 'Origin, Authorization, X-Api-Key'
+          : 'Origin';
         const etag = `"cfg-${computeFnv1aHex(JSON.stringify(appConfig))}"`;
         const ifNoneMatch = request.headers.get('if-none-match');
         if (ifNoneMatch) {
@@ -643,16 +706,18 @@ export function createApiEngine(
             return new Response(null, {
               status: 304,
               headers: {
+                ...corsHeaders,
                 ETag: etag,
-                'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
-                ...buildCorsHeaders(corsOrigin),
+                'Cache-Control': configCacheControl,
+                Vary: varyHeader,
               },
             });
           }
         }
         return respondJson({ config: appConfig }, 200, {
           ETag: etag,
-          'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          'Cache-Control': configCacheControl,
+          Vary: varyHeader,
         });
       }
       if (method === 'PATCH') {
@@ -665,7 +730,7 @@ export function createApiEngine(
     }
 
     if (method === 'PATCH' && pathname === '/api/admin/config') {
-      const bodyRes = await readJsonBody(request, corsOrigin);
+      const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
       const payload =
         '__nonObjectPayload' in bodyRes.value
@@ -679,7 +744,7 @@ export function createApiEngine(
       const prevHistory = configHistory;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
@@ -693,8 +758,15 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/admin/config/rollback') {
-      const bodyRes = await readJsonBody(request, corsOrigin);
+      const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
+      if ('__nonObjectPayload' in bodyRes.value) {
+        return respondError(
+          400,
+          'Rollback payload must be a JSON object',
+          'INVALID_ROLLBACK_ID'
+        );
+      }
       const rawId =
         typeof bodyRes.value.id === 'string' ? bodyRes.value.id.trim() : '';
       if (!rawId) {
@@ -708,7 +780,7 @@ export function createApiEngine(
       const prevHistory = configHistory;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig(targetEntry.config, GLOBAL_APP_CONFIG);
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
@@ -737,7 +809,7 @@ export function createApiEngine(
       const prevHistory = configHistory;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig({}, GLOBAL_APP_CONFIG);
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
@@ -756,7 +828,7 @@ export function createApiEngine(
       if (!chat) {
         return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
       }
-      const bodyRes = await readJsonBody(request, corsOrigin);
+      const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
       if ('__nonObjectPayload' in bodyRes.value) {
         return respondError(
@@ -766,6 +838,22 @@ export function createApiEngine(
         );
       }
       const body = bodyRes.value;
+      const ALLOWED_CHAT_PATCH_KEYS = new Set([
+        'name',
+        'isUnread',
+        'isMuted',
+        'hasBlueDot',
+      ]);
+      for (const key of Object.keys(body)) {
+        if (!ALLOWED_CHAT_PATCH_KEYS.has(key)) {
+          return respondError(
+            400,
+            `Unknown chat patch field: "${key}"`,
+            'INVALID_CHAT_PATCH'
+          );
+        }
+      }
+
       let nextName: string | undefined;
       let nextUnread: boolean | undefined;
       let nextMuted: boolean | undefined;
@@ -818,7 +906,7 @@ export function createApiEngine(
       if (nextMuted !== undefined) chat.isMuted = nextMuted;
       if (nextBlueDot !== undefined) chat.hasBlueDot = nextBlueDot;
 
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         Object.assign(chat, prevChatState);
         return persistErr;
@@ -852,12 +940,24 @@ export function createApiEngine(
       const nextItems = existing.filter((m) => m.id !== messageId);
       messagesByChatId.set(chatId, nextItems);
 
-      const latestText = [...nextItems]
-        .reverse()
-        .find((m) => m.kind === 'text' && typeof m.text === 'string' && m.text.trim().length > 0);
-      chat.lastMsg = latestText?.text ?? 'No messages';
+      const latestItem =
+        nextItems.length > 0 ? nextItems[nextItems.length - 1] : undefined;
+      if (
+        latestItem?.kind === 'text' &&
+        typeof latestItem.text === 'string' &&
+        latestItem.text.trim().length > 0
+      ) {
+        chat.lastMsg = latestItem.text;
+        chat.isMissedCall = false;
+      } else if (latestItem?.kind === 'call') {
+        chat.lastMsg = `You missed a call from ${chat.name}.`;
+        chat.isMissedCall = true;
+      } else {
+        chat.lastMsg = 'No messages';
+        chat.isMissedCall = false;
+      }
 
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         messagesByChatId.set(chatId, prevItems);
         Object.assign(chat, prevChatState);
@@ -883,7 +983,7 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/admin/chats/profiles') {
-      const bodyRes = await readJsonBody(request, corsOrigin);
+      const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
       const body = bodyRes.value;
 
@@ -935,7 +1035,7 @@ export function createApiEngine(
           seed: resolvedSeed,
           updatedAt,
         };
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           chats = prevChats;
           profileConfig = prevProfileConfig;
@@ -958,7 +1058,7 @@ export function createApiEngine(
           seed: resolvedSeed,
           updatedAt,
         };
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           chats = prevChats;
           profileConfig = prevProfileConfig;
@@ -997,7 +1097,7 @@ export function createApiEngine(
         seed: resolvedSeed,
         updatedAt,
       };
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         chats = prevChats;
         profileConfig = prevProfileConfig;
@@ -1062,7 +1162,7 @@ export function createApiEngine(
           });
         }
 
-        const bodyRes = await readJsonBody(request, corsOrigin);
+        const bodyRes = await readJsonBody(request, corsHeaders);
         if (!bodyRes.ok) return bodyRes.response;
         const rawText =
           typeof bodyRes.value.text === 'string'
@@ -1110,7 +1210,7 @@ export function createApiEngine(
         chat.hasBlueDot = false;
         chat.isMissedCall = false;
 
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           messagesByChatId.set(chatId, prevItems);
           Object.assign(chat, prevChatState);
@@ -1131,7 +1231,7 @@ export function createApiEngine(
         const prevBlueDot = chat.hasBlueDot;
         chat.isUnread = false;
         chat.hasBlueDot = false;
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           chat.isUnread = prevUnread;
           chat.hasBlueDot = prevBlueDot;
@@ -1149,7 +1249,7 @@ export function createApiEngine(
           return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
         }
         chat.isMuted = !chat.isMuted;
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           chat.isMuted = !chat.isMuted;
           return persistErr;
@@ -1174,7 +1274,7 @@ export function createApiEngine(
         return respondJson({ tasks });
       }
       if (method === 'POST') {
-        const bodyRes = await readJsonBody(request, corsOrigin);
+        const bodyRes = await readJsonBody(request, corsHeaders);
         if (!bodyRes.ok) return bodyRes.response;
         const body = bodyRes.value;
 
@@ -1244,7 +1344,7 @@ export function createApiEngine(
         if (tasks.length > MAX_WORKSPACE_TASKS) {
           tasks.length = MAX_WORKSPACE_TASKS;
         }
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           tasks = prevTasks;
           return persistErr;
@@ -1266,7 +1366,7 @@ export function createApiEngine(
           return respondError(404, 'Task not found', 'TASK_NOT_FOUND');
         }
         const [removed] = tasks.splice(taskIndex, 1);
-        const persistErr = await persistState();
+        const persistErr = await persistState(corsHeaders);
         if (persistErr) {
           tasks.splice(taskIndex, 0, removed);
           return persistErr;
@@ -1279,7 +1379,7 @@ export function createApiEngine(
         return respondError(404, 'Task not found', 'TASK_NOT_FOUND');
       }
 
-      const bodyRes = await readJsonBody(request, corsOrigin);
+      const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
       const body = bodyRes.value;
       if ('__nonObjectPayload' in body) {
@@ -1401,7 +1501,7 @@ export function createApiEngine(
         }
       }
 
-      const persistErr = await persistState();
+      const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         Object.assign(task, prevSnapshot);
         if (!hadDetails) {
@@ -1416,6 +1516,16 @@ export function createApiEngine(
   }
 
   async function handleRequest(request: ApiIncomingRequest): Promise<Response> {
+    const requestOrigin = request.headers?.get('origin') ?? null;
+    const corsHeaders = resolveCorsHeaders(corsOrigin, requestOrigin);
+    const respondJson = (
+      body: unknown,
+      status = 200,
+      extraHeaders: Record<string, string> = {}
+    ) => respondJsonWithCors(corsHeaders, body, status, extraHeaders);
+    const respondError = (status: number, error: string, code: string) =>
+      respondErrorWithCors(corsHeaders, status, error, code);
+
     try {
       const method = request.method.toUpperCase();
       const url = new URL(request.url);
@@ -1429,7 +1539,7 @@ export function createApiEngine(
           status: 204,
           headers: {
             Allow: 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
-            ...buildCorsHeaders(corsOrigin),
+            ...corsHeaders,
             'Cache-Control': 'no-store',
           },
         });
@@ -1455,7 +1565,7 @@ export function createApiEngine(
             headers: {
               'Content-Type': 'application/json; charset=utf-8',
               'Cache-Control': 'no-store',
-              ...buildCorsHeaders(corsOrigin),
+              ...corsHeaders,
             },
           });
         }
@@ -1471,7 +1581,15 @@ export function createApiEngine(
       }
 
       const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
-      const isAdminRoute = pathname.startsWith('/api/admin/');
+      const isAdminRoute =
+        pathname === '/api/admin' || pathname.startsWith('/api/admin/');
+      if (isAdminRoute && options.requireAdminAuth && !expectedAuthToken) {
+        return respondError(
+          503,
+          'Admin API is disabled until API_AUTH_TOKEN is configured',
+          'ADMIN_AUTH_NOT_CONFIGURED'
+        );
+      }
       if (
         expectedAuthToken &&
         (isMutatingRequest || options.requireAuthForReads || isAdminRoute)
@@ -1510,7 +1628,7 @@ export function createApiEngine(
           );
         }
         return await withMutationLock(() =>
-          executeBusinessRoute(request, method, pathname, true)
+          executeBusinessRoute(request, method, pathname, true, corsHeaders)
         );
       }
       if (
@@ -1518,10 +1636,16 @@ export function createApiEngine(
         (!hasHydratedFromPersistence || Boolean(options.forceSyncOnRead))
       ) {
         return await withMutationLock(() =>
-          executeBusinessRoute(request, method, pathname, false)
+          executeBusinessRoute(request, method, pathname, false, corsHeaders)
         );
       }
-      return await executeBusinessRoute(request, method, pathname, false);
+      return await executeBusinessRoute(
+        request,
+        method,
+        pathname,
+        false,
+        corsHeaders
+      );
     } catch {
       return respondError(500, 'Internal server error', 'INTERNAL_ERROR');
     }

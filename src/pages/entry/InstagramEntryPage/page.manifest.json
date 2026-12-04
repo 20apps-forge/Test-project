@@ -33,8 +33,6 @@
     "thread": {
       "supportCenterLabel": "Support Center",
       "emptySelectionMessage": "Select a Direct thread to view messages.",
-      "composerPlaceholder": "Message...",
-      "sendLabel": "Send",
       "inactiveSubtitle": "Instagram Direct",
       "activeSubtitle": "Active now"
     }

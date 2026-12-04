@@ -40,4 +40,5 @@
 | File | `33_ADMIN_V2_REACT_CLOUDFLARE_BASELINE_FREEZE.md` | Prior Verified Baseline (`2026-12-04T18:11`) | Prior post-`ADMIN-V2-REACT-CLOUDFLARE-UPDATE` freeze (superseded by `34_*`). |
 | File | `34_FULL_FORENSIC_VERIFIED_BASELINE_FREEZE.md` | Prior Verified Baseline (`2026-12-04T18:20`) | Prior full-project forensic freeze (`5fecde7`; superseded by `35_*`). |
 | File | `35_PRE_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` | Prior Pre-Update Baseline (`2026-12-04T18:30`) | Pre-`PRODUCTION-HARDENING-024-UPDATE` freeze (`7949e78`, matching `024-FULL-PRODUCTION-FORENSIC-AUDIT-REPORT.md`; superseded by `36_*`). |
-| File | `36_POST_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` | **Active Authoritative Baseline (`2026-12-04T18:48`)** | **Active post-`PRODUCTION-HARDENING-024-UPDATE` freeze** (`4/4` phases completed, all `AUDIT-01`–`AUDIT-08` resolved). |
+| File | `36_POST_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` | Prior Verified Baseline (`2026-12-04T18:48`) | Prior post-`PRODUCTION-HARDENING-024-UPDATE` freeze (`4/4` phases completed; superseded by `37_*`). |
+| File | `37_PRE_PRODUCTION_HARDENING_025_BASELINE_FREEZE.md` | **Active Pre-Update Baseline (`2026-12-04`)** | **Active pre-`PRODUCTION-HARDENING-025-UPDATE` freeze** matched 1:1 against `025-FULL-PROJECT-DEEP-FORENSIC-AUDIT-REPORT.md` (`AUDIT25-01`–`AUDIT25-20`). |

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type {
   AdminChat,
   AdminTask,
@@ -22,14 +22,14 @@ interface LiveDataSectionProps {
   onPatchChat: (
     chatId: number,
     patch: { name?: string; isUnread?: boolean; isMuted?: boolean; hasBlueDot?: boolean }
-  ) => Promise<void>;
-  onSendMessage: (chatId: number, text: string) => Promise<void>;
+  ) => Promise<boolean>;
+  onSendMessage: (chatId: number, text: string) => Promise<boolean>;
   onDeleteMessage: (chatId: number, messageId: number) => Promise<void>;
   onCreateTask: (payload: {
     title: string;
     details?: string;
     linkedChatId?: number;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onPatchTask: (
     taskId: number,
     patch: {
@@ -38,7 +38,7 @@ interface LiveDataSectionProps {
       priority?: 'normal' | 'high';
       details?: string | null;
     }
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onDeleteTask: (taskId: number) => Promise<void>;
 }
 
@@ -69,13 +69,34 @@ export function LiveDataSection({
 
   const [chatNames, setChatNames] = useState<Record<number, string>>({});
   const [msgText, setMsgText] = useState('');
+  const [msgBusy, setMsgBusy] = useState(false);
 
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDetails, setTaskDetails] = useState('');
   const [taskLinkedChatId, setTaskLinkedChatId] = useState('');
+  const [taskBusy, setTaskBusy] = useState(false);
   const [taskDrafts, setTaskDrafts] = useState<
     Record<number, { title: string; priority: 'normal' | 'high'; details: string }>
   >({});
+
+  const profileConfigMode = profileConfig?.mode;
+  const profileConfigScope = profileConfig?.scope;
+  useEffect(() => {
+    if (profileConfigMode) {
+      setProfileMode(profileConfigMode);
+    }
+  }, [profileConfigMode]);
+
+  useEffect(() => {
+    if (profileConfigScope) {
+      setProfileScope(profileConfigScope);
+    }
+  }, [profileConfigScope]);
+
+  const chatsSyncKey = chats.map((c) => `${c.id}:${c.name}`).join('|');
+  useEffect(() => {
+    setChatNames({});
+  }, [chatsSyncKey]);
 
   const items = threadsByChatId[String(selectedChatId)] || [];
 
@@ -101,24 +122,38 @@ export function LiveDataSection({
 
   const handleSendMsg = async (e: FormEvent) => {
     e.preventDefault();
-    if (!msgText.trim()) return;
-    await onSendMessage(selectedChatId, msgText.trim());
-    setMsgText('');
+    if (msgBusy || !msgText.trim()) return;
+    setMsgBusy(true);
+    try {
+      const ok = await onSendMessage(selectedChatId, msgText.trim());
+      if (ok) {
+        setMsgText('');
+      }
+    } finally {
+      setMsgBusy(false);
+    }
   };
 
   const handleAddTask = async (e: FormEvent) => {
     e.preventDefault();
-    if (!taskTitle.trim()) return;
-    const parsedLinked = taskLinkedChatId ? Number(taskLinkedChatId) : undefined;
-    await onCreateTask({
-      title: taskTitle.trim(),
-      details: taskDetails.trim() || undefined,
-      linkedChatId:
-        parsedLinked && Number.isSafeInteger(parsedLinked) ? parsedLinked : undefined,
-    });
-    setTaskTitle('');
-    setTaskDetails('');
-    setTaskLinkedChatId('');
+    if (taskBusy || !taskTitle.trim()) return;
+    setTaskBusy(true);
+    try {
+      const parsedLinked = taskLinkedChatId ? Number(taskLinkedChatId) : undefined;
+      const ok = await onCreateTask({
+        title: taskTitle.trim(),
+        details: taskDetails.trim() || undefined,
+        linkedChatId:
+          parsedLinked && Number.isSafeInteger(parsedLinked) ? parsedLinked : undefined,
+      });
+      if (ok) {
+        setTaskTitle('');
+        setTaskDetails('');
+        setTaskLinkedChatId('');
+      }
+    } finally {
+      setTaskBusy(false);
+    }
   };
 
   const tabClass = (active: boolean) =>
@@ -262,7 +297,16 @@ export function LiveDataSection({
                       <td className="flex gap-1.5 px-3 py-2">
                         <button
                           type="button"
-                          onClick={() => void onPatchChat(chat.id, { name: draftName })}
+                          onClick={async () => {
+                            const ok = await onPatchChat(chat.id, { name: draftName });
+                            if (ok) {
+                              setChatNames((prev) => {
+                                const next = { ...prev };
+                                delete next[chat.id];
+                                return next;
+                              });
+                            }
+                          }}
                           className="rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
                         >
                           Save
@@ -313,9 +357,10 @@ export function LiveDataSection({
             />
             <button
               type="submit"
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              disabled={msgBusy}
+              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              Send Message
+              {msgBusy ? 'Sending...' : 'Send Message'}
             </button>
           </form>
 
@@ -391,9 +436,10 @@ export function LiveDataSection({
             </select>
             <button
               type="submit"
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              disabled={taskBusy}
+              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              Add Task
+              {taskBusy ? 'Adding...' : 'Add Task'}
             </button>
           </form>
 
@@ -485,13 +531,20 @@ export function LiveDataSection({
                       <td className="flex gap-1.5 px-3 py-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            void onPatchTask(task.id, {
+                          onClick={async () => {
+                            const ok = await onPatchTask(task.id, {
                               title: draft.title,
                               priority: draft.priority,
                               details: draft.details.trim() ? draft.details.trim() : null,
-                            })
-                          }
+                            });
+                            if (ok) {
+                              setTaskDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[task.id];
+                                return next;
+                              });
+                            }
+                          }}
                           className="rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
                         >
                           Save

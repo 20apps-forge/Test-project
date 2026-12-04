@@ -19,7 +19,6 @@ export interface EntryPopupFeatureConfig {
   description: string;
   continueLabel: string;
   showTargetSelector: boolean;
-  showWorkspaceShortcut: boolean;
   defaultTargetPageId: TrgPageId;
 }
 
@@ -48,10 +47,9 @@ export function buildEntryPopupConfig(params: {
   return {
     enabled: popupSettings.enabled,
     title: `Continue to ${trgMeta.title}`,
-    description: `Triggered from ${providerMeta.providerName}. Review help topics or log a follow-up ticket in ${trgMeta.category}.`,
+    description: `Triggered from ${providerMeta.providerName}. Review help topics in ${trgMeta.category}.`,
     continueLabel: popupSettings.continueLabel,
     showTargetSelector: popupSettings.showTargetSelector,
-    showWorkspaceShortcut: popupSettings.showWorkspaceShortcut,
     defaultTargetPageId: trgMeta.id,
   };
 }

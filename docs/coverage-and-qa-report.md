@@ -24,34 +24,36 @@ This report records the exact source-to-documentation verification performed acr
 | Multi-DB Layer (`src/core/db/*`) | `SCHEMA_STATEMENTS` (`7` tables incl. `config_history`), `createSqlStateStore` (zero-Node `db0` SQLite/PostgreSQL/D1 store), `resolveNodePersistence` (`node:sqlite`, `pg`, `neon`, `memory`) | [`guides/integration.md`](./guides/integration.md), [`api/modules.md`](./api/modules.md) |
 | Node.js Express Adapter (`server.ts`) | `createApiApp`, `startServer`, `CreateApiAppOptions`, `ApiErrorBody`, `ServerThreadItem` | [`api/modules.md`](./api/modules.md), [`guides/integration.md`](./guides/integration.md) |
 | Cloudflare Pages Function (`functions/api/*`) | `onRequest`, `createPagesApiHandler`, `CloudflarePagesEnv`, `createD1Persistence`, `createNeonPersistence`, `createKvStateStore`, `wrangler.toml`, `public/_routes.json`, `public/_headers` | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), [`guides/integration.md`](./guides/integration.md) |
-| Read-Only Client SDK (`src/core/apiClient.ts`) | `ApiResult<T>`, read-only HTTP client functions (`8000ms` default timeout via `setApiClientTimeoutMs()`, optional auth header via `setApiAuthToken()`) | [`api/functions.md`](./api/functions.md), [`guides/basic-usage.md`](./guides/basic-usage.md) |
-| State Store & Config (`src/core/config.ts`, `keyboard.ts`, `workspaceStore.ts`) | `APP_CONFIG`, `INITIAL_WORKSPACE_TASKS`, `resolveEscapeAction`, `createInitialWorkspaceState`, `workspaceReducer` | [`api/functions.md`](./api/functions.md), [`architecture/execution-flow.md`](./architecture/execution-flow.md) |
+| Read-Only Client SDK (`src/core/apiClient.ts`) | `ApiResult<T>`, `setApiClientTimeoutMs`, `getApiClientTimeoutMs`, `clampRuntimeDelayMs`, `fetchAppConfig`, `fetchChats`, `fetchChatMessages` (strictly read-only; zero client-side auth/write helpers) | [`api/functions.md`](./api/functions.md), [`guides/basic-usage.md`](./guides/basic-usage.md) |
+| State Store & Config (`src/core/config.ts`, `keyboard.ts`, `workspaceStore.ts`) | `APP_CONFIG`, `INITIAL_WORKSPACE_TASKS` (backend seed), `resolveEscapeAction`, `createInitialWorkspaceState`, `workspaceReducer` (`21` actions) | [`api/functions.md`](./api/functions.md), [`architecture/execution-flow.md`](./architecture/execution-flow.md) |
 | Data & Profile Engine (`src/data/mockChats.ts`, `profileGenerator.ts`) | `CHAT_LIST`, `CALL_HISTORY`, `THREAD_ITEMS_BY_CHAT_ID`, `ACCORDION_TITLES`, `filterChats`, `getActiveChat`, `getThreadItems`, `generateUsaGirlIdentities`, `parseRandomUserResults`, `mergeIdentitiesWithBuiltinFallback`, `applyProfilesToChats`, `restoreDefaultChatProfiles`, `normalizeSeed`, `shouldTransformChat`, `createDefaultProfileConfig` | [`api/functions.md`](./api/functions.md), [`architecture/internal-systems.md`](./architecture/internal-systems.md) |
 | Entry & Target Runners (`src/runner/*`, `src/trgCore/*`) | `ACTIVE_ENTRY_PAGE_ID`, `ALL_ENTRY_PAGE_IDS`, `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `EntryPageRenderer`, `resolveEntryPageId`, `getEntryPageMeta`, `EntryPopup`, `buildEntryPopupConfig`, `ACTIVE_TRG_PAGE_ID`, `TRG_PAGE_REGISTRY`, `TRG_PAGE_LIST`, `TrgPageRenderer`, `resolveTargetPage`, `resolveTargetByTrigger` | [`api/modules.md`](./api/modules.md), [`guides/advanced-usage.md`](./guides/advanced-usage.md) |
-| Entry & Target Pages (`src/entryPages/*`, `src/trgpages/*`) | `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `WindowsLightPage`, Page ID constants & prop interfaces | [`api/modules.md`](./api/modules.md), [`api/types.md`](./api/types.md) |
+| Entry & Target Pages (`src/entryPages/*`, `src/trgpages/*`) | `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `WindowsLightPage`, Page ID constants & prop interfaces (`2` entry + `2` trg active pages) | [`api/modules.md`](./api/modules.md), [`api/types.md`](./api/types.md) |
 | Standalone Admin Control Center (`admin/`) | React 19 + Vite 8 + Tailwind CSS v4 + Cloudflare Pages SPA (`AuthGate`, `OverviewSection`, `ConfigSection`, `LiveDataSection` incl. Profiles/Chats/Messages/Tasks, `HistorySection`, `JsonInspectorSection`, `LivePreviewPane`) | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), `admin/CLOUDFLARE-DEPLOY.md` |
-| Isolated UI & Popups (`src/components/**`) | `ErrorBoundary`, `ChatsEntryPopup`, `InstagramEntryPopup`, `SupportTrgPopup`, `TopBannerTrgPopup`, `MainDialogTrgPopup`, `FloatingCardNoticeModel`, `BottomBarNoticeModel`, `resolveWindowsLightBackground`, UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`, `TopNav`, `MainLayout`, `Chat*`) | [`api/modules.md`](./api/modules.md), [`architecture/codebase-structure.md`](./architecture/codebase-structure.md) |
+| Isolated UI & Popups (`src/components/**`) | `ErrorBoundary`, `ChatsEntryPopup`, `InstagramEntryPopup`, `TopBannerTrgPopup`, `MainDialogTrgPopup`, `FloatingCardNoticeModel`, `BottomBarNoticeModel`, `resolveWindowsLightBackground`, UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`, `TopNav`, `MainLayout`, `Chat*`). Note: `SupportTrgPopup` exists as a decoupled standalone module (`SupportPage/trgPopup.tsx`) and is not mounted on the read-only `SupportPage`. | [`api/modules.md`](./api/modules.md), [`architecture/codebase-structure.md`](./architecture/codebase-structure.md) |
 | Centralized Asset Registry (`src/globalAsset/index.ts`) | `GLOBAL_ASSET_REGISTRY`, `CHATS_LOCAL_AVATAR_POOL`, `getChatsAvatarPool`, `getPageAssets`, `getPageAssetMediaPath` | [`api/functions.md`](./api/functions.md), [`architecture/internal-systems.md`](./architecture/internal-systems.md) |
 
 ---
 
 ## 3. Existing Documentation Mismatches Corrected
 
-1. **Pure Read-Only Public App & Admin V2 Sync:** Removed obsolete `WorkspacePage` and `WorkspaceEntryPopup` references; documented standalone `admin/` Control Center V2 (`admin/src/**`, `scripts/adminApp.test.ts`, `lint:admin`, `build:admin`).
-2. **API Catalog & SQL `config_history` Parity:** Updated [`api/http-and-edge-api.md`](./api/http-and-edge-api.md) to reflect all public, `/api/admin/*`, and disabled-guard routes plus 7-table SQL persistence (`config_history`).
-3. **Intentional Public Demo Controls Documented (`AUDIT-06`):** Recorded `TopNav` non-home demo tabs and `windowsLight` local dialog feedback as intentional non-persisted UI mocks.
+1. **Pure Read-Only Public App & Admin V2 Sync:** Removed obsolete `WorkspacePage`, `WorkspaceEntryPopup`, `setApiAuthToken`, and `17` dead config fields; documented standalone `admin/` Control Center V2 (`admin/src/**`, `scripts/adminApp.test.ts`, `lint:admin`, `build:admin`) and exact `6` read-only `apiClient.ts` exports + `21` `workspaceReducer` actions.
+2. **API Catalog, Security & SQL `config_history` Parity:** Updated [`api/http-and-edge-api.md`](./api/http-and-edge-api.md) and [`reference/configuration.md`](./reference/configuration.md) to reflect production fail-closed `/api/admin/*` (`503 ADMIN_AUTH_NOT_CONFIGURED`), `GET /api/config` `Cache-Control` revalidation (`public, max-age=0, must-revalidate` vs `private, no-store`), multi-origin `CORS_ALLOWED_ORIGIN`, `ADMIN_FRAME_ANCESTORS` CSP, and `7`-table SQL persistence (`config_history`).
+3. **Intentional Public Demo Controls Documented (`AUDIT-06` / `DEMO25-01..06`):** Recorded `TopNav` non-home demo tabs, read-only `ChatsPage`/`InstagramEntryPage`/`SupportPage`, static `ChatInfoPanel` `"Customize chat"`, and `windowsLight` local dialog feedback as intentional non-persisted UI mocks.
 
 ---
 
-## 4. Validated Commands & Code Examples
+## 4. Validated Commands & Code Examples (`2026-12-04`)
 
-| Check / Example | Execution Command | Verified Scope |
+| Check / Example | Execution Command | Verified Scope & Result |
 | :--- | :--- | :--- |
-| TypeScript Triple Lint | `npm run lint` | Root `tsconfig.json` + `functions/tsconfig.json` + `admin/` (`lint:admin`) |
-| Full Test Suite | `npm test` | `tsx --test` across `src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts` |
-| Standalone Admin Build | `npm run build:admin` | `cd admin && vite build` -> `admin/dist/` (Cloudflare Pages ready) |
-| Cloudflare Pages Build | `npm run cf:build` | `vite build` + `wrangler pages functions build` (Worker with `0` `node:`/`react` imports) |
-| Security Audit | `npm audit --omit=dev` | `0` production vulnerabilities |
+| Manifest Codegen | `npm run pages:sync` | **PASS** — `2` entry + `2` trg pages synced |
+| TypeScript Triple Lint | `npm run lint` | **PASS (`0` errors)** — Root `tsconfig.json` + `functions/tsconfig.json` + `admin/` (`lint:admin`) |
+| Full Test Suite | `npm test` | **PASS (`107 / 107`)** — `tsx --test` across `src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts` |
+| Root Production Build | `npm run build` | **PASS** — `dist/` clean (`manage/` & `admin/` excluded) |
+| Standalone Admin Build | `npm run build:admin` | **PASS** — `admin/dist/` isolated (pinned `root` & `outDir`) |
+| Cloudflare Pages Build | `npm run cf:build` | **PASS** — `vite build` + `wrangler pages functions build` (`0` `node:`/`react` imports) |
+| Security Audit | `npm audit --omit=dev` | **PASS** — `0` production vulnerabilities |
 
 ---
 

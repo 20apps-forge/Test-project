@@ -14,10 +14,12 @@ export function JsonInspectorSection({
   onApplyJson,
   onError,
 }: JsonInspectorSectionProps) {
-  const [rawText, setRawText] = useState(() => JSON.stringify(draftConfig, null, 2));
+  const [rawText, setRawText] = useState(() =>
+    draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}'
+  );
 
   useEffect(() => {
-    setRawText(JSON.stringify(draftConfig, null, 2));
+    setRawText(draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}');
   }, [draftConfig]);
 
   const handleExport = () => {

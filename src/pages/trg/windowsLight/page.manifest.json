@@ -39,12 +39,10 @@
     "floatingCardNotice": {
       "brandName": "DemoDesk",
       "subtitle": "Lorem Ipsum Help",
-      "actionLabel": "Open Workspace",
       "closeAriaLabel": "Close floating notice"
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-      "workspaceLabel": "Workspace",
       "backLabel": "Back"
     },
     "emptyState": {

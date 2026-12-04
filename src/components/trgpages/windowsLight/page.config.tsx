@@ -29,13 +29,11 @@ export interface WindowsLightMainDialogConfig {
 export interface WindowsLightFloatingCardConfig {
   brandName: string;
   subtitle: string;
-  actionLabel: string;
   closeAriaLabel: string;
 }
 
 export interface WindowsLightBottomBarConfig {
   noticeText: string;
-  workspaceLabel: string;
   backLabel: string;
 }
 
@@ -87,13 +85,11 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
   floatingCardNotice: {
     brandName: 'DemoDesk',
     subtitle: 'Lorem Ipsum Help',
-    actionLabel: 'Open Workspace',
     closeAriaLabel: 'Close floating notice',
   },
   bottomBarNotice: {
     noticeText:
       'Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-    workspaceLabel: 'Workspace',
     backLabel: 'Back',
   },
   emptyState: {

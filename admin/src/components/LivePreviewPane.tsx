@@ -1,5 +1,5 @@
 import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
-import { normalizeBaseUrl } from '../api';
+import { resolveSafeHttpBaseUrl } from '../api';
 import type { PreviewViewport } from '../types';
 
 interface LivePreviewPaneProps {
@@ -17,7 +17,7 @@ export function LivePreviewPane({
   onChangeViewport,
   onReload,
 }: LivePreviewPaneProps) {
-  const base = normalizeBaseUrl(apiBaseUrl) || window.location.origin;
+  const base = resolveSafeHttpBaseUrl(apiBaseUrl);
   const previewUrl = `${base}/?_preview_ts=${previewNonce}`;
 
   return (

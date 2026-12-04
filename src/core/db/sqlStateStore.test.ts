@@ -47,7 +47,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     });
 
     const healthRes = await engine1.handleRequest(
-      new Request('http://localhost/api/health')
+      new Request('http://localhost/api/admin/health')
     );
     assert.equal(healthRes.status, 200);
     const healthBody = (await healthRes.json()) as {
@@ -56,7 +56,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     assert.equal(healthBody.storageMode, 'sqlite');
 
     const patchRes = await engine1.handleRequest(
-      new Request('http://localhost/api/config', {
+      new Request('http://localhost/api/admin/config', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -75,7 +75,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     assert.equal(patchRes.status, 200);
 
     const msgRes = await engine1.handleRequest(
-      new Request('http://localhost/api/chats/4/messages', {
+      new Request('http://localhost/api/admin/chats/4/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: 'Saved inside SQLite via db0' }),
@@ -84,7 +84,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     assert.equal(msgRes.status, 201);
 
     const taskRes = await engine1.handleRequest(
-      new Request('http://localhost/api/workspace/tasks', {
+      new Request('http://localhost/api/admin/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -138,7 +138,6 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     );
     assert.equal(groupMap[ENTRY_PAGE_IDS.chats], 'entry');
     assert.equal(groupMap[ENTRY_PAGE_IDS.instagram], 'entry');
-    assert.equal(groupMap[ENTRY_PAGE_IDS.workspace], 'entry');
     assert.equal(groupMap[TRG_PAGE_IDS.support], 'trg');
     assert.equal(groupMap[TRG_PAGE_IDS.windowsLight], 'trg');
 
@@ -159,7 +158,7 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
     );
 
     const tasksRes = await engine2.handleRequest(
-      new Request('http://localhost/api/workspace/tasks')
+      new Request('http://localhost/api/admin/tasks')
     );
     const tasksBody = (await tasksRes.json()) as {
       tasks: Array<{ title: string; details?: string }>;
@@ -355,13 +354,13 @@ test('apiEngine caches read hydration across GETs and returns 503 on storage out
   // Multiple GET calls only hydrate once
   await engine.handleRequest(new Request('http://localhost/api/config'));
   await engine.handleRequest(new Request('http://localhost/api/chats'));
-  await engine.handleRequest(new Request('http://localhost/api/workspace/tasks'));
+  await engine.handleRequest(new Request('http://localhost/api/admin/tasks'));
   assert.equal(loadCalls, 1);
 
   // Failing write returns 503 STORAGE_WRITE_FAILED and rolls back in-memory mutation
   shouldFailWrite = true;
   const failedPatch = await engine.handleRequest(
-    new Request('http://localhost/api/config', {
+    new Request('http://localhost/api/admin/config', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ routing: { autoTrgRouting: true } }),
@@ -383,7 +382,7 @@ test('apiEngine caches read hydration across GETs and returns 503 on storage out
   // Healthcheck returns 503 when ping() reports false
   isHealthy = false;
   const unhealthyGet = await engine.handleRequest(
-    new Request('http://localhost/api/health')
+    new Request('http://localhost/api/admin/health')
   );
   assert.equal(unhealthyGet.status, 503);
   const unhealthyBody = (await unhealthyGet.json()) as {
@@ -436,7 +435,7 @@ test('apiEngine retries persistence hydration automatically after a transient in
 
   // First GET during transient outage falls back gracefully to seeded defaults
   const firstRes = await engine.handleRequest(
-    new Request('http://localhost/api/workspace/tasks')
+    new Request('http://localhost/api/admin/tasks')
   );
   assert.equal(firstRes.status, 200);
   const firstBody = (await firstRes.json()) as { tasks: Array<{ id: number }> };
@@ -446,7 +445,7 @@ test('apiEngine retries persistence hydration automatically after a transient in
   // Storage recovers -> next GET retries load() and hydrates real persisted task
   failRead = false;
   const secondRes = await engine.handleRequest(
-    new Request('http://localhost/api/workspace/tasks')
+    new Request('http://localhost/api/admin/tasks')
   );
   assert.equal(secondRes.status, 200);
   const secondBody = (await secondRes.json()) as {
@@ -457,7 +456,7 @@ test('apiEngine retries persistence hydration automatically after a transient in
   assert.equal(loadAttempts, 2);
 
   // Subsequent GETs remain cached once hydration succeeded
-  await engine.handleRequest(new Request('http://localhost/api/workspace/tasks'));
+  await engine.handleRequest(new Request('http://localhost/api/admin/tasks'));
   assert.equal(loadAttempts, 2);
 });
 
@@ -551,7 +550,7 @@ test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP
   try {
     assert.equal(await pgStore.ping?.(), true);
     const taskRes = await pgEngine.handleRequest(
-      new Request('http://localhost/api/workspace/tasks', {
+      new Request('http://localhost/api/admin/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'PgPool Pooled Task', linkedChatId: 1 }),
@@ -628,7 +627,7 @@ test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP
   try {
     assert.equal(await neonStore.ping?.(), true);
     const patchRes = await neonEngine.handleRequest(
-      new Request('http://localhost/api/config', {
+      new Request('http://localhost/api/admin/config', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ popup: { continueLabel: 'Neon HTTP Node' } }),
@@ -645,11 +644,11 @@ test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP
   }
 });
 
-test('Phase 01 (PROD-02): PATCH /api/workspace/tasks/:id validates atomically without partial mutation and rejects unknown keys', async () => {
+test('Phase 01 (PROD-02): PATCH /api/admin/tasks/:id validates atomically without partial mutation and rejects unknown keys', async () => {
   const engine = createApiEngine({ runtimeLabel: 'express-node' });
 
   const initialRes = await engine.handleRequest(
-    new Request('http://localhost/api/workspace/tasks')
+    new Request('http://localhost/api/admin/tasks')
   );
   const initialData = (await initialRes.json()) as {
     tasks: Array<{ id: number; title: string; status: string; priority: string }>;
@@ -659,7 +658,7 @@ test('Phase 01 (PROD-02): PATCH /api/workspace/tasks/:id validates atomically wi
 
   // Valid title + invalid status -> must return 400 AND leave task.title completely untouched
   const badStatusRes = await engine.handleRequest(
-    new Request(`http://localhost/api/workspace/tasks/${target.id}`, {
+    new Request(`http://localhost/api/admin/tasks/${target.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Should Not Persist', status: 'bogus_status' }),
@@ -671,7 +670,7 @@ test('Phase 01 (PROD-02): PATCH /api/workspace/tasks/:id validates atomically wi
 
   // Verify zero partial mutation occurred in memory
   const afterBadRes = await engine.handleRequest(
-    new Request('http://localhost/api/workspace/tasks')
+    new Request('http://localhost/api/admin/tasks')
   );
   const afterBadData = (await afterBadRes.json()) as {
     tasks: Array<{ id: number; title: string; status: string }>;
@@ -682,7 +681,7 @@ test('Phase 01 (PROD-02): PATCH /api/workspace/tasks/:id validates atomically wi
 
   // Unknown key -> must return 400 INVALID_TASK_PATCH
   const unknownKeyRes = await engine.handleRequest(
-    new Request(`http://localhost/api/workspace/tasks/${target.id}`, {
+    new Request(`http://localhost/api/admin/tasks/${target.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Valid Title', unknownField: true }),
@@ -705,7 +704,7 @@ test('Phase 01 (PROD-03 & PROD-06): deleting all workspace tasks persists empty 
     });
 
     const listRes = await engine1.handleRequest(
-      new Request('http://localhost/api/workspace/tasks')
+      new Request('http://localhost/api/admin/tasks')
     );
     const { tasks: seeded } = (await listRes.json()) as {
       tasks: Array<{ id: number }>;
@@ -715,7 +714,7 @@ test('Phase 01 (PROD-03 & PROD-06): deleting all workspace tasks persists empty 
     // Delete EVERY task
     for (const t of seeded) {
       const delRes = await engine1.handleRequest(
-        new Request(`http://localhost/api/workspace/tasks/${t.id}`, {
+        new Request(`http://localhost/api/admin/tasks/${t.id}`, {
           method: 'DELETE',
         })
       );
@@ -730,7 +729,7 @@ test('Phase 01 (PROD-03 & PROD-06): deleting all workspace tasks persists empty 
       forceSyncOnRead: true,
     });
     const afterReloadRes = await engine2.handleRequest(
-      new Request('http://localhost/api/workspace/tasks')
+      new Request('http://localhost/api/admin/tasks')
     );
     assert.equal(afterReloadRes.status, 200);
     const afterReloadData = (await afterReloadRes.json()) as {
@@ -809,3 +808,53 @@ test('Phase 01 (AUDIT-01): sqlStateStore persists configHistory snapshots (max 1
     await db.dispose();
   }
 });
+
+test('Phase 02 (AUDIT25-17): sqlStateStore returns explicit configHistory: [] when config_history is emptied so warm isolates clear stale history', async () => {
+  const db = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const store = createSqlStateStore(db, { dialect: 'sqlite' });
+
+  try {
+    const warmEngine = createApiEngine({
+      runtimeLabel: 'express-node',
+      storageLabel: 'sqlite',
+      persistence: store,
+      forceSyncOnRead: true,
+    });
+
+    // Mutate config so 1 config_history entry exists in SQL and in warmEngine memory
+    const patchRes = await warmEngine.handleRequest(
+      new Request('http://localhost/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site: { appName: 'History Sync Test' } }),
+      })
+    );
+    assert.equal(patchRes.status, 200);
+
+    const histBefore = (await (
+      await warmEngine.handleRequest(
+        new Request('http://localhost/api/admin/config/history')
+      )
+    ).json()) as { history: unknown[] };
+    assert.equal(histBefore.history.length, 1);
+
+    // Clear config_history table directly (simulating another isolate clearing history)
+    await db.exec('DELETE FROM config_history');
+
+    // load() must explicitly return configHistory: [] (not undefined)
+    const snapshot = await store.load();
+    assert.ok(snapshot !== null);
+    assert.deepEqual(snapshot.configHistory, []);
+
+    // Warm isolate with forceSyncOnRead=true must clear its stale in-memory history
+    const histAfter = (await (
+      await warmEngine.handleRequest(
+        new Request('http://localhost/api/admin/config/history')
+      )
+    ).json()) as { history: unknown[] };
+    assert.deepEqual(histAfter.history, []);
+  } finally {
+    await db.dispose();
+  }
+});
+

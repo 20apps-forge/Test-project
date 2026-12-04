@@ -33,16 +33,8 @@ export interface ChatsAreaConfig {
   dismissErrorLabel: string;
 }
 
-export interface ChatsComposerConfig {
-  placeholder: string;
-  sendAriaLabel: string;
-  likeAriaLabel: string;
-}
-
 export interface ChatsInfoPanelConfig {
   profileLabel: string;
-  muteLabel: string;
-  mutedLabel: string;
   searchLabel: string;
   themeAccentText: string;
   emptyMediaText: string;
@@ -55,7 +47,6 @@ export interface ChatsPageConfig {
   topNav: ChatsTopNavConfig;
   sidebar: ChatsSidebarConfig;
   chatArea: ChatsAreaConfig;
-  composer: ChatsComposerConfig;
   infoPanel: ChatsInfoPanelConfig;
 }
 
@@ -64,7 +55,6 @@ export interface PartialChatsPageConfig {
   topNav?: Partial<ChatsTopNavConfig>;
   sidebar?: Partial<ChatsSidebarConfig>;
   chatArea?: Partial<ChatsAreaConfig>;
-  composer?: Partial<ChatsComposerConfig>;
   infoPanel?: Partial<ChatsInfoPanelConfig>;
 }
 
@@ -73,7 +63,7 @@ export const CHATS_PAGE_CONFIG: ChatsPageConfig = {
   entryPopup: {
     brandTitle: 'facebook.',
     message:
-      'Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.',
+      'Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.',
     acceptLabel: 'Accept',
     ignoreLabel: 'Ignore',
     closeAriaLabel: 'Close popup',
@@ -94,15 +84,8 @@ export const CHATS_PAGE_CONFIG: ChatsPageConfig = {
     emptyInChatSearchMessage: 'No matching messages in this conversation.',
     dismissErrorLabel: 'Dismiss',
   },
-  composer: {
-    placeholder: 'Aa',
-    sendAriaLabel: 'Send message',
-    likeAriaLabel: 'Send a like',
-  },
   infoPanel: {
     profileLabel: 'Profile',
-    muteLabel: 'Mute',
-    mutedLabel: 'Muted',
     searchLabel: 'Search',
     themeAccentText: 'Theme accent: Classic Blue',
     emptyMediaText: 'No shared media or links yet.',
@@ -141,7 +124,6 @@ export function resolveChatsPageConfig(
     topNav: { ...base.topNav },
     sidebar: { ...base.sidebar },
     chatArea: { ...base.chatArea },
-    composer: { ...base.composer },
     infoPanel: { ...base.infoPanel },
   };
 
@@ -153,7 +135,6 @@ export function resolveChatsPageConfig(
   safe.topNav = mergeTextSection(safe.topNav, override.topNav);
   safe.sidebar = mergeTextSection(safe.sidebar, override.sidebar);
   safe.chatArea = mergeTextSection(safe.chatArea, override.chatArea);
-  safe.composer = mergeTextSection(safe.composer, override.composer);
   safe.infoPanel = mergeTextSection(safe.infoPanel, override.infoPanel);
 
   return safe;

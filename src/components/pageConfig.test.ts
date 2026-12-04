@@ -17,14 +17,9 @@ import {
   resolveInstagramPageConfig,
 } from './entryPages/InstagramEntryPage/page.config';
 import {
-  WORKSPACE_PAGE_CONFIG,
-  resolveWorkspacePageConfig,
-} from './entryPages/WorkspacePage/page.config';
-import {
   SUPPORT_PAGE_CONFIG,
   resolveSupportPageConfig,
 } from './trgpages/SupportPage/page.config';
-import { SUPPORT_TRG_POPUPS } from './trgpages/SupportPage/trgPopup';
 import {
   WINDOWS_LIGHT_PAGE_CONFIG,
   resolveWindowsLightPageConfig,
@@ -33,7 +28,6 @@ import {
 const PAGE_CONFIG_FILES = [
   'src/components/entryPages/ChatsPage/page.config.tsx',
   'src/components/entryPages/InstagramEntryPage/page.config.tsx',
-  'src/components/entryPages/WorkspacePage/page.config.tsx',
   'src/components/trgpages/SupportPage/page.config.tsx',
   'src/components/trgpages/windowsLight/page.config.tsx',
 ] as const;
@@ -58,7 +52,6 @@ test('all five page.config.tsx files are pure JSON-serializable TypeScript with 
   const allConfigs = [
     CHATS_PAGE_CONFIG,
     INSTAGRAM_PAGE_CONFIG,
-    WORKSPACE_PAGE_CONFIG,
     SUPPORT_PAGE_CONFIG,
     WINDOWS_LIGHT_PAGE_CONFIG,
   ];
@@ -70,12 +63,12 @@ test('all five page.config.tsx files are pure JSON-serializable TypeScript with 
 test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy parity', () => {
   assert.equal(CHATS_PAGE_CONFIG.pageId, ENTRY_PAGE_IDS.chats);
   assert.equal(INSTAGRAM_PAGE_CONFIG.pageId, ENTRY_PAGE_IDS.instagram);
-  assert.equal(WORKSPACE_PAGE_CONFIG.pageId, ENTRY_PAGE_IDS.workspace);
   assert.equal(SUPPORT_PAGE_CONFIG.pageId, TRG_PAGE_IDS.support);
   assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.pageId, TRG_PAGE_IDS.windowsLight);
 
   assert.equal(CHATS_PAGE_CONFIG.entryPopup.brandTitle, 'facebook.');
   assert.equal(/lorem ipsum/i.test(CHATS_PAGE_CONFIG.entryPopup.message), false);
+  assert.equal(/follow-up task/i.test(CHATS_PAGE_CONFIG.entryPopup.message), false);
   const chatsManifest = INSTALLED_ENTRY_MANIFESTS.find(
     (m) => m.pageId === ENTRY_PAGE_IDS.chats
   );
@@ -94,8 +87,7 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
     'Notifications'
   );
   assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.brandTitle, 'Instagram');
-  assert.equal(WORKSPACE_PAGE_CONFIG.entryPopup.brandTitle, 'Workspace');
-  assert.deepEqual(SUPPORT_PAGE_CONFIG.trgPopups, SUPPORT_TRG_POPUPS);
+  assert.equal(SUPPORT_PAGE_CONFIG.header.backToEntryLabel, 'Back to Entry');
   assert.equal(
     WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.title,
     'DemoDesk — Lorem Ipsum Notice Banner'
@@ -104,7 +96,7 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
 
 test('all installed page.manifest.json manifests are valid, unique, and 100% JSON-serializable', () => {
   const allManifests = [...INSTALLED_ENTRY_MANIFESTS, ...INSTALLED_TRG_MANIFESTS];
-  assert.ok(allManifests.length >= 5, 'Expected at least 5 installed manifests');
+  assert.ok(allManifests.length >= 4, 'Expected at least 4 installed manifests');
 
   const seenIds = new Set<string>();
   const seenRoutes = new Set<string>();
@@ -155,11 +147,11 @@ test('all installed page.manifest.json manifests are valid, unique, and 100% JSO
 test('per-page resolvers merge valid partial overrides and safely reject invalid values', () => {
   const chatsMerged = resolveChatsPageConfig({
     entryPopup: { acceptLabel: '  Continue  ', brandTitle: '   ' },
-    composer: { placeholder: 'Write a message...' },
+    sidebar: { searchPlaceholder: 'Find a conversation...' },
   });
   assert.equal(chatsMerged.entryPopup.acceptLabel, 'Continue');
   assert.equal(chatsMerged.entryPopup.brandTitle, CHATS_PAGE_CONFIG.entryPopup.brandTitle);
-  assert.equal(chatsMerged.composer.placeholder, 'Write a message...');
+  assert.equal(chatsMerged.sidebar.searchPlaceholder, 'Find a conversation...');
 
   const igMerged = resolveInstagramPageConfig({
     entryPopup: { message: 'Custom IG Notice' },
@@ -167,25 +159,13 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
   assert.equal(igMerged.entryPopup.message, 'Custom IG Notice');
   assert.equal(igMerged.entryPopup.acceptLabel, 'Accept');
 
-  const wsMerged = resolveWorkspacePageConfig({
-    sections: { addTaskLabel: 'Create Task' },
-  });
-  assert.equal(wsMerged.sections.addTaskLabel, 'Create Task');
-
   const supportMerged = resolveSupportPageConfig({
-    trgPopups: {
-      'support-notice': { title: 'Custom Support Notice', confirmLabel: '' },
-    },
+    header: { backToEntryLabel: 'Return Home', sectionPrefix: '' },
+    overview: { topicsHeading: 'Popular Topics' },
   });
-  assert.equal(
-    supportMerged.trgPopups['support-notice'].title,
-    'Custom Support Notice'
-  );
-  assert.equal(supportMerged.trgPopups['support-notice'].confirmLabel, 'Continue');
-  assert.deepEqual(
-    supportMerged.trgPopups['ticket-confirm'],
-    SUPPORT_PAGE_CONFIG.trgPopups['ticket-confirm']
-  );
+  assert.equal(supportMerged.header.backToEntryLabel, 'Return Home');
+  assert.equal(supportMerged.header.sectionPrefix, SUPPORT_PAGE_CONFIG.header.sectionPrefix);
+  assert.equal(supportMerged.overview.topicsHeading, 'Popular Topics');
 
   const wlMerged = resolveWindowsLightPageConfig({
     topBannerPopup: { title: 'Updated Banner' },
@@ -201,7 +181,6 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
   // Malformed/corrupt overrides must safely fall back to defaults
   assert.deepEqual(resolveChatsPageConfig(null), CHATS_PAGE_CONFIG);
   assert.deepEqual(resolveInstagramPageConfig([] as never), INSTAGRAM_PAGE_CONFIG);
-  assert.deepEqual(resolveWorkspacePageConfig(undefined), WORKSPACE_PAGE_CONFIG);
   assert.deepEqual(resolveSupportPageConfig('bad' as never), SUPPORT_PAGE_CONFIG);
   assert.deepEqual(
     resolveWindowsLightPageConfig({ emptyState: 123 as never }),

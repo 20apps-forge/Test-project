@@ -15,7 +15,10 @@ export function OverviewSection({
 }: OverviewSectionProps) {
   const metrics: Array<[string, string]> = [
     ['Storage Mode', health?.storageMode || 'unknown'],
-    ['Storage Health', health?.storageHealthy ? 'Healthy (200)' : 'Degraded (503)'],
+    [
+      'Storage Health',
+      !health ? 'Offline / Unknown' : health.storageHealthy ? 'Healthy (200)' : 'Degraded (503)',
+    ],
     ['Runtime', health?.runtime || 'unknown'],
     ['Entry Pages', String(schema?.entryPageIds?.length ?? 0)],
     ['Target Pages', String(schema?.trgPageIds?.length ?? 0)],

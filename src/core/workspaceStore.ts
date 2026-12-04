@@ -174,6 +174,13 @@ export function workspaceReducer(
         mobileShowThread: action.preserveMobileView
           ? state.mobileShowThread
           : true,
+        chats: action.preserveMobileView
+          ? state.chats
+          : state.chats.map((chat) =>
+              chat.id === action.chatId && (chat.isUnread || chat.hasBlueDot)
+                ? { ...chat, isUnread: false, hasBlueDot: false }
+                : chat
+            ),
         isInChatSearchOpen: false,
         inChatSearchQuery: '',
       };

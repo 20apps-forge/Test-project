@@ -10,10 +10,10 @@ All public, `/api/admin/*`, and disabled-guard API route handlers are implemente
 
 - **Payload Cap:** `100 KB` (`102,400` bytes). Exceeding this returns HTTP `413` `{ error: 'Request payload exceeds 100kb limit', code: 'PAYLOAD_TOO_LARGE' }`.
 - **JSON Parsing & Media Type:** Malformed JSON bodies return HTTP `400` `{ error: 'Invalid JSON payload', code: 'INVALID_JSON' }`; non-JSON bodies on JSON endpoints return HTTP `415` `{ error: '...', code: 'UNSUPPORTED_MEDIA_TYPE' }`.
-- **Auth & Rate Limiting:** When `API_AUTH_TOKEN` is set, mutating routes (and all non-health routes when `REQUIRE_AUTH_FOR_READS=true`) require constant-time verified `Authorization: Bearer <token>` or `X-API-Key` (`401 UNAUTHORIZED`). Mutating routes enforce per-IP sliding-window rate limits (`429 RATE_LIMITED`; Express derives IP from `req.ip` with opt-in `TRUST_PROXY`, while Cloudflare Edge reads `CF-Connecting-IP`).
-- **Response Headers:** Every API JSON response sets `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`.
+- **Auth & Rate Limiting:** When `API_AUTH_TOKEN` is set, all `/api/admin/*` routes (and public read routes when `REQUIRE_AUTH_FOR_READS=true`, excluding `/api/health`) require constant-time verified `Authorization: Bearer <token>` or `X-API-Key` (`401 UNAUTHORIZED`). In production (`NODE_ENV=production` or `REQUIRE_ADMIN_AUTH=true`), `/api/admin/*` fails closed with `503 ADMIN_AUTH_NOT_CONFIGURED` if `API_AUTH_TOKEN` is unset (unless `ALLOW_UNAUTHENTICATED_ADMIN=true` is explicitly opted in). Mutating routes enforce per-IP sliding-window rate limits (`429 RATE_LIMITED`; Express derives IP from `req.ip` with opt-in `TRUST_PROXY`, while Cloudflare Edge reads `CF-Connecting-IP`).
+- **CORS & Response Headers:** Every API JSON response sets `Content-Type: application/json; charset=utf-8` and defaults to `Cache-Control: no-store`, **except** `GET /api/config` on public deployments which sets `Cache-Control: public, max-age=0, must-revalidate` + `ETag` (`304 Not Modified`) and `Vary: Origin` (when `REQUIRE_AUTH_FOR_READS=true`, `GET /api/config` forces `Cache-Control: private, no-store` and `Vary: Origin, Authorization, X-Api-Key`). `CORS_ALLOWED_ORIGIN` accepts a single origin, `*`, or a comma-separated allowlist with dynamic `Origin` matching and `Vary: Origin`.
 - **Error Envelope (`ApiErrorBody`):** `{ "error": "<human-readable message>", "code": "<MACHINE_CODE>" }`.
-- **Persistence:** Zero-config `memory` fallback by default, or normalized `db0` SQL persistence (`7` tables incl. `config_history`) via `node:sqlite` / `pg` / `neon` on Node.js (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`) and `DB` (`Cloudflare D1`), `DATABASE_URL` (`Neon`), or `APP_STATE_KV` on Cloudflare Pages Functions.
+- **Persistence:** Zero-config `memory` fallback by default, or normalized `db0` SQL persistence (`7` tables: `app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`, `config_history`) via `node:sqlite` / `pg` / `neon` on Node.js (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`) and `DB` (`Cloudflare D1`), `DATABASE_URL` (`Neon`), or `APP_STATE_KV` on Cloudflare Pages Functions.
 
 ---
 
@@ -26,7 +26,7 @@ All public, `/api/admin/*`, and disabled-guard API route handlers are implemente
 | `OPTIONS /api/*` | — | `204 No Content` (`Allow`, `Access-Control-Allow-*`) | — |
 | `HEAD /api/health` | — | `200 OK` (or `503` if storage ping fails; empty body, `Cache-Control: no-store`) | `503`, `500 INTERNAL_ERROR` |
 | `GET /api/health` | — | `200` (or `503`) `{ ok, service: 'messenger-clone-api', timestamp }` (minimal public liveness) | `503`, `500 INTERNAL_ERROR` |
-| `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` with `ETag` & `Cache-Control: public, max-age=60, stale-while-revalidate=300` (`304` on `If-None-Match`) | `401 UNAUTHORIZED` (when `REQUIRE_AUTH_FOR_READS=true`), `500 INTERNAL_ERROR` |
+| `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` with `ETag` (`304` on `If-None-Match`), `Cache-Control: public, max-age=0, must-revalidate` + `Vary: Origin` (or `private, no-store` + `Vary: Origin, Authorization, X-Api-Key` when `REQUIRE_AUTH_FOR_READS=true`) | `401 UNAUTHORIZED` (when `REQUIRE_AUTH_FOR_READS=true`), `500 INTERNAL_ERROR` |
 | `GET /api/chats` | — | `200` `{ chats: ChatItem[], threadsByChatId: Record<number, ThreadItem[]>, profileConfig: ProfileConfig }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
 | `GET /api/chats/:id/messages` | — | `200` `{ chatId: number, items: ThreadItem[] }` | `400 INVALID_CHAT_ID`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND` |
 
@@ -41,10 +41,10 @@ All public, `/api/admin/*`, and disabled-guard API route handlers are implemente
 | `GET /api/admin/schema` | — | `200` `{ manifests, entryPageIds, trgPageIds, trgRouteIds, defaultGlobalConfig, defaultPagesConfig }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
 | `PATCH /api/admin/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` (pushes previous config to 10-entry rollback history) | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `401 UNAUTHORIZED`, `413`, `415`, `429`, `503` |
 | `GET /api/admin/config/history` | — | `200` `{ history: ConfigHistoryEntry[] }` (up to 10 snapshots persisted across SQL & KV) | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
-| `POST /api/admin/config/rollback` | `{ id: string }` | `200` `{ config: GlobalAppConfig, restoredFromId: string, history: ConfigHistoryEntry[] }` | `400 INVALID_ROLLBACK_ID`, `404 HISTORY_ENTRY_NOT_FOUND`, `401 UNAUTHORIZED`, `429`, `503` |
+| `POST /api/admin/config/rollback` | `{ id: string }` (strict plain JSON object) | `200` `{ config: GlobalAppConfig, restoredFromId: string, history: ConfigHistoryEntry[] }` | `400 INVALID_ROLLBACK_ID`, `404 HISTORY_ENTRY_NOT_FOUND`, `401 UNAUTHORIZED`, `429`, `503` |
 | `POST /api/admin/config/reset` | — | `200` `{ config: GlobalAppConfig }` | `401 UNAUTHORIZED`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
 | `POST /api/admin/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `401`, `413`, `415`, `429`, `503` |
-| `PATCH /api/admin/chats/:id` | `{ name?: string, isUnread?: boolean, isMuted?: boolean, hasBlueDot?: boolean }` | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_CHAT_PATCH`, `401`, `404`, `415`, `429`, `503` |
+| `PATCH /api/admin/chats/:id` | Strict allowlist `{ name?: string, isUnread?: boolean, isMuted?: boolean, hasBlueDot?: boolean }` (rejects unknown keys) | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_CHAT_PATCH`, `401`, `404`, `415`, `429`, `503` |
 | `POST /api/admin/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `401`, `404`, `415`, `429`, `503` |
 | `PATCH /api/admin/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401`, `404`, `429`, `503` |
 | `PATCH /api/admin/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401`, `404`, `429`, `503` |
@@ -76,4 +76,4 @@ Unhandled routes matching `/api/*` return `404` `{ error: 'API route not found',
   "exclude": []
 }
 ```
-Static SPA HTML, `/assets/*`, `/src/globalAsset/*`, and `/src/pages/*` are served directly from Cloudflare Pages CDN with `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and asset-specific `Cache-Control` rules defined in `public/_headers`.
+Static SPA HTML, `/assets/*`, `/src/globalAsset/*`, and `/src/pages/*` are served directly from Cloudflare Pages CDN with `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (switchable to `Content-Security-Policy: frame-ancestors 'self' <admin-origin>` for cross-origin Admin V2 live preview — see commented block in `public/_headers`), `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and asset-specific `Cache-Control` rules defined in `public/_headers`.

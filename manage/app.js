@@ -607,6 +607,12 @@ window.doDeletePage = function () {
     closeModal('deletePageModal');
     return;
   }
+  const sameGroup = session.manifests.filter((x) => x.group === m.group);
+  if (sameGroup.length <= 1) {
+    showToast('error', `Cannot delete the last remaining ${m.group} page.`);
+    closeModal('deletePageModal');
+    return;
+  }
   const prefix = `src/pages/${m.group}/${m.folderName}/`;
   for (const key of Array.from(session.files.keys())) {
     if (key.startsWith(prefix)) session.files.delete(key);

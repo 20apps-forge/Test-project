@@ -33,7 +33,7 @@
     "pageId": "facebook-messenger",
     "entryPopup": {
       "brandTitle": "facebook.",
-      "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
+      "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
       "acceptLabel": "Accept",
       "ignoreLabel": "Ignore",
       "closeAriaLabel": "Close popup"
@@ -54,15 +54,8 @@
       "emptyInChatSearchMessage": "No matching messages in this conversation.",
       "dismissErrorLabel": "Dismiss"
     },
-    "composer": {
-      "placeholder": "Aa",
-      "sendAriaLabel": "Send message",
-      "likeAriaLabel": "Send a like"
-    },
     "infoPanel": {
       "profileLabel": "Profile",
-      "muteLabel": "Mute",
-      "mutedLabel": "Muted",
       "searchLabel": "Search",
       "themeAccentText": "Theme accent: Classic Blue",
       "emptyMediaText": "No shared media or links yet.",

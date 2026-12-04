@@ -40,6 +40,10 @@ export function isValidHttpBaseUrl(raw: string): boolean {
   }
 }
 
+export function resolveSafeHttpBaseUrl(raw: string): string {
+  return isValidHttpBaseUrl(raw) ? normalizeBaseUrl(raw) : window.location.origin;
+}
+
 export function loadSavedApiBaseUrl(): string {
   try {
     const saved = window.localStorage.getItem(API_BASE_STORAGE_KEY);

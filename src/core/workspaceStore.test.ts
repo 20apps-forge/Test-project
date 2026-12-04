@@ -146,7 +146,7 @@ test('clampRuntimeDelayMs bounds delays between 0 and 120000 and handles non-fin
   assert.equal(clampRuntimeDelayMs(Number.NaN), 0);
 });
 
-test('Phase 02 (AUDIT20-06): SELECT_CHAT preserveMobileView keeps mobile inbox list and read-only state', () => {
+test('Phase 02/03 (AUDIT20-06, AUDIT25-11): SELECT_CHAT preserveMobileView keeps unread state while manual selection clears local unread & blue dot', () => {
   const initial = createInitialWorkspaceState();
   const unreadChat = initial.chats.find((c) => c.isUnread);
   assert.ok(unreadChat, 'Expected an unread sample chat');
@@ -169,4 +169,12 @@ test('Phase 02 (AUDIT20-06): SELECT_CHAT preserveMobileView keeps mobile inbox l
     chatId: unreadChat.id,
   });
   assert.equal(afterManualClick.mobileShowThread, true);
+  assert.equal(
+    afterManualClick.chats.find((c) => c.id === unreadChat.id)?.isUnread,
+    false
+  );
+  assert.equal(
+    afterManualClick.chats.find((c) => c.id === unreadChat.id)?.hasBlueDot,
+    false
+  );
 });

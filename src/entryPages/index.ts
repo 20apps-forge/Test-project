@@ -8,8 +8,3 @@ export {
   InstagramEntryPage,
   type InstagramEntryPageProps,
 } from './InstagramEntryPage';
-export {
-  WORKSPACE_ENTRY_PAGE_ID,
-  WorkspacePage,
-  type WorkspacePageProps,
-} from './WorkspacePage';

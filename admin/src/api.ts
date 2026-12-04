@@ -1,0 +1,305 @@
+import type {
+  AdminChat,
+  AdminHealth,
+  AdminSchema,
+  AdminTask,
+  AdminThreadItem,
+  ConfigHistoryEntry,
+  GlobalAppConfig,
+  SyncedAdminSnapshot,
+} from './types';
+
+const API_BASE_STORAGE_KEY = 'admin-v2-api-base-url';
+const REQUEST_TIMEOUT_MS = 10000;
+
+export class AdminApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function normalizeBaseUrl(raw: string): string {
+  return String(raw || '').trim().replace(/\/+$/, '');
+}
+
+export function isValidHttpBaseUrl(raw: string): boolean {
+  const normalized = normalizeBaseUrl(raw);
+  if (!normalized) return false;
+  try {
+    const parsed = new URL(normalized);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function loadSavedApiBaseUrl(): string {
+  try {
+    const saved = window.localStorage.getItem(API_BASE_STORAGE_KEY);
+    if (saved && isValidHttpBaseUrl(saved)) {
+      return normalizeBaseUrl(saved);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return window.location.origin;
+}
+
+export function saveApiBaseUrl(url: string): void {
+  try {
+    window.localStorage.setItem(API_BASE_STORAGE_KEY, normalizeBaseUrl(url));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function apiFetch<T>(
+  apiBaseUrl: string,
+  authToken: string,
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (authToken) {
+    headers.set('Authorization', `Bearer ${authToken}`);
+  }
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${normalizeBaseUrl(apiBaseUrl)}${path}`, {
+      cache: 'no-store',
+      ...options,
+      headers,
+      signal: controller.signal,
+    });
+
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = (await response.json()) as Record<string, unknown>;
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      const code =
+        payload && typeof payload.code === 'string'
+          ? payload.code
+          : `HTTP_${response.status}`;
+      const msg =
+        payload && typeof payload.error === 'string'
+          ? payload.error
+          : response.statusText || 'Request failed';
+      throw new AdminApiError(`[${code}] ${msg}`, response.status, code);
+    }
+
+    return payload as T;
+  } catch (err) {
+    if (err instanceof AdminApiError) {
+      throw err;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AdminApiError('[TIMEOUT] Request timed out after 10s.', 408, 'TIMEOUT');
+    }
+    const msg = err instanceof Error ? err.message : 'Unable to reach API';
+    throw new AdminApiError(`[NETWORK_ERROR] ${msg}`, 0, 'NETWORK_ERROR');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function connectAndSync(
+  apiBaseUrl: string,
+  authToken: string
+): Promise<SyncedAdminSnapshot> {
+  const [health, schema, configRes, historyRes, chatsRes, tasksRes] =
+    await Promise.all([
+      apiFetch<AdminHealth>(apiBaseUrl, authToken, '/api/admin/health'),
+      apiFetch<AdminSchema>(apiBaseUrl, authToken, '/api/admin/schema'),
+      apiFetch<{ config: GlobalAppConfig }>(apiBaseUrl, authToken, '/api/config'),
+      apiFetch<{ history?: ConfigHistoryEntry[] }>(
+        apiBaseUrl,
+        authToken,
+        '/api/admin/config/history'
+      ),
+      apiFetch<{
+        chats?: AdminChat[];
+        threadsByChatId?: Record<string, AdminThreadItem[]>;
+      }>(apiBaseUrl, authToken, '/api/chats'),
+      apiFetch<{ tasks?: AdminTask[] }>(apiBaseUrl, authToken, '/api/admin/tasks'),
+    ]);
+
+  return {
+    health,
+    schema,
+    config: configRes.config,
+    configHistory: Array.isArray(historyRes.history) ? historyRes.history : [],
+    chats: Array.isArray(chatsRes.chats) ? chatsRes.chats : [],
+    threadsByChatId: chatsRes.threadsByChatId || {},
+    tasks: Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [],
+  };
+}
+
+export async function fetchConfigHistory(
+  apiBaseUrl: string,
+  authToken: string
+): Promise<ConfigHistoryEntry[]> {
+  try {
+    const res = await apiFetch<{ history?: ConfigHistoryEntry[] }>(
+      apiBaseUrl,
+      authToken,
+      '/api/admin/config/history'
+    );
+    return Array.isArray(res.history) ? res.history : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveConfigPatch(
+  apiBaseUrl: string,
+  authToken: string,
+  patch: Record<string, unknown>
+): Promise<{ config: GlobalAppConfig }> {
+  return apiFetch<{ config: GlobalAppConfig }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export function resetConfigToDefaults(
+  apiBaseUrl: string,
+  authToken: string
+): Promise<{ config: GlobalAppConfig }> {
+  return apiFetch<{ config: GlobalAppConfig }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/config/reset',
+    { method: 'POST' }
+  );
+}
+
+export function rollbackConfigSnapshot(
+  apiBaseUrl: string,
+  authToken: string,
+  id: string
+): Promise<{ config: GlobalAppConfig; history?: ConfigHistoryEntry[] }> {
+  return apiFetch<{ config: GlobalAppConfig; history?: ConfigHistoryEntry[] }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/config/rollback',
+    {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }
+  );
+}
+
+export function patchAdminChat(
+  apiBaseUrl: string,
+  authToken: string,
+  chatId: number,
+  patch: { name?: string; isUnread?: boolean; isMuted?: boolean }
+): Promise<{ chat: AdminChat }> {
+  return apiFetch<{ chat: AdminChat }>(
+    apiBaseUrl,
+    authToken,
+    `/api/admin/chats/${chatId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export function sendAdminChatMessage(
+  apiBaseUrl: string,
+  authToken: string,
+  chatId: number,
+  text: string
+): Promise<{ item: AdminThreadItem; chat?: AdminChat }> {
+  return apiFetch<{ item: AdminThreadItem; chat?: AdminChat }>(
+    apiBaseUrl,
+    authToken,
+    `/api/admin/chats/${chatId}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }
+  );
+}
+
+export function deleteAdminChatMessage(
+  apiBaseUrl: string,
+  authToken: string,
+  chatId: number,
+  messageId: number
+): Promise<{ items: AdminThreadItem[]; chat?: AdminChat }> {
+  return apiFetch<{ items: AdminThreadItem[]; chat?: AdminChat }>(
+    apiBaseUrl,
+    authToken,
+    `/api/admin/chats/${chatId}/messages/${messageId}`,
+    { method: 'DELETE' }
+  );
+}
+
+export function createAdminTask(
+  apiBaseUrl: string,
+  authToken: string,
+  title: string
+): Promise<{ task: AdminTask }> {
+  return apiFetch<{ task: AdminTask }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/tasks',
+    {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }
+  );
+}
+
+export function patchAdminTask(
+  apiBaseUrl: string,
+  authToken: string,
+  taskId: number,
+  patch: { status?: AdminTask['status']; title?: string; priority?: string }
+): Promise<{ task: AdminTask }> {
+  return apiFetch<{ task: AdminTask }>(
+    apiBaseUrl,
+    authToken,
+    `/api/admin/tasks/${taskId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export function deleteAdminTask(
+  apiBaseUrl: string,
+  authToken: string,
+  taskId: number
+): Promise<{ tasks: AdminTask[] }> {
+  return apiFetch<{ tasks: AdminTask[] }>(
+    apiBaseUrl,
+    authToken,
+    `/api/admin/tasks/${taskId}`,
+    { method: 'DELETE' }
+  );
+}

@@ -22,6 +22,8 @@ import {
 import {
   ApiHealthInfo,
   formatRuntimeDisplay,
+  getApiAuthToken,
+  setApiAuthToken,
   WorkspaceTaskUpdatePatch,
 } from '../../../core/apiClient';
 import {
@@ -171,6 +173,10 @@ export function WorkspacePage({
   const [apiTimeoutDraft, setApiTimeoutDraft] = useState(
     String(appConfig.profiles.apiTimeoutMs)
   );
+  const [apiAuthTokenDraft, setApiAuthTokenDraft] = useState(
+    () => getApiAuthToken() ?? ''
+  );
+  const [authTokenNotice, setAuthTokenNotice] = useState('');
   const [configError, setConfigError] = useState('');
 
   useEffect(() => {
@@ -550,6 +556,82 @@ export function WorkspacePage({
                   }}
                   className="bg-fb-bg rounded-xl px-3 h-[34px] text-sm text-gray-800 focus:outline-none"
                 />
+              </div>
+
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <label
+                  htmlFor="config-api-auth-token"
+                  className="text-xs font-medium text-gray-600"
+                >
+                  API Auth Token (Optional Bearer Token for Protected Servers)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="config-api-auth-token"
+                    type="password"
+                    value={apiAuthTokenDraft}
+                    onChange={(e) => {
+                      setApiAuthTokenDraft(e.target.value);
+                      if (authTokenNotice) setAuthTokenNotice('');
+                    }}
+                    placeholder="Enter API_AUTH_TOKEN if server protection is enabled"
+                    className="flex-1 min-w-[200px] bg-fb-bg rounded-xl px-3 h-[34px] text-sm text-gray-800 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = apiAuthTokenDraft.trim();
+                      setApiAuthToken(trimmed || null);
+                      try {
+                        if (trimmed) {
+                          window.sessionStorage.setItem(
+                            'messenger_api_auth_token',
+                            trimmed
+                          );
+                        } else {
+                          window.sessionStorage.removeItem(
+                            'messenger_api_auth_token'
+                          );
+                        }
+                      } catch {
+                        // Ignore storage access errors
+                      }
+                      setAuthTokenNotice(
+                        trimmed
+                          ? 'API Auth Token applied for this session.'
+                          : 'API Auth Token cleared.'
+                      );
+                    }}
+                    className="px-3 h-[34px] rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Apply Token
+                  </button>
+                  {apiAuthTokenDraft && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApiAuthTokenDraft('');
+                        setApiAuthToken(null);
+                        try {
+                          window.sessionStorage.removeItem(
+                            'messenger_api_auth_token'
+                          );
+                        } catch {
+                          // Ignore storage access errors
+                        }
+                        setAuthTokenNotice('API Auth Token cleared.');
+                      }}
+                      className="px-2.5 h-[34px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {authTokenNotice && (
+                  <p className="text-[11px] text-green-700 font-medium">
+                    {authTokenNotice}
+                  </p>
+                )}
               </div>
 
               <label

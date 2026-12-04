@@ -56,7 +56,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       options.requireAuthForReads ??
       parseOptionalBool(env.REQUIRE_AUTH_FOR_READS),
     forceSyncOnRead:
-      options.forceSyncOnRead ?? parseOptionalBool(env.FORCE_SYNC_ON_READ),
+      options.forceSyncOnRead ??
+      parseOptionalBool(env.FORCE_SYNC_ON_READ) ??
+      (resolvedDb &&
+      (resolvedDb.driver === 'postgresql' || resolvedDb.driver === 'neon')
+        ? true
+        : undefined),
     corsOrigin: options.corsOrigin ?? env.CORS_ALLOWED_ORIGIN?.trim(),
     rateLimitMaxMutatingPerMinute:
       options.rateLimitMaxMutatingPerMinute ??

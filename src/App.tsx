@@ -26,6 +26,7 @@ import {
   fetchWorkspaceTasks,
   markChatRead,
   sendChatMessage,
+  setApiAuthToken,
   setApiClientTimeoutMs,
   toggleChatMute,
   updateAppConfig,
@@ -183,6 +184,14 @@ export default function App() {
   chatsRef.current = state.chats;
 
   useEffect(() => {
+    try {
+      const savedToken = window.sessionStorage.getItem('messenger_api_auth_token');
+      if (savedToken) {
+        setApiAuthToken(savedToken);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
     let cancelled = false;
 
     async function hydrateFromApi() {

@@ -27,7 +27,7 @@ test('SCHEMA_STATEMENTS and sqlStateStore files contain zero node: imports', () 
     'utf8'
   );
 
-  assert.equal(SCHEMA_STATEMENTS.length, 6);
+  assert.equal(SCHEMA_STATEMENTS.length, 7);
   assert.doesNotMatch(schemaSource, /['"]node:/);
   assert.doesNotMatch(storeSource, /['"]node:/);
   assert.doesNotMatch(storeSource, /db0\/connectors\//);
@@ -761,4 +761,51 @@ test('Phase 01 (PROD-03 & PROD-06): deleting all workspace tasks persists empty 
   }
 });
 
+test('Phase 01 (AUDIT-01): sqlStateStore persists configHistory snapshots (max 10) across SQLite reloads and skips corrupt rows', async () => {
+  const db = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const store = createSqlStateStore(db, { dialect: 'sqlite' });
 
+  try {
+    const baseConfig = (await import('../../App.Config')).GLOBAL_APP_CONFIG;
+    const history = Array.from({ length: 11 }, (_, i) => ({
+      id: `cfg-${i + 1}`,
+      savedAt: `2026-12-04T00:00:${String(i).padStart(2, '0')}Z`,
+      config: {
+        ...baseConfig,
+        site: { ...baseConfig.site, appName: `Snapshot ${i + 1}` },
+      },
+    }));
+
+    await store.save({
+      appConfig: baseConfig,
+      configHistory: history,
+      chats: [],
+      profileConfig: {
+        mode: 'auto',
+        scope: 'all',
+        sourceUsed: 'builtin-local',
+        seed: 1,
+        updatedAt: '2026-12-04T00:00:00Z',
+      },
+      tasks: [],
+      messagesByChatId: {},
+    });
+
+    const loaded = await store.load();
+    assert.equal(loaded?.configHistory?.length, 10);
+    assert.equal(loaded?.configHistory?.[0]?.id, 'cfg-1');
+    assert.equal(loaded?.configHistory?.[0]?.config.site.appName, 'Snapshot 1');
+    assert.equal(loaded?.configHistory?.[9]?.id, 'cfg-10');
+
+    // Insert a corrupt config_history row and confirm load() skips it safely
+    await db.sql`
+      INSERT INTO config_history (id, saved_at, config_json, sort_order)
+      VALUES ('cfg-corrupt', '2026-12-04T01:00:00Z', '{not-json', 99)
+    `;
+    const afterCorrupt = await store.load();
+    assert.equal(afterCorrupt?.configHistory?.length, 10);
+    assert.ok(!afterCorrupt?.configHistory?.some((e) => e.id === 'cfg-corrupt'));
+  } finally {
+    await db.dispose();
+  }
+});

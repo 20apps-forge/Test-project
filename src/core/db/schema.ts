@@ -75,4 +75,10 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   seed INTEGER NOT NULL,
   updated_at TEXT NOT NULL
 )`,
+  `CREATE TABLE IF NOT EXISTS config_history (
+  id TEXT PRIMARY KEY,
+  saved_at TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0
+)`,
 ] as const;

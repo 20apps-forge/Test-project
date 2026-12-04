@@ -17,6 +17,7 @@ import type {
 import type {
   ApiEngineStateSnapshot,
   ApiStatePersistence,
+  ConfigHistoryEntry,
 } from '../apiEngine';
 import type { WorkspaceTask, WorkspaceTaskStatus } from '../config';
 import {
@@ -179,6 +180,7 @@ export function createSqlStateStore(
         messagesRes,
         tasksRes,
         profileRes,
+        historyRes,
       ] = await Promise.all([
         db.sql`SELECT key, schema_version, value_json FROM app_config`,
         db.sql`SELECT page_id, schema_version, config_json FROM page_configs`,
@@ -186,6 +188,7 @@ export function createSqlStateStore(
         db.sql`SELECT id, chat_id, kind, date, time, text, sender FROM chat_messages ORDER BY chat_id ASC, id ASC`,
         db.sql`SELECT id, title, details, linked_chat_id, status, priority FROM workspace_tasks ORDER BY sort_order ASC, id DESC`,
         db.sql`SELECT id, mode, scope, source_used, seed, updated_at FROM profile_state WHERE id = 1`,
+        db.sql`SELECT id, saved_at, config_json FROM config_history ORDER BY sort_order ASC, saved_at DESC LIMIT 10`,
       ]);
 
       const appConfigRows = appConfigRes.rows ?? [];
@@ -194,6 +197,7 @@ export function createSqlStateStore(
       const messageRows = messagesRes.rows ?? [];
       const taskRows = tasksRes.rows ?? [];
       const profileRows = profileRes.rows ?? [];
+      const historyRows = historyRes.rows ?? [];
 
       if (
         appConfigRows.length === 0 &&
@@ -201,7 +205,8 @@ export function createSqlStateStore(
         chatRows.length === 0 &&
         messageRows.length === 0 &&
         taskRows.length === 0 &&
-        profileRows.length === 0
+        profileRows.length === 0 &&
+        historyRows.length === 0
       ) {
         return null;
       }
@@ -250,6 +255,28 @@ export function createSqlStateStore(
           partialConfig as PartialGlobalAppConfig,
           GLOBAL_APP_CONFIG
         );
+      }
+
+      if (historyRows.length > 0) {
+        const hydratedHistory: ConfigHistoryEntry[] = [];
+        for (const row of historyRows) {
+          const id = typeof row.id === 'string' ? row.id.trim() : '';
+          const savedAt =
+            typeof row.saved_at === 'string' ? row.saved_at.trim() : '';
+          const parsedConfig = safeJsonParseObject(row.config_json);
+          if (!id || !savedAt || !parsedConfig) continue;
+          hydratedHistory.push({
+            id,
+            savedAt,
+            config: resolveGlobalAppConfig(
+              parsedConfig as PartialGlobalAppConfig,
+              GLOBAL_APP_CONFIG
+            ),
+          });
+        }
+        if (hydratedHistory.length > 0) {
+          snapshot.configHistory = hydratedHistory.slice(0, 10);
+        }
       }
 
       if (chatRows.length > 0) {
@@ -416,6 +443,27 @@ export function createSqlStateStore(
       await db
         .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${placeholders})`)
         .run(...validPageIds);
+    }
+
+    const historyEntries = (snapshot.configHistory ?? []).slice(0, 10);
+    await db.exec('DELETE FROM config_history');
+    for (let index = 0; index < historyEntries.length; index++) {
+      const entry = historyEntries[index];
+      const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+      const savedAt =
+        typeof entry.savedAt === 'string' ? entry.savedAt.trim() : '';
+      if (!id || !savedAt || !entry.config || typeof entry.config !== 'object') {
+        continue;
+      }
+      const configJson = JSON.stringify(entry.config);
+      await db.sql`
+        INSERT INTO config_history (id, saved_at, config_json, sort_order)
+        VALUES (${id}, ${savedAt}, ${configJson}, ${index})
+        ON CONFLICT(id) DO UPDATE SET
+          saved_at = excluded.saved_at,
+          config_json = excluded.config_json,
+          sort_order = excluded.sort_order
+      `;
     }
 
     const validChatIds: number[] = [];
@@ -601,6 +649,30 @@ export function createSqlStateStore(
       );
     }
 
+    const historyEntries = (snapshot.configHistory ?? []).slice(0, 10);
+    statements.push(d1.prepare('DELETE FROM config_history').bind());
+    for (let index = 0; index < historyEntries.length; index++) {
+      const entry = historyEntries[index];
+      const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+      const savedAt =
+        typeof entry.savedAt === 'string' ? entry.savedAt.trim() : '';
+      if (!id || !savedAt || !entry.config || typeof entry.config !== 'object') {
+        continue;
+      }
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO config_history (id, saved_at, config_json, sort_order)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               saved_at = excluded.saved_at,
+               config_json = excluded.config_json,
+               sort_order = excluded.sort_order`
+          )
+          .bind(id, savedAt, JSON.stringify(entry.config), index)
+      );
+    }
+
     statements.push(d1.prepare('DELETE FROM chats').bind());
     for (let index = 0; index < snapshot.chats.length; index++) {
       const chat = snapshot.chats[index];
@@ -773,4 +845,3 @@ export function createSqlStateStore(
 
   return { load, save, ping };
 }
-

@@ -4,25 +4,25 @@
 
 ---
 
-## 1. Actually Working in Production Right Now (`Baseline 35`)
+## 1. Actually Working in Production Right Now (Post-Phase 01)
 
 - **Public Read-Only SPA (`src/`):** `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`, `GET /api/config` (`ETag`/`304`), `GET /api/chats`, `GET /api/chats/:id/messages`, URL query overrides + `popstate` sync.
 - **Admin Control Center V2 (`admin/`):** React 19 + Vite 8 + Tailwind CSS v4 SPA with Auth Gate, Overview cards, Schema-driven Config editors, Live Split Preview (`1440px`/`390px`), Config History & 1-click Rollback UI, Chats/Messages/Tasks basic CRUD, JSON Inspector, and Cloudflare Pages config (`wrangler.toml`, `public/_headers`).
-- **Dual Backend & Multi-DB (`server.ts`, `functions/api/[[path]].ts`, `src/core/db/`):** Node Express + Cloudflare Pages Functions sharing `apiEngine.ts`, with `node:sqlite`, `pg`, `@neondatabase/serverless`, Cloudflare `D1`, `APP_STATE_KV`, and `memory` fallback.
+- **Dual Backend & Multi-DB (`server.ts`, `functions/api/[[path]].ts`, `src/core/db/`):** Node Express + Cloudflare Pages Functions sharing `apiEngine.ts`, with `node:sqlite`, `pg`, `@neondatabase/serverless`, Cloudflare `D1`, `APP_STATE_KV`, and `memory` fallback — **now including persistent `config_history` (up to 10 snapshots) in SQL/D1 (`Phase 01`)**.
 - **Public Write Isolation:** All `/api/config` `PATCH`, `/api/chats/*` mutations, `/api/chats/profiles`, and `/api/workspace/tasks*` return `403 ADMIN_ONLY`.
 
 ---
 
-## 2. Features Added / Fixed Per Phase (Pending Execution)
+## 2. Features Added / Fixed Per Phase
 
 | Phase | Feature / Fix | Status |
 | :--- | :--- | :---: |
-| **Phase 01** | Persistent `config_history` table & load/save/D1-batch support in `schema.ts` + `sqlStateStore.ts` | `Pending` |
-| **Phase 02** | USA Girls Profile Manager UI (`POST /api/admin/chats/profiles`) in `admin/` | `Pending` |
-| **Phase 02** | Full Task (`title`, `priority`, `details`, `linkedChatId`) & Chat (`hasBlueDot`) controls in `admin/` | `Pending` |
-| **Phase 02** | `ConfigSection` `jsonDraft` + `jsonErr` sync on `Reset Defaults` / `Rollback` | `Pending` |
-| **Phase 03** | Removal of unused `ChatComposer.tsx` & orphaned `WorkspacePage` asset dirs; root `lint`/`build` includes `admin/` | `Pending` |
-| **Phase 04** | Full `docs/`, `notes/003`, `notes/005`, `project/changelog/` sync & `Baseline 36` freeze | `Pending` |
+| **Phase 01** | Persistent `config_history` table & load/save/D1-batch support in `schema.ts` + `sqlStateStore.ts` (`AUDIT-01`) | `Completed` |
+| **Phase 02** | USA Girls Profile Manager UI (`POST /api/admin/chats/profiles`) in `admin/` (`AUDIT-02`) | `Pending` |
+| **Phase 02** | Full Task (`title`, `priority`, `details`, `linkedChatId`) & Chat (`hasBlueDot`) controls in `admin/` (`AUDIT-03`) | `Pending` |
+| **Phase 02** | `ConfigSection` `jsonDraft` + `jsonErr` sync on `Reset Defaults` / `Rollback` (`AUDIT-04`) | `Pending` |
+| **Phase 03** | Removal of unused `ChatComposer.tsx` & orphaned `WorkspacePage` asset dirs; root `lint`/`build` includes `admin/` (`AUDIT-05`, `AUDIT-07`) | `Pending` |
+| **Phase 04** | Full `docs/`, `notes/003`, `notes/005`, `project/changelog/` sync & `Baseline 36` freeze (`AUDIT-06`, `AUDIT-08`) | `Pending` |
 
 ---
 

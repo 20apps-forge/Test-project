@@ -4,6 +4,12 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 01: SQL `config_history` Persistence (`2026-12-04`)
+- **Scope Lock Verified (`src/core/db/{schema.ts,sqlStateStore.ts,sqlStateStore.test.ts}` — Zero `src/pages/**`, `src/components/**`, `admin/**`, or `kvStateStore.ts` Changes):**
+  - Added `config_history` (`id`, `saved_at`, `config_json`, `sort_order`) as the 7th table in `SCHEMA_STATEMENTS` (`src/core/db/schema.ts`).
+  - Added `config_history` hydration (with safe per-row JSON parsing and 10-entry cap) in `load()` and persistence in `executeSnapshotStatements()` + `writeSnapshotWithD1Batch()` (`src/core/db/sqlStateStore.ts`).
+  - Updated `SCHEMA_STATEMENTS.length` check (`7`) and added `AUDIT-01` roundtrip + corrupt-row resilience test (`src/core/db/sqlStateStore.test.ts`).
+
 ## 0. `ADMIN-V2-REACT-CLOUDFLARE-UPDATE` — Phase 01: Standalone `admin/` React + Vite + Tailwind CSS v4 Scaffold & Typed API Client (`2026-12-04`)
 - **Scope Lock Verified (`admin/package.json`, `admin/tsconfig.json`, `admin/vite.config.ts`, `admin/index.html`, `admin/src/{index.css,types.ts,api.ts,main.tsx}` — Zero `src/**`, `server.ts`, `functions/**`, `manage/**`, or root `package.json` Changes):**
   - Added standalone `admin/package.json` (`react@^19.0.1`, `vite@^8.3.0`, `@tailwindcss/vite@^4.3.3`, `lucide-react@^0.546.0`, `typescript@^7.0.2`), `admin/tsconfig.json` (`strict: true`), and `admin/vite.config.ts` (`base: './'`, `outDir: 'dist'`).

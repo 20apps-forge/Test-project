@@ -2,7 +2,7 @@
 
 **Track:** `PRODUCTION-HARDENING-024-UPDATE`  
 **Baseline:** `Baseline 35` (`7949e78`)  
-**Progress:** **`0 / 4` Phases Completed** (`4` Phases Remaining)
+**Progress:** **`1 / 4` Phases Completed** (`3` Phases Remaining)
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Metric | Value |
 | :--- | :--- |
-| **Completed Phases** | `0` |
-| **Remaining Phases** | `4` (`Phase 01`, `Phase 02`, `Phase 03`, `Phase 04`) |
-| **Next Phase to Execute** | **Phase 01** — SQL `config_history` Persistence (`AUDIT-01`) |
+| **Completed Phases** | `1` (`Phase 01`) |
+| **Remaining Phases** | `3` (`Phase 02`, `Phase 03`, `Phase 04`) |
+| **Next Phase to Execute** | **Phase 02** — Admin Control Center V2 UI Parity & `jsonDraft` Fix (`AUDIT-02`, `AUDIT-03`, `AUDIT-04`) |
 | **Scope-Lock Violations** | `0` |
 
 ---
@@ -20,12 +20,12 @@
 ## Phase-by-Phase Execution Ledger
 
 ### Phase 01 — SQL `config_history` Persistence (`AUDIT-01`)
-- **Status:** `Pending`
-- **Target Features / Fixes:**
-  - Add `config_history` table to `SCHEMA_STATEMENTS` in `src/core/db/schema.ts`.
-  - Load, save, and D1-batch-persist `configHistory` (up to 10 snapshots) in `src/core/db/sqlStateStore.ts`.
-  - Add roundtrip persistence test in `src/core/db/sqlStateStore.test.ts`.
-- **Scope-Lock Guarantee:** Public UI (`src/pages/**`, `src/components/**`), `admin/**`, and `kvStateStore.ts` remain 100% unchanged.
+- **Status:** `Completed` (`2026-12-04`)
+- **Features & Fixes Implemented:**
+  - Added `config_history` table (`id`, `saved_at`, `config_json`, `sort_order`) as the 7th statement in `SCHEMA_STATEMENTS` (`src/core/db/schema.ts`).
+  - Added `config_history` hydration in `load()` (with safe per-row JSON parsing and 10-entry cap) and persistence in both `executeSnapshotStatements()` and `writeSnapshotWithD1Batch()` (`src/core/db/sqlStateStore.ts`).
+  - Updated `SCHEMA_STATEMENTS.length` assertion (`7`) and added `AUDIT-01` roundtrip + corrupt-row resilience test (`src/core/db/sqlStateStore.test.ts`).
+- **Scope-Lock Verification:** Public UI (`src/pages/**`, `src/components/**`), `admin/**`, and `kvStateStore.ts` remained `100%` untouched.
 
 ### Phase 02 — Admin Control Center V2 UI Parity & `jsonDraft` Fix (`AUDIT-02`, `AUDIT-03`, `AUDIT-04`)
 - **Status:** `Pending`

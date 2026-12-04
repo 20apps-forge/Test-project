@@ -1,0 +1,553 @@
+// Standalone Admin Control Panel (Zero coupling to src/)
+
+const state = {
+  apiBaseUrl: '',
+  authToken: '',
+  connected: false,
+  health: null,
+  schema: null,
+  config: null,
+  draftConfig: null,
+  activeSection: 'overview', // 'overview' | 'global' | 'page:<pageId>'
+  dirty: false,
+  saving: false,
+};
+
+const el = {
+  authGate: document.getElementById('auth-gate'),
+  authForm: document.getElementById('auth-form'),
+  authAlert: document.getElementById('auth-alert'),
+  apiBaseInput: document.getElementById('api-base-url'),
+  apiTokenInput: document.getElementById('api-auth-token'),
+  connectBtn: document.getElementById('connect-btn'),
+  appShell: document.getElementById('app-shell'),
+  dbHealthPill: document.getElementById('db-health-pill'),
+  dbHealthText: document.getElementById('db-health-text'),
+  dirtyPill: document.getElementById('dirty-pill'),
+  refreshBtn: document.getElementById('refresh-btn'),
+  disconnectBtn: document.getElementById('disconnect-btn'),
+  sidebar: document.getElementById('sidebar'),
+  sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+  mobileNavBtn: document.getElementById('mobile-nav-btn'),
+  pagesNavList: document.getElementById('pages-nav-list'),
+  mainAlert: document.getElementById('main-alert'),
+  mainAlertText: document.getElementById('main-alert-text'),
+  mainAlertDismiss: document.getElementById('main-alert-dismiss'),
+  sectionTitle: document.getElementById('section-title'),
+  sectionSubtitle: document.getElementById('section-subtitle'),
+  sectionActions: document.getElementById('section-actions'),
+  saveConfigBtn: document.getElementById('save-config-btn'),
+  resetConfigBtn: document.getElementById('reset-config-btn'),
+  sectionBody: document.getElementById('section-body'),
+};
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function normalizeBaseUrl(raw) {
+  return String(raw || '').trim().replace(/\/+$/, '');
+}
+
+function setAlert(type, message) {
+  el.mainAlert.className = `alert ${type === 'ok' ? 'alert-ok' : 'alert-error'}`;
+  el.mainAlertText.textContent = message;
+}
+
+function clearAlert() {
+  el.mainAlert.className = 'alert hidden';
+  el.mainAlertText.textContent = '';
+}
+
+function setDirty(isDirty) {
+  state.dirty = isDirty;
+  el.dirtyPill.classList.toggle('hidden', !isDirty);
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (state.authToken) {
+    headers.set('Authorization', `Bearer ${state.authToken}`);
+  }
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const response = await fetch(`${state.apiBaseUrl}${path}`, {
+    ...options,
+    headers,
+  });
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok) {
+    const code = payload && payload.code ? payload.code : `HTTP_${response.status}`;
+    const msg = payload && payload.error ? payload.error : response.statusText || 'Request failed';
+    const err = new Error(`[${code}] ${msg}`);
+    err.status = response.status;
+    err.code = code;
+    throw err;
+  }
+  return payload;
+}
+
+async function connectAndSync() {
+  const [health, schema, configRes] = await Promise.all([
+    apiFetch('/api/health'),
+    apiFetch('/api/admin/schema'),
+    apiFetch('/api/config'),
+  ]);
+  state.health = health;
+  state.schema = schema;
+  state.config = configRes.config;
+  state.draftConfig = deepClone(configRes.config);
+  state.connected = true;
+  setDirty(false);
+}
+
+function renderHealthPill() {
+  const h = state.health;
+  if (!h) {
+    el.dbHealthPill.className = 'status-pill';
+    el.dbHealthText.textContent = 'Offline';
+    return;
+  }
+  el.dbHealthPill.className = `status-pill ${h.storageHealthy ? 'ok' : 'err'}`;
+  el.dbHealthText.textContent = `${h.storageMode} (${h.storageHealthy ? 'healthy' : 'error'})`;
+}
+
+function renderSidebar() {
+  const navItems = document.querySelectorAll('.sidebar .nav-item[data-section]');
+  navItems.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.section === state.activeSection);
+  });
+
+  el.pagesNavList.textContent = '';
+  const manifests = (state.schema && state.schema.manifests) || {};
+  const entryIds = (state.schema && state.schema.entryPageIds) || [];
+  const trgIds = (state.schema && state.schema.trgPageIds) || [];
+
+  const renderGroup = (ids, groupLabel) => {
+    ids.forEach((pageId) => {
+      const m = manifests[pageId];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'nav-item';
+      const sectionKey = `page:${pageId}`;
+      if (state.activeSection === sectionKey) btn.classList.add('active');
+      btn.dataset.section = sectionKey;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = (m && m.meta && m.meta.title) || pageId;
+
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'nav-tag';
+      tagSpan.textContent = groupLabel;
+
+      btn.appendChild(labelSpan);
+      btn.appendChild(tagSpan);
+      btn.addEventListener('click', () => switchSection(sectionKey));
+      el.pagesNavList.appendChild(btn);
+    });
+  };
+
+  renderGroup(entryIds, 'entry');
+  renderGroup(trgIds, 'trg');
+}
+
+function setNestedValue(target, pathParts, value) {
+  let cursor = target;
+  for (let i = 0; i < pathParts.length - 1; i += 1) {
+    const key = pathParts[i];
+    if (!cursor[key] || typeof cursor[key] !== 'object') {
+      cursor[key] = {};
+    }
+    cursor = cursor[key];
+  }
+  cursor[pathParts[pathParts.length - 1]] = value;
+  setDirty(true);
+}
+
+function getEnumOptions(pathStr) {
+  const s = state.schema || {};
+  if (pathStr === 'routing.activeEntryPageId') {
+    return (s.entryPageIds || []).filter((id) => id !== 'workspace-control');
+  }
+  if (pathStr === 'routing.activeTrgPageId') {
+    return s.trgRouteIds || [];
+  }
+  if (pathStr === 'routing.defaultView') {
+    return ['chats', 'workspace', 'support'];
+  }
+  if (pathStr === 'profiles.defaultMode') {
+    return ['default', 'auto', 'builtin'];
+  }
+  if (pathStr === 'profiles.defaultScope') {
+    return ['direct', 'all'];
+  }
+  return null;
+}
+
+function createControlForValue(pathParts, value, rootObj) {
+  const pathStr = pathParts.join('.');
+  const enumOpts = getEnumOptions(pathStr);
+
+  if (enumOpts) {
+    const select = document.createElement('select');
+    enumOpts.forEach((optVal) => {
+      const opt = document.createElement('option');
+      opt.value = optVal;
+      opt.textContent = optVal;
+      if (optVal === value) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', () => setNestedValue(rootObj, pathParts, select.value));
+    return select;
+  }
+
+  if (typeof value === 'boolean') {
+    const label = document.createElement('label');
+    label.className = 'toggle';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = value;
+    const text = document.createElement('span');
+    text.className = 'mono muted';
+    text.textContent = value ? 'true' : 'false';
+    input.addEventListener('change', () => {
+      text.textContent = input.checked ? 'true' : 'false';
+      setNestedValue(rootObj, pathParts, input.checked);
+    });
+    label.appendChild(input);
+    label.appendChild(text);
+    return label;
+  }
+
+  if (typeof value === 'number') {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.value = String(value);
+    input.addEventListener('input', () => {
+      const num = Number(input.value);
+      if (Number.isFinite(num)) {
+        setNestedValue(rootObj, pathParts, num);
+      }
+    });
+    return input;
+  }
+
+  if (typeof value === 'string') {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = value;
+    if (pathParts[pathParts.length - 1] === 'pageId') {
+      input.readOnly = true;
+      input.className = 'mono muted';
+    } else {
+      input.addEventListener('input', () => setNestedValue(rootObj, pathParts, input.value));
+    }
+    return input;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.className = 'json-input';
+  textarea.value = JSON.stringify(value, null, 2);
+  textarea.addEventListener('change', () => {
+    try {
+      const parsed = JSON.parse(textarea.value);
+      textarea.style.borderColor = '';
+      setNestedValue(rootObj, pathParts, parsed);
+    } catch (err) {
+      textarea.style.borderColor = 'var(--danger)';
+      setAlert('error', `Invalid JSON at ${pathStr}: ${err.message}`);
+    }
+  });
+  return textarea;
+}
+
+function renderObjectCards(obj, rootObj, basePath = [], cardTitlePrefix = '') {
+  const topScalars = [];
+  const nestedSections = [];
+
+  Object.entries(obj || {}).forEach(([key, val]) => {
+    if (val && typeof val === 'object' && !Array.isArray(val) && basePath.length < 2) {
+      nestedSections.push([key, val]);
+    } else {
+      topScalars.push([key, val]);
+    }
+  });
+
+  if (topScalars.length > 0) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const h3 = document.createElement('h3');
+    h3.textContent = cardTitlePrefix || 'General Settings';
+    head.appendChild(h3);
+    card.appendChild(head);
+
+    const rows = document.createElement('div');
+    rows.className = 'card-rows';
+    topScalars.forEach(([key, val]) => {
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      const meta = document.createElement('div');
+      meta.className = 'setting-meta';
+      const title = document.createElement('span');
+      title.className = 'setting-title';
+      title.textContent = key;
+      const pathSpan = document.createElement('span');
+      pathSpan.className = 'setting-path';
+      pathSpan.textContent = [...basePath, key].join('.');
+      meta.appendChild(title);
+      meta.appendChild(pathSpan);
+
+      const ctrl = createControlForValue([...basePath, key], val, rootObj);
+      row.appendChild(meta);
+      row.appendChild(ctrl);
+      rows.appendChild(row);
+    });
+    card.appendChild(rows);
+    el.sectionBody.appendChild(card);
+  }
+
+  nestedSections.forEach(([sectionKey, sectionVal]) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const h3 = document.createElement('h3');
+    h3.textContent = sectionKey;
+    const sub = document.createElement('span');
+    sub.className = 'mono muted';
+    sub.textContent = [...basePath, sectionKey].join('.');
+    head.appendChild(h3);
+    head.appendChild(sub);
+    card.appendChild(head);
+
+    const rows = document.createElement('div');
+    rows.className = 'card-rows';
+    Object.entries(sectionVal).forEach(([k, v]) => {
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      const meta = document.createElement('div');
+      meta.className = 'setting-meta';
+      const title = document.createElement('span');
+      title.className = 'setting-title';
+      title.textContent = k;
+      const pathSpan = document.createElement('span');
+      pathSpan.className = 'setting-path';
+      pathSpan.textContent = [...basePath, sectionKey, k].join('.');
+      meta.appendChild(title);
+      meta.appendChild(pathSpan);
+
+      const ctrl = createControlForValue([...basePath, sectionKey, k], v, rootObj);
+      row.appendChild(meta);
+      row.appendChild(ctrl);
+      rows.appendChild(row);
+    });
+    card.appendChild(rows);
+    el.sectionBody.appendChild(card);
+  });
+}
+
+function renderOverview() {
+  el.sectionTitle.textContent = 'Overview & DB Health';
+  el.sectionSubtitle.textContent =
+    'Live storage telemetry and auto-discovered page registry from /api/admin/schema.';
+  el.sectionActions.classList.add('hidden');
+  el.sectionBody.textContent = '';
+
+  const h = state.health || {};
+  const s = state.schema || {};
+  const cfg = state.draftConfig || {};
+
+  const grid = document.createElement('div');
+  grid.className = 'metrics-grid';
+  const metrics = [
+    ['Storage Mode', h.storageMode || 'unknown'],
+    ['Storage Health', h.storageHealthy ? 'Healthy (200)' : 'Degraded (503)'],
+    ['Runtime', h.runtime || 'unknown'],
+    ['Entry Pages', String((s.entryPageIds || []).length)],
+    ['Target Pages', String((s.trgPageIds || []).length)],
+    ['Active Entry', (cfg.routing && cfg.routing.activeEntryPageId) || '-'],
+  ];
+
+  metrics.forEach(([label, val]) => {
+    const card = document.createElement('div');
+    card.className = 'metric-card';
+    const lbl = document.createElement('div');
+    lbl.className = 'metric-label';
+    lbl.textContent = label;
+    const v = document.createElement('div');
+    v.className = 'metric-value';
+    v.textContent = val;
+    card.appendChild(lbl);
+    card.appendChild(v);
+    grid.appendChild(card);
+  });
+  el.sectionBody.appendChild(grid);
+}
+
+function renderActiveSection() {
+  renderHealthPill();
+  renderSidebar();
+  el.sectionBody.textContent = '';
+
+  if (state.activeSection === 'overview') {
+    renderOverview();
+    return;
+  }
+
+  el.sectionActions.classList.remove('hidden');
+
+  if (state.activeSection === 'global') {
+    el.sectionTitle.textContent = 'Global App Config';
+    el.sectionSubtitle.textContent =
+      'Controls site identity, routing defaults, popup behavior, and profile generation.';
+    const { pages: _ignoredPages, schemaVersion: _v, ...globalSections } =
+      state.draftConfig || {};
+    renderObjectCards(globalSections, state.draftConfig, [], 'Core Settings');
+    return;
+  }
+
+  if (state.activeSection.startsWith('page:')) {
+    const pageId = state.activeSection.slice(5);
+    const manifest = (state.schema && state.schema.manifests && state.schema.manifests[pageId]) || {};
+    const pageCfg =
+      (state.draftConfig && state.draftConfig.pages && state.draftConfig.pages[pageId]) || {};
+    el.sectionTitle.textContent = (manifest.meta && manifest.meta.title) || pageId;
+    el.sectionSubtitle.textContent =
+      (manifest.meta && manifest.meta.description) || `Dynamic configuration for ${pageId}`;
+    renderObjectCards(
+      pageCfg,
+      state.draftConfig,
+      ['pages', pageId],
+      `${pageId} Config`
+    );
+  }
+}
+
+function switchSection(nextSection) {
+  state.activeSection = nextSection;
+  closeMobileSidebar();
+  renderActiveSection();
+}
+
+function closeMobileSidebar() {
+  el.sidebar.classList.remove('open');
+  el.sidebarBackdrop.classList.add('hidden');
+}
+
+async function handleSaveConfig() {
+  if (state.saving) return;
+  state.saving = true;
+  el.saveConfigBtn.disabled = true;
+  clearAlert();
+  try {
+    const { schemaVersion: _v, ...patch } = state.draftConfig || {};
+    const res = await apiFetch('/api/config', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    state.config = res.config;
+    state.draftConfig = deepClone(res.config);
+    setDirty(false);
+    renderActiveSection();
+    setAlert('ok', 'Configuration saved to database.');
+  } catch (err) {
+    if (err.status === 401) {
+      setAlert('error', `${err.message} — Reconnect with a valid API_AUTH_TOKEN.`);
+    } else {
+      setAlert('error', err.message);
+    }
+  } finally {
+    state.saving = false;
+    el.saveConfigBtn.disabled = false;
+  }
+}
+
+async function handleResetConfig() {
+  if (state.saving) return;
+  if (!window.confirm('Reset Global App Config & Page Configs to factory defaults?')) {
+    return;
+  }
+  state.saving = true;
+  el.resetConfigBtn.disabled = true;
+  clearAlert();
+  try {
+    const res = await apiFetch('/api/admin/config/reset', { method: 'POST' });
+    state.config = res.config;
+    state.draftConfig = deepClone(res.config);
+    setDirty(false);
+    renderActiveSection();
+    setAlert('ok', 'Configuration reset to defaults and persisted.');
+  } catch (err) {
+    setAlert('error', err.message);
+  } finally {
+    state.saving = false;
+    el.resetConfigBtn.disabled = false;
+  }
+}
+
+el.apiBaseInput.value = window.location.origin;
+
+el.authForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  el.authAlert.classList.add('hidden');
+  el.connectBtn.disabled = true;
+  state.apiBaseUrl = normalizeBaseUrl(el.apiBaseInput.value);
+  state.authToken = el.apiTokenInput.value.trim();
+  try {
+    await connectAndSync();
+    el.authGate.classList.add('hidden');
+    el.appShell.classList.remove('hidden');
+    renderActiveSection();
+  } catch (err) {
+    el.authAlert.textContent = err.message;
+    el.authAlert.classList.remove('hidden');
+  } finally {
+    el.connectBtn.disabled = false;
+  }
+});
+
+document.querySelectorAll('.sidebar .nav-item[data-section]').forEach((btn) => {
+  btn.addEventListener('click', () => switchSection(btn.dataset.section));
+});
+
+el.refreshBtn.addEventListener('click', async () => {
+  clearAlert();
+  try {
+    await connectAndSync();
+    renderActiveSection();
+    setAlert('ok', 'Synced latest schema and config from database.');
+  } catch (err) {
+    setAlert('error', err.message);
+  }
+});
+
+el.disconnectBtn.addEventListener('click', () => {
+  state.connected = false;
+  state.authToken = '';
+  el.apiTokenInput.value = '';
+  el.appShell.classList.add('hidden');
+  el.authGate.classList.remove('hidden');
+});
+
+el.saveConfigBtn.addEventListener('click', handleSaveConfig);
+el.resetConfigBtn.addEventListener('click', handleResetConfig);
+el.mainAlertDismiss.addEventListener('click', clearAlert);
+
+el.mobileNavBtn.addEventListener('click', () => {
+  const isOpen = el.sidebar.classList.toggle('open');
+  el.sidebarBackdrop.classList.toggle('hidden', !isOpen);
+});
+el.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && el.sidebar.classList.contains('open')) {
+    closeMobileSidebar();
+  }
+});

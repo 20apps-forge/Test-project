@@ -94,6 +94,41 @@ export default defineConfig(() => {
             res.setHeader('X-Content-Type-Options', 'nosniff');
             res.end(fs.readFileSync(filePath));
           });
+
+          const adminDir = path.resolve(ROOT_DIR, 'admin');
+          server.middlewares.use('/admin', (req, res, next) => {
+            if (!fs.existsSync(adminDir)) {
+              next();
+              return;
+            }
+            const rawUrl = (req.url ?? '/').split('?')[0];
+            const rel = rawUrl === '/' || rawUrl === '' ? 'index.html' : rawUrl.replace(/^\/+/, '');
+            const target = path.resolve(adminDir, rel);
+            if (
+              target !== adminDir &&
+              !target.startsWith(adminDir + path.sep)
+            ) {
+              res.statusCode = 403;
+              res.end('Forbidden');
+              return;
+            }
+            const filePath =
+              fs.existsSync(target) && fs.statSync(target).isFile()
+                ? target
+                : path.join(adminDir, 'index.html');
+            if (!fs.existsSync(filePath)) {
+              next();
+              return;
+            }
+            const ext = path.extname(filePath).toLowerCase();
+            res.setHeader(
+              'Content-Type',
+              mimeTypes[ext] ?? 'application/octet-stream'
+            );
+            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end(fs.readFileSync(filePath));
+          });
         },
       },
       {
@@ -153,10 +188,14 @@ export default defineConfig(() => {
             fs.rmSync(distAiStudioDir, { recursive: true, force: true });
           }
 
-          // Never publish dev-only manage/ tooling into production dist/
+          // Never publish dev-only manage/ or standalone admin/ into main app dist/
           const distManageDir = path.resolve(distDir, 'manage');
           if (fs.existsSync(distManageDir)) {
             fs.rmSync(distManageDir, { recursive: true, force: true });
+          }
+          const distAdminDir = path.resolve(distDir, 'admin');
+          if (fs.existsSync(distAdminDir)) {
+            fs.rmSync(distAdminDir, { recursive: true, force: true });
           }
         },
       },

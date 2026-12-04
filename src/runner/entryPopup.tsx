@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Layers, LifeBuoy, X } from 'lucide-react';
+import { ArrowRight, LifeBuoy, X } from 'lucide-react';
 import {
   GLOBAL_APP_CONFIG,
   PopupConfig,
@@ -65,7 +65,6 @@ export interface EntryPopupProps {
   routingConfig?: Pick<RoutingConfig, 'activeTrgPageId' | 'triggerTargetMap'>;
   onContinue: (trgPageId: TrgPageId) => void;
   onClose: () => void;
-  onOpenWorkspace: () => void;
 }
 
 export function EntryPopup({
@@ -77,7 +76,6 @@ export function EntryPopup({
   routingConfig,
   onContinue,
   onClose,
-  onOpenWorkspace,
 }: EntryPopupProps) {
   const config = buildEntryPopupConfig({
     entryPageId,
@@ -167,23 +165,7 @@ export function EntryPopup({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
-          {config.showWorkspaceShortcut ? (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenWorkspace();
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 cursor-pointer"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Workspace
-            </button>
-          ) : (
-            <span />
-          )}
-
+        <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"

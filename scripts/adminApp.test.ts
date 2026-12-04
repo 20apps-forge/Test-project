@@ -6,40 +6,63 @@ import path from 'node:path';
 const ROOT_DIR = process.cwd();
 const ADMIN_DIR = path.join(ROOT_DIR, 'admin');
 
-test('Phase 03 (PUB-05): standalone admin/ V2 uses /api/admin/* routes, Live Split Preview, Sidebar Search & Rollback', () => {
+test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwind + Cloudflare ready', () => {
   const indexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
-  const stylesCss = fs.readFileSync(path.join(ADMIN_DIR, 'styles.css'), 'utf8');
-  const appJs = fs.readFileSync(path.join(ADMIN_DIR, 'app.js'), 'utf8');
-  const viteConfig = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf8');
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package.json'), 'utf8'));
+  const adminVite = fs.readFileSync(path.join(ADMIN_DIR, 'vite.config.ts'), 'utf8');
+  const wranglerToml = fs.readFileSync(path.join(ADMIN_DIR, 'wrangler.toml'), 'utf8');
+  const headersFile = fs.readFileSync(path.join(ADMIN_DIR, 'public', '_headers'), 'utf8');
+  const indexCss = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'index.css'), 'utf8');
+  const apiTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'api.ts'), 'utf8');
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const previewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
+    'utf8'
+  );
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+  const rootVite = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf8');
 
-  // Strict zero-coupling checks
-  assert.doesNotMatch(appJs, /from\s+['"]\.\.?\/src\//);
-  assert.doesNotMatch(appJs, /from\s+['"]node:/);
-  assert.ok(indexHtml.includes('./styles.css'));
-  assert.ok(indexHtml.includes('./app.js'));
+  // Legacy vanilla files removed
+  assert.ok(!fs.existsSync(path.join(ADMIN_DIR, 'app.js')));
+  assert.ok(!fs.existsSync(path.join(ADMIN_DIR, 'styles.css')));
+
+  // React 19 + Vite + Tailwind CSS v4 + Cloudflare Pages build-ready
+  assert.ok(pkgJson.dependencies.react);
+  assert.ok(pkgJson.dependencies['tailwindcss']);
+  assert.ok(pkgJson.dependencies['@tailwindcss/vite']);
+  assert.ok(indexHtml.includes('/src/main.tsx'));
+  assert.ok(indexCss.includes('@import "tailwindcss"'));
+  assert.ok(adminVite.includes("base: './'"));
+  assert.ok(wranglerToml.includes('pages_build_output_dir = "dist"'));
+  assert.ok(headersFile.includes('Cache-Control: no-store'));
+
+  // Zero coupling to public src/ and zero VITE_* secret leaks
+  assert.doesNotMatch(apiTs, /from\s+['"]\.\.\/\.\.?\/src\//);
+  assert.doesNotMatch(appTsx, /from\s+['"]\.\.\/\.\.?\/src\//);
+  assert.ok(!apiTs.includes('VITE_API_AUTH_TOKEN'));
 
   // All admin mutations & health routed through /api/admin/*
-  assert.ok(appJs.includes('/api/admin/health'));
-  assert.ok(appJs.includes('/api/admin/schema'));
-  assert.ok(appJs.includes('/api/admin/config'));
-  assert.ok(appJs.includes('/api/admin/config/history'));
-  assert.ok(appJs.includes('/api/admin/config/rollback'));
-  assert.ok(appJs.includes('/api/admin/config/reset'));
-  assert.ok(appJs.includes('/api/admin/chats/'));
-  assert.ok(appJs.includes('/api/admin/tasks'));
-  assert.ok(!appJs.includes('/api/workspace/tasks'));
+  assert.ok(apiTs.includes('/api/admin/health'));
+  assert.ok(apiTs.includes('/api/admin/schema'));
+  assert.ok(apiTs.includes('/api/admin/config'));
+  assert.ok(apiTs.includes('/api/admin/config/history'));
+  assert.ok(apiTs.includes('/api/admin/config/rollback'));
+  assert.ok(apiTs.includes('/api/admin/config/reset'));
+  assert.ok(apiTs.includes('/api/admin/chats/'));
+  assert.ok(apiTs.includes('/api/admin/tasks'));
+  assert.ok(!apiTs.includes('/api/workspace/tasks'));
 
   // Live Split Preview (1440px / 390px), Sidebar Search & Dark Theme
-  assert.ok(indexHtml.includes('id="preview-pane"'));
-  assert.ok(indexHtml.includes('1440px'));
-  assert.ok(indexHtml.includes('390px'));
-  assert.ok(indexHtml.includes('id="page-search-input"'));
-  assert.ok(indexHtml.includes('data-section="history"'));
-  assert.ok(stylesCss.includes('[data-theme="dark"]'));
-  assert.ok(stylesCss.includes('.preview-pane'));
-  assert.ok(appJs.includes('data-theme'));
+  assert.ok(previewTsx.includes('1440px'));
+  assert.ok(previewTsx.includes('390px'));
+  assert.ok(sidebarTsx.includes('id="page-search-input"'));
+  assert.ok(appTsx.includes('data-theme'));
 
-  // Vite dev middleware + production dist exclusion
-  assert.ok(viteConfig.includes("server.middlewares.use('/admin'"));
-  assert.ok(viteConfig.includes("path.resolve(distDir, 'admin')"));
+  // Root Vite dev middleware serves admin/dist and excludes dist/admin from main dist/
+  assert.ok(rootVite.includes("server.middlewares.use('/admin'"));
+  assert.ok(rootVite.includes("path.resolve(ROOT_DIR, 'admin', 'dist')"));
+  assert.ok(rootVite.includes("path.resolve(distDir, 'admin')"));
 });

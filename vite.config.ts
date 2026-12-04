@@ -95,18 +95,22 @@ export default defineConfig(() => {
             res.end(fs.readFileSync(filePath));
           });
 
-          const adminDir = path.resolve(ROOT_DIR, 'admin');
-          server.middlewares.use('/admin', (req, res, next) => {
-            if (!fs.existsSync(adminDir)) {
-              next();
+          const adminDistDir = path.resolve(ROOT_DIR, 'admin', 'dist');
+          server.middlewares.use('/admin', (req, res) => {
+            if (!fs.existsSync(adminDistDir)) {
+              res.statusCode = 503;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end(
+                '<h1>Admin V2 not built</h1><p>Run <code>cd admin &amp;&amp; npm install &amp;&amp; npm run build</code> (or <code>npm run dev</code> inside <code>admin/</code>).</p>'
+              );
               return;
             }
             const rawUrl = (req.url ?? '/').split('?')[0];
             const rel = rawUrl === '/' || rawUrl === '' ? 'index.html' : rawUrl.replace(/^\/+/, '');
-            const target = path.resolve(adminDir, rel);
+            const target = path.resolve(adminDistDir, rel);
             if (
-              target !== adminDir &&
-              !target.startsWith(adminDir + path.sep)
+              target !== adminDistDir &&
+              !target.startsWith(adminDistDir + path.sep)
             ) {
               res.statusCode = 403;
               res.end('Forbidden');
@@ -115,9 +119,10 @@ export default defineConfig(() => {
             const filePath =
               fs.existsSync(target) && fs.statSync(target).isFile()
                 ? target
-                : path.join(adminDir, 'index.html');
+                : path.join(adminDistDir, 'index.html');
             if (!fs.existsSync(filePath)) {
-              next();
+              res.statusCode = 404;
+              res.end('Not found');
               return;
             }
             const ext = path.extname(filePath).toLowerCase();

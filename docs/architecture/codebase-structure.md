@@ -24,7 +24,8 @@ Verified layout of application source, edge functions, static config, and build 
 | `src/components/shared/` | Shared cross-page wrapper (`ErrorBoundary.tsx`) | Browser |
 | `src/components/entryPages/<Page>/` | Page-isolated `{layout, sections, ui, entryPopup.tsx, page.config.tsx}` per entry page | Browser + Shared Pure Config |
 | `src/components/trgpages/<Page>/` | Page-isolated `{sections, ui, trgPopup.tsx, backgroundResolver.ts, page.config.tsx}` per target page | Browser + Shared Pure Config |
-| `scripts/` | Build/dev tooling scripts (`sync-pages.ts` manifest codegen) and standalone `manageApp.test.ts` sandbox suite | Node.js Dev / Test |
+| `scripts/` | Build/dev tooling scripts (`sync-pages.ts` manifest codegen) and standalone `manageApp.test.ts` + `adminApp.test.ts` sandbox suites | Node.js Dev / Test |
+| `admin/` | Standalone zero-coupling Admin Control Panel (`index.html`, `styles.css`, `app.js`) served at `/admin` in Vite dev and excluded from `dist/` | Browser / Standalone |
 | `manage/` | Dev-only (`NODE_ENV !== 'production'`) browser Page Manager (`index.html`, `app.js`, `zip.js`, `schema/`, `docs/`) — strictly isolated from `src/`, `server.ts`, `functions/`, `dist/`, `.wrangler/`, and exported ZIPs | Browser Dev Only |
 | `functions/api/` | `[[path]].ts` catch-all `/api/*` route handler, `edgeDbAdapter.ts` (`D1` / `Neon`), and `kvStateStore.ts` (`APP_STATE_KV`) | Cloudflare Workers |
 | `server.ts` | Express 4 HTTP adapter, `resolveNodePersistence()` multi-DB wiring, dev Vite middleware host, and production `dist/` static server | Node.js `>=22.12.0` |

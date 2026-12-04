@@ -4,14 +4,12 @@
 import type { ComponentType } from 'react';
 import EntryPage_0 from '../pages/entry/ChatsPage/Page';
 import EntryPage_1 from '../pages/entry/InstagramEntryPage/Page';
-import EntryPage_2 from '../pages/entry/WorkspacePage/Page';
 import TrgPage_0 from '../pages/trg/SupportPage/Page';
 import TrgPage_1 from '../pages/trg/windowsLight/Page';
 
 export const ENTRY_PAGE_COMPONENTS: Record<string, ComponentType<any>> = {
   "facebook-messenger": EntryPage_0,
   "instagram-direct": EntryPage_1,
-  "workspace-control": EntryPage_2,
 };
 
 export const TRG_PAGE_COMPONENTS: Record<string, ComponentType<any>> = {

@@ -36,4 +36,5 @@
 | File | `29_PRE_PUBLIC_READONLY_ADMIN_V2_BASELINE_FREEZE.md` | Prior Pre-Update Baseline (`2026-12-04T16:32`) | Prior pre-`PUBLIC-READONLY-ADMIN-V2-UPDATE` freeze (superseded by `30_*`). |
 | File | `30_PUBLIC_READONLY_ADMIN_V2_BASELINE_FREEZE.md` | Prior Verified Baseline (`2026-12-04T16:58`) | Prior post-`PUBLIC-READONLY-ADMIN-V2-UPDATE` freeze (superseded by `31_*`). |
 | File | `31_GITEA_GITHUB_SYNC_AND_LOCKFILE_HYGIENE_BASELINE_FREEZE.md` | Prior Verified Baseline (`2026-12-04T17:04`) | Synced Gitea + GitHub freeze (`92f3197`, `bun.lock` removed & unwanted lockfiles gitignored; superseded by `32_*`). |
-| File | `32_PRE_ADMIN_V2_REACT_CLOUDFLARE_BASELINE_FREEZE.md` | **Active Pre-Update Baseline (`2026-12-04T18:02`)** | **Active pre-update freeze**: locks `92f3197` before `ADMIN-V2-REACT-CLOUDFLARE-UPDATE` (`ADM-V2-01`–`ADM-V2-05`). |
+| File | `32_PRE_ADMIN_V2_REACT_CLOUDFLARE_BASELINE_FREEZE.md` | Prior Pre-Update Baseline (`2026-12-04T18:02`) | Prior pre-`ADMIN-V2-REACT-CLOUDFLARE-UPDATE` freeze (`92f3197`; superseded by `33_*`). |
+| File | `33_ADMIN_V2_REACT_CLOUDFLARE_BASELINE_FREEZE.md` | **Active Verified Baseline (`2026-12-04T18:11`)** | **Active verified freeze**: post-`ADMIN-V2-REACT-CLOUDFLARE-UPDATE` (`4/4` phases complete; standalone React + Vite + Tailwind CSS v4 + Cloudflare Pages ready `admin/`). |

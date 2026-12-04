@@ -8,3 +8,9 @@ coverage/
 !.env.example
 .wrangler/
 .dev.vars
+
+# Unwanted / non-npm lockfiles
+bun.lock
+bun.lockb
+yarn.lock
+pnpm-lock.yaml

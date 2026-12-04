@@ -10,5 +10,9 @@
 | File | `app.js` | Dev-only manifest inspector, flat config editor (array/number/boolean/string safe), and ZIP import/export controller. |
 | File | `zip.js` | Browser-side uncompressed ZIP archive reader/writer for page packages. |
 | File | `styles.css` | Stylesheet for `/manage/` UI. |
+| File | `wrangler.toml` | Cloudflare Pages config (`pages_build_output_dir = "."`) for direct or standalone-repo deployment. |
+| File | `_headers` | Cloudflare Pages security & cache headers. |
+| File | `package.json` | Standalone `npm run build` / `npm run deploy` scripts for separate-repo Cloudflare Pages builds. |
+| File | `CLOUDFLARE-DEPLOY.md` | Step-by-step guide to deploy `manage/` on Cloudflare Pages (monorepo or standalone repo). |
 | Dir | `schema/` | Frozen JSON Schemas and TypeScript Props contracts (`schema/MANIFEST.md`). |
 | Dir | `docs/` | Complete A–Z developer & AI agent guidelines (`docs/MANIFEST.md`). |

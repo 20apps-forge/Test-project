@@ -596,6 +596,37 @@ document.getElementById('pageFolderInput').addEventListener('change', async (e) 
   await installPageEntries(map);
 });
 
+window.loadPreviewFrame = function () {
+  const input = document.getElementById('previewUrlInput');
+  const frame = document.getElementById('previewFrame');
+  if (!frame || !input) return;
+  const raw = input.value.trim();
+  if (!raw) {
+    showToast('info', 'Enter an app URL (e.g. https://your-app.pages.dev/) to preview.');
+    return;
+  }
+  frame.src = raw;
+};
+
+function initPreviewFrame() {
+  const input = document.getElementById('previewUrlInput');
+  const frame = document.getElementById('previewFrame');
+  const desc = document.getElementById('previewDesc');
+  if (!input || !frame) return;
+  const isMountedUnderManage = window.location.pathname.startsWith('/manage');
+  if (isMountedUnderManage) {
+    input.value = '/';
+    frame.src = '/';
+  } else {
+    input.value = '';
+    frame.src = 'about:blank';
+    if (desc) {
+      desc.textContent = 'Standalone Cloudflare Pages mode — enter your deployed app URL to preview';
+    }
+  }
+}
+
+initPreviewFrame();
 renderAll();
 addLog('info', 'Page Manager initialized (offline-safe, zero-CDN, manage/ excluded on export).');
 void window.loadLiveDevRuntimeStatus();

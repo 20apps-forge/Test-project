@@ -87,10 +87,13 @@
 
       <div class="view" id="view-preview">
         <div class="page-header flex justify-between">
-          <div><div class="page-title">Live App Preview</div><div class="page-desc">Running from local dev server (<code>/</code>)</div></div>
-          <button class="btn btn-sm" onclick="document.getElementById('previewFrame').src='/'">⟳ Reload Preview</button>
+          <div><div class="page-title">Live App Preview</div><div class="page-desc" id="previewDesc">Enter app URL or run under local dev server (<code>/</code>)</div></div>
+          <div class="flex gap-8" style="align-items:center">
+            <input type="url" id="previewUrlInput" class="form-input" style="width:260px;padding:6px 10px" placeholder="https://your-app.pages.dev/" />
+            <button class="btn btn-sm" onclick="loadPreviewFrame()">⟳ Load Preview</button>
+          </div>
         </div>
-        <iframe id="previewFrame" class="preview-frame" src="/"></iframe>
+        <iframe id="previewFrame" class="preview-frame" src="about:blank"></iframe>
       </div>
 
       <div class="view" id="view-config">

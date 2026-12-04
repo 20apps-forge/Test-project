@@ -72,6 +72,7 @@ export interface CreateApiEngineOptions {
   forceSyncOnRead?: boolean;
   corsOrigin?: string;
   rateLimitMaxMutatingPerMinute?: number;
+  trustProxyHeaders?: boolean;
 }
 
 export interface ApiIncomingRequest {
@@ -242,14 +243,35 @@ async function readJsonBody(
   }
 }
 
-function extractClientIpKey(request: ApiIncomingRequest): string {
-  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp;
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
+const authTextEncoder = new TextEncoder();
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const aBytes = authTextEncoder.encode(a);
+  const bBytes = authTextEncoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
   }
+  return diff === 0;
+}
+
+function extractClientIpKey(
+  request: ApiIncomingRequest,
+  trustProxyHeaders: boolean
+): string {
+  if (trustProxyHeaders) {
+    const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+    if (cfIp) return cfIp;
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff) {
+      const first = xff.split(',')[0]?.trim();
+      if (first) return first;
+    }
+    return 'local';
+  }
+  const serverClientIp = request.headers.get('x-messenger-client-ip')?.trim();
+  if (serverClientIp) return serverClientIp;
   return 'local';
 }
 
@@ -274,6 +296,7 @@ export function createApiEngine(
 ): ApiEngine {
   const corsOrigin = options.corsOrigin?.trim() || '*';
   const expectedAuthToken = options.apiAuthToken?.trim() || '';
+  const trustProxyHeaders = Boolean(options.trustProxyHeaders);
   const maxMutatingPerMinute =
     typeof options.rateLimitMaxMutatingPerMinute === 'number' &&
     Number.isFinite(options.rateLimitMaxMutatingPerMinute) &&
@@ -284,7 +307,7 @@ export function createApiEngine(
 
   function isRateLimited(request: ApiIncomingRequest): boolean {
     const now = Date.now();
-    const key = extractClientIpKey(request);
+    const key = extractClientIpKey(request, trustProxyHeaders);
     const windowStart = now - RATE_LIMIT_WINDOW_MS;
     const recent = (mutatingTimestampsByIp.get(key) ?? []).filter(
       (ts) => ts > windowStart
@@ -832,21 +855,44 @@ export function createApiEngine(
 
       const prevSnapshot: WorkspaceTask = { ...task };
       const hadDetails = Object.prototype.hasOwnProperty.call(task, 'details');
+      const patchKeys = Object.keys(body);
 
-      if (Object.keys(body).length === 0) {
+      if (patchKeys.length === 0) {
         task.status = NEXT_STATUS[task.status];
       } else {
+        const ALLOWED_TASK_PATCH_KEYS = new Set([
+          'title',
+          'status',
+          'priority',
+          'details',
+        ]);
+        for (const key of patchKeys) {
+          if (!ALLOWED_TASK_PATCH_KEYS.has(key)) {
+            return respondError(
+              400,
+              `Unknown task patch field: "${key}"`,
+              'INVALID_TASK_PATCH'
+            );
+          }
+        }
+
+        let nextTitle: string | undefined;
+        let nextStatus: WorkspaceTaskStatus | undefined;
+        let nextPriority: WorkspaceTaskPriority | undefined;
+        let nextDetailsAction: 'keep' | 'set' | 'delete' = 'keep';
+        let nextDetailsValue = '';
+
         if (body.title !== undefined) {
-          const nextTitle =
+          const parsedTitle =
             typeof body.title === 'string' ? body.title.trim() : '';
-          if (!nextTitle || nextTitle.length > 200) {
+          if (!parsedTitle || parsedTitle.length > 200) {
             return respondError(
               400,
               'Task title must be between 1 and 200 characters',
               'INVALID_TASK_TITLE'
             );
           }
-          task.title = nextTitle;
+          nextTitle = parsedTitle;
         }
         if (body.status !== undefined) {
           if (
@@ -859,7 +905,7 @@ export function createApiEngine(
               'INVALID_TASK_STATUS'
             );
           }
-          task.status = body.status as WorkspaceTaskStatus;
+          nextStatus = body.status as WorkspaceTaskStatus;
         }
         if (body.priority !== undefined) {
           if (
@@ -872,11 +918,11 @@ export function createApiEngine(
               'INVALID_TASK_PRIORITY'
             );
           }
-          task.priority = body.priority as WorkspaceTaskPriority;
+          nextPriority = body.priority as WorkspaceTaskPriority;
         }
         if (body.details !== undefined) {
           if (body.details === null) {
-            delete task.details;
+            nextDetailsAction = 'delete';
           } else if (typeof body.details === 'string') {
             const trimmedDetails = body.details.trim();
             if (trimmedDetails.length > 2000) {
@@ -887,9 +933,10 @@ export function createApiEngine(
               );
             }
             if (trimmedDetails.length > 0) {
-              task.details = trimmedDetails;
+              nextDetailsAction = 'set';
+              nextDetailsValue = trimmedDetails;
             } else {
-              delete task.details;
+              nextDetailsAction = 'delete';
             }
           } else {
             return respondError(
@@ -898,6 +945,22 @@ export function createApiEngine(
               'INVALID_TASK_DETAILS'
             );
           }
+        }
+
+        // Apply staged mutations atomically only after ALL fields pass validation
+        if (nextTitle !== undefined) {
+          task.title = nextTitle;
+        }
+        if (nextStatus !== undefined) {
+          task.status = nextStatus;
+        }
+        if (nextPriority !== undefined) {
+          task.priority = nextPriority;
+        }
+        if (nextDetailsAction === 'set') {
+          task.details = nextDetailsValue;
+        } else if (nextDetailsAction === 'delete') {
+          delete task.details;
         }
       }
 
@@ -942,7 +1005,7 @@ export function createApiEngine(
         let storageHealthy = true;
         if (persistence?.ping) {
           try {
-            storageHealthy = await persistence.ping();
+            storageHealthy = await withMutationLock(() => persistence.ping!());
           } catch {
             storageHealthy = false;
           }
@@ -976,7 +1039,7 @@ export function createApiEngine(
       const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
       if (expectedAuthToken && (isMutatingRequest || options.requireAuthForReads)) {
         const provided = extractProvidedAuthToken(request);
-        if (!provided || provided !== expectedAuthToken) {
+        if (!provided || !timingSafeStringEqual(provided, expectedAuthToken)) {
           return respondError(
             401,
             isMutatingRequest
@@ -996,6 +1059,14 @@ export function createApiEngine(
         }
         return await withMutationLock(() =>
           executeBusinessRoute(request, method, pathname, true)
+        );
+      }
+      if (
+        persistence &&
+        (!hasHydratedFromPersistence || Boolean(options.forceSyncOnRead))
+      ) {
+        return await withMutationLock(() =>
+          executeBusinessRoute(request, method, pathname, false)
         );
       }
       return await executeBusinessRoute(request, method, pathname, false);

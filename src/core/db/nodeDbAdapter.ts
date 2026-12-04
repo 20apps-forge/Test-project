@@ -194,9 +194,12 @@ export function createPgPoolConnector(
     async exec(rawSql: string) {
       const upper = rawSql.trim().toUpperCase();
       if (upper === 'BEGIN' || upper === 'BEGIN IMMEDIATE') {
-        if (!txClient) {
-          txClient = await getPool().connect();
+        if (txClient) {
+          throw new Error(
+            'Nested transaction is not supported on postgresql-pool connector.'
+          );
         }
+        txClient = await getPool().connect();
         try {
           await txClient.query('BEGIN');
         } catch (err) {
@@ -288,6 +291,11 @@ export function createNodeNeonHttpConnector(
     async exec(rawSql: string) {
       const upper = rawSql.trim().toUpperCase();
       if (upper === 'BEGIN' || upper === 'BEGIN IMMEDIATE') {
+        if (inTransaction) {
+          throw new Error(
+            'Nested transaction is not supported on neon-http connector.'
+          );
+        }
         inTransaction = true;
         pendingTxQueries = [];
         return { success: true };

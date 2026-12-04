@@ -177,6 +177,11 @@ export function createNeonHttpConnector(
     async exec(rawSql: string) {
       const upper = rawSql.trim().toUpperCase();
       if (upper === 'BEGIN' || upper === 'BEGIN IMMEDIATE') {
+        if (inTransaction) {
+          throw new Error(
+            'Nested transaction is not supported on edge neon-http connector.'
+          );
+        }
         inTransaction = true;
         pendingTxQueries = [];
         return { success: true };

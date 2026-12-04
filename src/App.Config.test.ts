@@ -312,3 +312,31 @@ test('validateAppConfigPatch validates nested pages patches and rejects invalid 
     false
   );
 });
+
+test('Phase 01 (PROD-08): validateAppConfigPatch rejects unknown nested keys inside site, routing, popup, and profiles', () => {
+  const badSite = validateAppConfigPatch({
+    site: { appName: 'Messenger', unknownSiteField: 123 },
+  });
+  assert.equal(badSite.ok, false);
+
+  const badRouting = validateAppConfigPatch({
+    routing: { defaultView: 'chats', autoRoutingDelayMs: 1000 },
+  });
+  assert.equal(badRouting.ok, false);
+
+  const badPopup = validateAppConfigPatch({
+    popup: { enabled: true, bogusFlag: false },
+  });
+  assert.equal(badPopup.ok, false);
+
+  const badProfiles = validateAppConfigPatch({
+    profiles: { defaultMode: 'auto', extraKey: 'x' },
+  });
+  assert.equal(badProfiles.ok, false);
+
+  const protoNested = validateAppConfigPatch(
+    JSON.parse('{"routing":{"__proto__":{"polluted":true}}}')
+  );
+  assert.equal(protoNested.ok, false);
+});
+

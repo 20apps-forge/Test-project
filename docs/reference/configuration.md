@@ -19,7 +19,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `activeEntryPageId` | `'facebook-messenger' \| 'instagram-direct'` | `'facebook-messenger'` | `isProviderEntryPageId()`. |
 | `activeTrgPageId` | `'support-help' \| 'support-privacy' \| 'support-account' \| 'windows-light'` | `'windows-light'` | `isTrgRouteId()`. |
 | `triggerTargetMap` | `Record<string, TrgRouteId>` | `{ 'privacy-support': 'support-privacy', 'account-help': 'support-account', 'instagram-support': 'support-help', manual: 'windows-light' }` | Plain object; non-empty keys; forbids `__proto__`, `constructor`, `prototype`; values must pass `isTrgRouteId()`. |
-| `allowUrlOverride` | `boolean` | `true` | Must be boolean. Controls `?entry=...&trg=...&view=...` reading at boot. |
+| `allowUrlOverride` | `boolean` | `true` | Must be boolean. Controls `?view=...&entry=...&trg=...&chat=...` boot reading plus live `replaceState`/`popstate` URL synchronization (deferred until initial `/api/config` hydration finishes). |
 | `autoTrgRouting` | `boolean` | `false` | Must be boolean. Enables one-shot automatic transition from `chats` to `activeTrgPageId`. |
 | `autoTrgRoutingDelayMs` | `number` | `5000` | Finite number in `0..120000` (truncated via `Math.trunc`). |
 
@@ -27,7 +27,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `enabled` | `boolean` | `true` | Boolean. Disables popup UI and routes triggers directly when `false`. |
-| `autoShowOnEntry` | `boolean` | `true` | Boolean. Enables timed `ChatsEntryPopup` on `ChatsPage` mount. |
+| `autoShowOnEntry` | `boolean` | `true` | Boolean. Enables timed entry popup on both `ChatsPage` (`ChatsEntryPopup`) and `InstagramEntryPage` mount. |
 | `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). |
 | `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string. |
 | `showTargetSelector` | `boolean` | `true` | Boolean. Shows target `<select>` inside global `EntryPopup`. |
@@ -38,19 +38,20 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | :--- | :--- | :--- | :--- |
 | `defaultMode` | `'default' \| 'auto' \| 'builtin'` | `'auto'` | Validated enum. |
 | `defaultScope` | `'direct' \| 'all'` | `'all'` | Validated enum. |
-| `randomizeOnReload` | `boolean` | `true` | Boolean. Triggers fresh randomization on every page load. |
-| `apiTimeoutMs` | `number` | `3000` | Finite number in `500..15000` (truncated via `Math.trunc`). |
+| `randomizeOnReload` | `boolean` | `true` | Boolean. Triggers fresh randomization on page load when no custom server profile batch is persisted. |
+| `apiTimeoutMs` | `number` | `3000` | Finite number in `500..60000` (truncated via `Math.trunc`). |
 
-### `pages` (`AppPagesConfig` — Linked Per-Page `page.config.tsx` Modules)
-| Page ID Key | Source `page.config.tsx` | Validated Sections |
+### `pages` (`AppPagesConfig` — Built-in & Dynamically Installed `PAGE_MANIFESTS` Packages)
+| Page ID Key | Source (`page.manifest.json` + `page.config.tsx`) | Validated Sections |
 | :--- | :--- | :--- |
-| `'facebook-messenger'` | `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `composer`, `infoPanel` (non-empty trimmed strings) |
-| `'instagram-direct'` | `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup`, `inbox`, `thread` (non-empty trimmed strings) |
-| `'workspace-control'` | `src/components/entryPages/WorkspacePage/page.config.tsx` | `entryPopup`, `header`, `sections` (non-empty trimmed strings) |
-| `'support-center'` | `src/components/trgpages/SupportPage/page.config.tsx` | `trgPopups` (`support-notice`, `ticket-confirm`), `header`, `overview`, `form` (non-empty trimmed strings) |
-| `'windows-light-page'` | `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup`, `mainDialogPopup`, `floatingCardNotice`, `bottomBarNotice`, `emptyState` (non-empty trimmed strings) |
+| `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `composer`, `infoPanel` (non-empty trimmed strings) |
+| `'instagram-direct'` | `src/pages/entry/InstagramEntryPage/page.manifest.json` & `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup`, `inbox`, `thread` (non-empty trimmed strings) |
+| `'workspace-control'` | `src/pages/entry/WorkspacePage/page.manifest.json` & `src/components/entryPages/WorkspacePage/page.config.tsx` | `entryPopup`, `header`, `sections` (non-empty trimmed strings) |
+| `'support-center'` | `src/pages/trg/SupportPage/page.manifest.json` & `src/components/trgpages/SupportPage/page.config.tsx` | `trgPopups` (`support-notice`, `ticket-confirm`), `header`, `overview`, `form` (non-empty trimmed strings) |
+| `'windows-light-page'` | `src/pages/trg/windowsLight/page.manifest.json` & `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup`, `mainDialogPopup`, `floatingCardNotice`, `bottomBarNotice`, `emptyState` (non-empty trimmed strings) |
+| *Installed packages* | `src/pages/{entry,trg}/<Folder>/page.manifest.json` (synced via `npm run pages:sync` into `PAGE_MANIFESTS`) | Dynamically validated against each manifest's `config` shape via `validateConfigPatchAgainstShape()` & `resolveConfigFromShape()` |
 
-All `pages[pageId]` patches strictly reject unknown page IDs, `__proto__`/`constructor`/`prototype` keys, non-object sections, unknown fields, and blank strings (`400 INVALID_APP_CONFIG`), while resolving partial updates cleanly via each page's `resolve*PageConfig()`.
+All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly reject unknown keys, `__proto__`/`constructor`/`prototype` keys, non-object sections, and blank strings (`400 INVALID_APP_CONFIG`), while resolving valid partial updates cleanly.
 
 ---
 
@@ -59,8 +60,18 @@ All `pages[pageId]` patches strictly reject unknown page IDs, `__proto__`/`const
 | Variable | File / Reader | Default | Purpose |
 | :--- | :--- | :--- | :--- |
 | `PORT` | `.env.example`, `server.ts` | `3000` | Port bound by Node/Express server (`0.0.0.0`). Not used on Cloudflare Pages. |
-| `NODE_ENV` | `package.json` (`start`), `server.ts` | `undefined` (dev) | When `'production'`, skips `vite.middlewares` and serves static `dist/` + SPA fallback. |
+| `NODE_ENV` | `package.json` (`start`), `server.ts` | `undefined` (dev) | When `'production'`, skips `vite.middlewares`, disables dev `/manage/`, and serves static `dist/` + SPA fallback. |
 | `DISABLE_HMR` | `vite.config.ts` | `'true'` in AI Studio | When `'true'`, disables Vite HMR and file watching (`watch: null`). |
+| `TRUST_PROXY` | `server.ts` | `false` | Opt-in Express `trust proxy` setting (`true`/`1`/hop count) when deployed behind a trusted reverse proxy. |
+| `DB_DRIVER` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `'auto'` | Selects Node persistence backend: `auto`, `memory`, `sqlite`, `postgresql`, or `neon`. |
+| `SQLITE_PATH` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Filesystem path for built-in `node:sqlite` database (e.g. `./data/messenger.sqlite`). |
+| `DATABASE_URL` | `.env.example`, `nodeDbAdapter.ts`, `functions/api/[[path]].ts` | `undefined` | PostgreSQL or Neon connection string (`postgres://` / `postgresql://`) used on Node or Cloudflare Edge. |
+| `PG_SSL` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Controls TLS for `pg` pools (`'require'`/`'true'` enables SSL; `'false'`/`'disable'` disables SSL). |
+| `API_AUTH_TOKEN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `undefined` | Optional shared secret required via `Authorization: Bearer <token>` or `X-API-Key` on mutating API calls (constant-time verified). |
+| `REQUIRE_AUTH_FOR_READS` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'` (and `API_AUTH_TOKEN` is set), also requires auth on `GET` endpoints (except `/api/health`). |
+| `FORCE_SYNC_ON_READ` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'`, reloads persisted state before `GET` reads for multi-isolate / multi-instance freshness. |
+| `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` | Sets `Access-Control-Allow-Origin` on `/api/*` responses. |
+| `RATE_LIMIT_MAX_MUTATING_PER_MIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'120'` | Max mutating API requests per client IP per 60-second sliding window (`429 RATE_LIMITED`). |
 
 ---
 
@@ -68,7 +79,7 @@ All `pages[pageId]` patches strictly reject unknown page IDs, `__proto__`/`const
 
 - **`wrangler.toml`:** `name = "messenger-clone"`, `compatibility_date = "2026-11-29"`, `pages_build_output_dir = "dist"`.
 - **`public/_routes.json`:** `version: 1`, `include: ["/api/*"]`, `exclude: []`.
-- **`public/_headers`:** Sets `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on `/*`; `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`; `Cache-Control: public, max-age=86400` on `/src/globalAsset/*`; `Cache-Control: no-store` on `/api/*`.
+- **`public/_headers`:** Sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` on `/*`; `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`; `Cache-Control: public, max-age=86400` on `/src/globalAsset/*` and `/src/pages/*`; `Cache-Control: no-store` on `/api/*`.
 - **`.nvmrc` & `.node-version`:** `22` (matches `engines.node: ">=22.12.0"`).
 - **`tsconfig.json`:** Target `ES2022`, `module: "ESNext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `@/*` path alias to repo root, `exclude: ["dist", "functions", ".wrangler"]`.
 - **`functions/tsconfig.json`:** Target `ES2022`, `lib: ["ES2022"]`, `jsx: "react-jsx"`, `types: ["@cloudflare/workers-types"]`, `strict: true`, excludes `./**/*.test.ts`.

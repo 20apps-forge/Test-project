@@ -489,11 +489,52 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     }
   }
 
+  const ALLOWED_SITE_KEYS = new Set(['appName', 'defaultChatId']);
+  const ALLOWED_ROUTING_KEYS = new Set([
+    'defaultView',
+    'activeEntryPageId',
+    'activeTrgPageId',
+    'triggerTargetMap',
+    'allowUrlOverride',
+    'autoTrgRouting',
+    'autoTrgRoutingDelayMs',
+  ]);
+  const ALLOWED_POPUP_KEYS = new Set([
+    'enabled',
+    'autoShowOnEntry',
+    'autoShowDelayMs',
+    'continueLabel',
+    'showTargetSelector',
+    'showWorkspaceShortcut',
+  ]);
+  const ALLOWED_PROFILES_KEYS = new Set([
+    'defaultMode',
+    'defaultScope',
+    'randomizeOnReload',
+    'apiTimeoutMs',
+  ]);
+
+  const findUnknownKey = (
+    obj: Record<string, unknown>,
+    allowed: Set<string>
+  ): string | null => {
+    for (const key of Object.keys(obj)) {
+      if (FORBIDDEN_MAP_KEYS.has(key) || !allowed.has(key)) {
+        return key;
+      }
+    }
+    return null;
+  };
+
   const patch: PartialGlobalAppConfig = {};
 
   if (input.site !== undefined) {
     if (!isPlainObject(input.site)) {
       return { ok: false, error: 'site must be an object.' };
+    }
+    const unknownSiteKey = findUnknownKey(input.site, ALLOWED_SITE_KEYS);
+    if (unknownSiteKey) {
+      return { ok: false, error: `Unknown site field "${unknownSiteKey}".` };
     }
     const sitePatch: Partial<SiteConfig> = {};
     if (input.site.appName !== undefined) {
@@ -518,6 +559,13 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
   if (input.routing !== undefined) {
     if (!isPlainObject(input.routing)) {
       return { ok: false, error: 'routing must be an object.' };
+    }
+    const unknownRoutingKey = findUnknownKey(input.routing, ALLOWED_ROUTING_KEYS);
+    if (unknownRoutingKey) {
+      return {
+        ok: false,
+        error: `Unknown routing field "${unknownRoutingKey}".`,
+      };
     }
     const routingPatch: PartialGlobalAppConfig['routing'] = {};
     if (input.routing.defaultView !== undefined) {
@@ -600,6 +648,10 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     if (!isPlainObject(input.popup)) {
       return { ok: false, error: 'popup must be an object.' };
     }
+    const unknownPopupKey = findUnknownKey(input.popup, ALLOWED_POPUP_KEYS);
+    if (unknownPopupKey) {
+      return { ok: false, error: `Unknown popup field "${unknownPopupKey}".` };
+    }
     const popupPatch: Partial<PopupConfig> = {};
     if (input.popup.enabled !== undefined) {
       if (typeof input.popup.enabled !== 'boolean') {
@@ -654,6 +706,16 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
   if (input.profiles !== undefined) {
     if (!isPlainObject(input.profiles)) {
       return { ok: false, error: 'profiles must be an object.' };
+    }
+    const unknownProfilesKey = findUnknownKey(
+      input.profiles,
+      ALLOWED_PROFILES_KEYS
+    );
+    if (unknownProfilesKey) {
+      return {
+        ok: false,
+        error: `Unknown profiles field "${unknownProfilesKey}".`,
+      };
     }
     const profilesPatch: Partial<ProfileDefaultsConfig> = {};
     if (input.profiles.defaultMode !== undefined) {

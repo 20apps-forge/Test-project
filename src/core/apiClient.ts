@@ -14,7 +14,7 @@ export type WorkspaceTaskPriority = WorkspaceTask['priority'];
 
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; code: string };
+  | { ok: false; error: string; code: string; status?: number };
 
 const DEFAULT_TIMEOUT_MS = 8000;
 let activeTimeoutMs = DEFAULT_TIMEOUT_MS;
@@ -52,6 +52,8 @@ async function requestJson<T>(
   const timer = setTimeout(() => controller.abort(), activeTimeoutMs);
 
   try {
+    const contentTypeHeaders: Record<string, string> =
+      options.body !== undefined ? { 'Content-Type': 'application/json' } : {};
     const authHeaders: Record<string, string> = activeAuthToken
       ? { Authorization: `Bearer ${activeAuthToken}` }
       : {};
@@ -59,7 +61,7 @@ async function requestJson<T>(
       ...options,
       signal: controller.signal,
       headers: {
-        'Content-Type': 'application/json',
+        ...contentTypeHeaders,
         ...authHeaders,
         ...(options.headers ?? {}),
       },
@@ -73,6 +75,7 @@ async function requestJson<T>(
         ok: false,
         error: payload?.error ?? `Request failed with status ${response.status}`,
         code: payload?.code ?? 'HTTP_ERROR',
+        status: response.status,
       };
     }
 

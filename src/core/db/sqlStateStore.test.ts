@@ -645,3 +645,120 @@ test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP
   }
 });
 
+test('Phase 01 (PROD-02): PATCH /api/workspace/tasks/:id validates atomically without partial mutation and rejects unknown keys', async () => {
+  const engine = createApiEngine({ runtimeLabel: 'express-node' });
+
+  const initialRes = await engine.handleRequest(
+    new Request('http://localhost/api/workspace/tasks')
+  );
+  const initialData = (await initialRes.json()) as {
+    tasks: Array<{ id: number; title: string; status: string; priority: string }>;
+  };
+  const target = initialData.tasks[0];
+  assert.ok(target);
+
+  // Valid title + invalid status -> must return 400 AND leave task.title completely untouched
+  const badStatusRes = await engine.handleRequest(
+    new Request(`http://localhost/api/workspace/tasks/${target.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Should Not Persist', status: 'bogus_status' }),
+    })
+  );
+  assert.equal(badStatusRes.status, 400);
+  const badStatusBody = (await badStatusRes.json()) as { code: string };
+  assert.equal(badStatusBody.code, 'INVALID_TASK_STATUS');
+
+  // Verify zero partial mutation occurred in memory
+  const afterBadRes = await engine.handleRequest(
+    new Request('http://localhost/api/workspace/tasks')
+  );
+  const afterBadData = (await afterBadRes.json()) as {
+    tasks: Array<{ id: number; title: string; status: string }>;
+  };
+  const unchanged = afterBadData.tasks.find((t) => t.id === target.id);
+  assert.equal(unchanged?.title, target.title);
+  assert.equal(unchanged?.status, target.status);
+
+  // Unknown key -> must return 400 INVALID_TASK_PATCH
+  const unknownKeyRes = await engine.handleRequest(
+    new Request(`http://localhost/api/workspace/tasks/${target.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Valid Title', unknownField: true }),
+    })
+  );
+  assert.equal(unknownKeyRes.status, 400);
+  const unknownKeyBody = (await unknownKeyRes.json()) as { code: string };
+  assert.equal(unknownKeyBody.code, 'INVALID_TASK_PATCH');
+});
+
+test('Phase 01 (PROD-03 & PROD-06): deleting all workspace tasks persists empty list across reload and rejects nested transactions', async () => {
+  const db = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const store = createSqlStateStore(db, { dialect: 'sqlite' });
+
+  try {
+    const engine1 = createApiEngine({
+      runtimeLabel: 'express-node',
+      storageLabel: 'sqlite',
+      persistence: store,
+    });
+
+    const listRes = await engine1.handleRequest(
+      new Request('http://localhost/api/workspace/tasks')
+    );
+    const { tasks: seeded } = (await listRes.json()) as {
+      tasks: Array<{ id: number }>;
+    };
+    assert.ok(seeded.length > 0);
+
+    // Delete EVERY task
+    for (const t of seeded) {
+      const delRes = await engine1.handleRequest(
+        new Request(`http://localhost/api/workspace/tasks/${t.id}`, {
+          method: 'DELETE',
+        })
+      );
+      assert.equal(delRes.status, 200);
+    }
+
+    // Boot a brand-new engine against the SAME SQLite database -> tasks MUST remain []
+    const engine2 = createApiEngine({
+      runtimeLabel: 'express-node',
+      storageLabel: 'sqlite',
+      persistence: store,
+      forceSyncOnRead: true,
+    });
+    const afterReloadRes = await engine2.handleRequest(
+      new Request('http://localhost/api/workspace/tasks')
+    );
+    assert.equal(afterReloadRes.status, 200);
+    const afterReloadData = (await afterReloadRes.json()) as {
+      tasks: Array<{ id: number }>;
+    };
+    assert.deepEqual(afterReloadData.tasks, []);
+
+    // Verify nested BEGIN is rejected explicitly on Neon HTTP connector (PROD-06)
+    const mockNeon: NodeNeonHttpQueryFn = {
+      async query() {
+        return { rows: [] };
+      },
+    };
+    const neonConn = createNodeNeonHttpConnector(
+      'postgresql://user:pass@localhost/neondb',
+      mockNeon
+    );
+    await neonConn.exec('BEGIN');
+    await assert.rejects(
+      async () => {
+        await neonConn.exec('BEGIN');
+      },
+      /Nested transaction is not supported/
+    );
+    await neonConn.exec('ROLLBACK');
+  } finally {
+    await db.dispose();
+  }
+});
+
+

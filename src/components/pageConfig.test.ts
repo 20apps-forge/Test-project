@@ -75,6 +75,15 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
   assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.pageId, TRG_PAGE_IDS.windowsLight);
 
   assert.equal(CHATS_PAGE_CONFIG.entryPopup.brandTitle, 'facebook.');
+  assert.equal(/lorem ipsum/i.test(CHATS_PAGE_CONFIG.entryPopup.message), false);
+  const chatsManifest = INSTALLED_ENTRY_MANIFESTS.find(
+    (m) => m.pageId === ENTRY_PAGE_IDS.chats
+  );
+  assert.equal(
+    (chatsManifest?.config as { entryPopup?: { message?: string } } | undefined)
+      ?.entryPopup?.message,
+    CHATS_PAGE_CONFIG.entryPopup.message
+  );
   assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.brandTitle, 'Instagram');
   assert.equal(WORKSPACE_PAGE_CONFIG.entryPopup.brandTitle, 'Workspace');
   assert.deepEqual(SUPPORT_PAGE_CONFIG.trgPopups, SUPPORT_TRG_POPUPS);

@@ -18,6 +18,22 @@ export interface ChatInfoPanelProps {
   onCloseMobile?: () => void;
 }
 
+export function extractSafeHttpUrl(text: string | undefined): string | null {
+  if (!text) return null;
+  const match = text.match(/https?:\/\/[^\s<>'"]+/i);
+  if (!match) return null;
+  const candidate = match[0].replace(/[.,!?;:)\]]+$/, '');
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function ChatInfoPanel({
   activeChat,
   threadItems = [],
@@ -35,9 +51,12 @@ export function ChatInfoPanel({
   if (!activeChat) return null;
 
   const isMuted = Boolean(activeChat.isMuted);
-  const links = threadItems.filter(
-    (item) => item.text && item.text.includes('http')
-  );
+  const links = threadItems
+    .map((item) => ({ item, href: extractSafeHttpUrl(item.text) }))
+    .filter(
+      (entry): entry is { item: ThreadItem; href: string } =>
+        entry.href !== null
+    );
 
   const renderAccordionContent = (title: string) => {
     switch (title) {
@@ -70,35 +89,17 @@ export function ChatInfoPanel({
             {links.length === 0 ? (
               <span>{config.emptyMediaText}</span>
             ) : (
-              links.map((item) => {
-                let safeHref: string | null = null;
-                try {
-                  const parsed = new URL((item.text ?? '').trim());
-                  if (
-                    parsed.protocol === 'http:' ||
-                    parsed.protocol === 'https:'
-                  ) {
-                    safeHref = parsed.toString();
-                  }
-                } catch {
-                  safeHref = null;
-                }
-                return safeHref ? (
-                  <a
-                    key={item.id}
-                    href={safeHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="truncate text-blue-600 hover:underline"
-                  >
-                    {item.text}
-                  </a>
-                ) : (
-                  <span key={item.id} className="truncate text-blue-600">
-                    {item.text}
-                  </span>
-                );
-              })
+              links.map(({ item, href }) => (
+                <a
+                  key={item.id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="truncate text-blue-600 hover:underline"
+                >
+                  {href}
+                </a>
+              ))
             )}
           </div>
         );

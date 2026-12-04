@@ -42,7 +42,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       "pageId": "facebook-messenger",
       "entryPopup": {
         "brandTitle": "facebook.",
-        "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
         "acceptLabel": "Accept",
         "ignoreLabel": "Ignore",
         "closeAriaLabel": "Close popup"
@@ -324,7 +324,7 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
       "pageId": "facebook-messenger",
       "entryPopup": {
         "brandTitle": "facebook.",
-        "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
         "acceptLabel": "Accept",
         "ignoreLabel": "Ignore",
         "closeAriaLabel": "Close popup"
@@ -582,7 +582,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     "pageId": "facebook-messenger",
     "entryPopup": {
       "brandTitle": "facebook.",
-      "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+      "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics or log a follow-up task, or ignore to keep chatting.",
       "acceptLabel": "Accept",
       "ignoreLabel": "Ignore",
       "closeAriaLabel": "Close popup"

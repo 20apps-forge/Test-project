@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   AppConfigView,
   ENTRY_PAGE_IDS,
@@ -178,30 +178,27 @@ export default function App() {
   } | null>(null);
   const [isUpdatingProfiles, setIsUpdatingProfiles] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [hasHydratedConfig, setHasHydratedConfig] = useState(false);
+  const initialUrlOverridesRef = useRef<UrlRoutingOverrides>(
+    readUrlRoutingOverrides(true)
+  );
+  const hydrateReqIdRef = useRef(0);
   const profileReqIdRef = useRef(0);
   const hasAutoRoutedRef = useRef(false);
   const chatsRef = useRef(state.chats);
   chatsRef.current = state.chats;
 
-  useEffect(() => {
-    try {
-      const savedToken = window.sessionStorage.getItem('messenger_api_auth_token');
-      if (savedToken) {
-        setApiAuthToken(savedToken);
-      }
-    } catch {
-      // Ignore storage access errors in restricted environments
-    }
-    let cancelled = false;
+  const refreshFromApi = useCallback(async (isInitialBoot = false) => {
+    const reqId = ++hydrateReqIdRef.current;
 
-    async function hydrateFromApi() {
+    try {
       const [chatsRes, tasksRes, configRes, healthRes] = await Promise.all([
         fetchChats(),
         fetchWorkspaceTasks(),
         fetchAppConfig(),
         fetchApiHealth(),
       ]);
-      if (cancelled) return;
+      if (reqId !== hydrateReqIdRef.current) return;
 
       if (healthRes.ok) {
         setRuntimeHealth(healthRes.data);
@@ -209,45 +206,56 @@ export default function App() {
         setRuntimeHealth(null);
       }
 
+      const firstHydrationError = !configRes.ok
+        ? configRes.error
+        : !chatsRes.ok
+          ? chatsRes.error
+          : !tasksRes.ok
+            ? tasksRes.error
+            : null;
+      dispatch({ type: 'SET_ERROR_BANNER', message: firstHydrationError });
+
       const hydratedConfig = configRes.ok
         ? resolveGlobalAppConfig(configRes.data.config, GLOBAL_APP_CONFIG)
         : resolveGlobalAppConfig(GLOBAL_APP_CONFIG);
 
       setApiClientTimeoutMs(hydratedConfig.profiles.apiTimeoutMs);
 
+      const hydratedChats =
+        chatsRes.ok && chatsRes.data.chats.length > 0
+          ? chatsRes.data.chats
+          : chatsRef.current;
+
       if (configRes.ok) {
         setAppConfig(hydratedConfig);
-        const urlOverrides = readUrlRoutingOverrides(
-          hydratedConfig.routing.allowUrlOverride
-        );
-        if (
-          !urlOverrides.entry &&
-          hydratedConfig.routing.activeEntryPageId !==
-            GLOBAL_APP_CONFIG.routing.activeEntryPageId
-        ) {
-          dispatch({
-            type: 'SET_ENTRY_PAGE',
-            entryPageId: hydratedConfig.routing.activeEntryPageId,
-          });
-        }
-        if (
-          !urlOverrides.trg &&
-          hydratedConfig.routing.activeTrgPageId !==
-            GLOBAL_APP_CONFIG.routing.activeTrgPageId
-        ) {
-          dispatch({
-            type: 'SET_TRG_PAGE',
-            trgPageId: hydratedConfig.routing.activeTrgPageId,
-          });
-        }
-        if (
-          !urlOverrides.view &&
-          hydratedConfig.routing.defaultView !==
-            GLOBAL_APP_CONFIG.routing.defaultView
-        ) {
+        if (isInitialBoot) {
+          const urlOverrides = hydratedConfig.routing.allowUrlOverride
+            ? initialUrlOverridesRef.current
+            : {};
+          if (!urlOverrides.entry) {
+            dispatch({
+              type: 'SET_ENTRY_PAGE',
+              entryPageId: hydratedConfig.routing.activeEntryPageId,
+            });
+          }
+          if (!urlOverrides.trg) {
+            dispatch({
+              type: 'SET_TRG_PAGE',
+              trgPageId: hydratedConfig.routing.activeTrgPageId,
+            });
+          }
+          if (
+            !urlOverrides.chat &&
+            hydratedChats.some((c) => c.id === hydratedConfig.site.defaultChatId)
+          ) {
+            dispatch({
+              type: 'SELECT_CHAT',
+              chatId: hydratedConfig.site.defaultChatId,
+            });
+          }
           dispatch({
             type: 'SET_VIEW',
-            view: hydratedConfig.routing.defaultView,
+            view: urlOverrides.view ?? hydratedConfig.routing.defaultView,
           });
         }
       }
@@ -269,7 +277,8 @@ export default function App() {
 
       if (
         !hydratedConfig.profiles.randomizeOnReload ||
-        hasPersistedServerProfiles
+        hasPersistedServerProfiles ||
+        !isInitialBoot
       ) {
         if (chatsRes.ok && chatsRes.data.chats.length > 0) {
           dispatch({ type: 'SET_CHATS', chats: chatsRes.data.chats });
@@ -291,7 +300,7 @@ export default function App() {
         serverConfig && serverConfig.mode !== 'default'
           ? serverConfig.scope
           : hydratedConfig.profiles.defaultScope;
-      const reqId = ++profileReqIdRef.current;
+      const profileReqId = ++profileReqIdRef.current;
       const reloadSeed = createRandomSeed(serverConfig?.seed);
 
       const profileRes = await applyChatProfiles({
@@ -300,7 +309,12 @@ export default function App() {
         seed: reloadSeed,
       });
 
-      if (cancelled || reqId !== profileReqIdRef.current) return;
+      if (
+        reqId !== hydrateReqIdRef.current ||
+        profileReqId !== profileReqIdRef.current
+      ) {
+        return;
+      }
 
       if (profileRes.ok && profileRes.data.chats.length > 0) {
         dispatch({ type: 'SET_CHATS', chats: profileRes.data.chats });
@@ -309,13 +323,28 @@ export default function App() {
           profileConfig: profileRes.data.profileConfig,
         });
       }
+    } finally {
+      if (reqId === hydrateReqIdRef.current) {
+        setHasHydratedConfig(true);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedToken = window.sessionStorage.getItem('messenger_api_auth_token');
+      if (savedToken) {
+        setApiAuthToken(savedToken);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
     }
 
-    void hydrateFromApi();
+    void refreshFromApi(true);
     return () => {
-      cancelled = true;
+      hydrateReqIdRef.current += 1;
     };
-  }, []);
+  }, [refreshFromApi]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -330,6 +359,7 @@ export default function App() {
   // Synchronize activeView, activeEntryPageId, activeTrgPageId, and activeChatId with browser URL history
   useEffect(() => {
     if (
+      !hasHydratedConfig ||
       !appConfig.routing.allowUrlOverride ||
       typeof window === 'undefined' ||
       typeof window.history?.replaceState !== 'function'
@@ -349,6 +379,7 @@ export default function App() {
       window.history.replaceState(null, '', nextUrl);
     }
   }, [
+    hasHydratedConfig,
     appConfig.routing.allowUrlOverride,
     state.activeView,
     state.activeEntryPageId,
@@ -425,6 +456,7 @@ export default function App() {
   const entryMeta = getEntryPageMeta(state.activeEntryPageId);
 
   const handleSelectChat = async (chatId: number) => {
+    const previousChat = chatsRef.current.find((c) => c.id === chatId);
     dispatch({ type: 'SELECT_CHAT', chatId });
     const [readRes, messagesRes] = await Promise.all([
       markChatRead(chatId),
@@ -432,6 +464,11 @@ export default function App() {
     ]);
     if (readRes.ok) {
       dispatch({ type: 'UPDATE_CHAT', chat: readRes.data.chat });
+    } else {
+      if (previousChat) {
+        dispatch({ type: 'UPDATE_CHAT', chat: previousChat });
+      }
+      dispatch({ type: 'SET_ERROR_BANNER', message: readRes.error });
     }
     if (messagesRes.ok) {
       dispatch({
@@ -439,6 +476,8 @@ export default function App() {
         chatId,
         items: messagesRes.data.items,
       });
+    } else if (readRes.ok) {
+      dispatch({ type: 'SET_ERROR_BANNER', message: messagesRes.error });
     }
   };
 
@@ -576,6 +615,21 @@ export default function App() {
         type: 'SET_PROFILE_CONFIG',
         profileConfig: res.data.profileConfig,
       });
+      setIsUpdatingProfiles(false);
+      return;
+    }
+
+    const isClientRejection =
+      res.status === 400 ||
+      res.status === 401 ||
+      res.status === 403 ||
+      res.status === 429 ||
+      res.code === 'UNAUTHORIZED' ||
+      res.code === 'RATE_LIMITED';
+
+    if (isClientRejection) {
+      setProfileNotice(res.error);
+      dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
       setIsUpdatingProfiles(false);
       return;
     }
@@ -756,6 +810,13 @@ export default function App() {
           runtimeHealth={runtimeHealth}
           isSavingConfig={isSavingConfig}
           configNotice={configNotice}
+          errorBanner={state.errorBanner}
+          onDismissError={() =>
+            dispatch({ type: 'SET_ERROR_BANNER', message: null })
+          }
+          onAuthTokenApplied={() => {
+            void refreshFromApi(false);
+          }}
           onUpdateAppConfig={handleUpdateAppConfig}
         />
       ) : state.activeView === 'support' ? (
@@ -765,16 +826,20 @@ export default function App() {
           activeChat={activeChat}
           entryProviderLabel={entryMeta.providerName}
           pagesConfig={appConfig.pages}
+          errorBanner={state.errorBanner}
+          onDismissError={() =>
+            dispatch({ type: 'SET_ERROR_BANNER', message: null })
+          }
           onSelectTrgPage={(trgPageId) =>
             dispatch({ type: 'SET_TRG_PAGE', trgPageId })
           }
           onSubmitTicket={handleAddTask}
-          onWindowsLightDecision={(decision) => {
-            void handleAddTask(
+          onWindowsLightDecision={(decision) =>
+            handleAddTask(
               `[Windows Light] User ${decision === 'allow' ? 'confirmed' : 'declined'} notice prompt`,
               activeChat?.id
-            );
-          }}
+            )
+          }
           onBackToEntry={() => dispatch({ type: 'SET_VIEW', view: 'chats' })}
           onOpenWorkspace={() =>
             dispatch({ type: 'SET_VIEW', view: 'workspace' })

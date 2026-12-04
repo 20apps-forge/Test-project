@@ -67,6 +67,9 @@ export interface WorkspacePageProps {
   runtimeHealth?: ApiHealthInfo | null;
   isSavingConfig?: boolean;
   configNotice?: { type: 'success' | 'error'; text: string } | null;
+  errorBanner?: string | null;
+  onDismissError?: () => void;
+  onAuthTokenApplied?: () => void;
   onAddTask: (
     title: string,
     linkedChatId?: number,
@@ -118,6 +121,9 @@ export function WorkspacePage({
   runtimeHealth = null,
   isSavingConfig = false,
   configNotice = null,
+  errorBanner = null,
+  onDismissError,
+  onAuthTokenApplied,
   onAddTask,
   onCycleTaskStatus,
   onUpdateTask,
@@ -147,6 +153,8 @@ export function WorkspacePage({
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [editingDetails, setEditingDetails] = useState('');
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  const [isSavingTaskEdit, setIsSavingTaskEdit] = useState(false);
 
   const [defaultViewDraft, setDefaultViewDraft] = useState<AppConfigView>(
     appConfig.routing.defaultView
@@ -266,21 +274,49 @@ export function WorkspacePage({
       ? tasks
       : tasks.filter((task) => task.status === statusFilter);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isAddingTask) return;
     if (!newTitle.trim()) {
       setErrorMsg('Please enter a workspace task title.');
       return;
     }
     setErrorMsg('');
-    void onAddTask(newTitle, linkedChatId ? Number(linkedChatId) : undefined);
-    setNewTitle('');
-    setLinkedChatId('');
+    setIsAddingTask(true);
+    try {
+      const ok = await onAddTask(
+        newTitle,
+        linkedChatId ? Number(linkedChatId) : undefined
+      );
+      if (ok !== false) {
+        setNewTitle('');
+        setLinkedChatId('');
+      }
+    } finally {
+      setIsAddingTask(false);
+    }
   };
 
   return (
     <main className="flex-1 overflow-y-auto p-6 bg-fb-bg">
       <div className="max-w-3xl mx-auto flex flex-col gap-5">
+        {errorBanner && (
+          <div
+            role="alert"
+            className="px-4 py-2 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium flex items-center justify-between gap-3"
+          >
+            <span>{errorBanner}</span>
+            {onDismissError && (
+              <button
+                type="button"
+                onClick={onDismissError}
+                className="underline cursor-pointer flex-shrink-0"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
@@ -601,6 +637,7 @@ export function WorkspacePage({
                           ? 'API Auth Token applied for this session.'
                           : 'API Auth Token cleared.'
                       );
+                      onAuthTokenApplied?.();
                     }}
                     className="px-3 h-[34px] rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
@@ -620,6 +657,7 @@ export function WorkspacePage({
                           // Ignore storage access errors
                         }
                         setAuthTokenNotice('API Auth Token cleared.');
+                        onAuthTokenApplied?.();
                       }}
                       className="px-2.5 h-[34px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium transition-colors cursor-pointer"
                     >
@@ -837,10 +875,11 @@ export function WorkspacePage({
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
+                disabled={isAddingTask}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                {resolvedPageConfig.sections.addTaskLabel}
+                {isAddingTask ? 'Adding...' : resolvedPageConfig.sections.addTaskLabel}
               </button>
             </div>
             {errorMsg && (
@@ -864,6 +903,15 @@ export function WorkspacePage({
         </div>
 
         <div className="flex flex-col gap-3">
+          {visibleTasks.length === 0 && (
+            <Card variant="surface">
+              <p className="text-sm text-gray-500 text-center py-2">
+                {tasks.length === 0
+                  ? 'No workspace tasks yet.'
+                  : 'No tasks match this filter.'}
+              </p>
+            </Card>
+          )}
           {visibleTasks.map((task) => {
             const linkedChat = chats.find((c) => c.id === task.linkedChatId);
             const isEditing = editingTaskId === task.id;
@@ -1003,18 +1051,27 @@ export function WorkspacePage({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
+                        disabled={isSavingTaskEdit}
+                        onClick={async () => {
+                          if (isSavingTaskEdit) return;
                           const trimmed = editingTitle.trim();
                           if (!trimmed) return;
-                          void onUpdateTask(task.id, {
-                            title: trimmed,
-                            details: editingDetails.trim() || null,
-                          });
-                          setEditingTaskId(null);
+                          setIsSavingTaskEdit(true);
+                          try {
+                            const ok = await onUpdateTask(task.id, {
+                              title: trimmed,
+                              details: editingDetails.trim() || null,
+                            });
+                            if (ok !== false) {
+                              setEditingTaskId(null);
+                            }
+                          } finally {
+                            setIsSavingTaskEdit(false);
+                          }
                         }}
-                        className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                        className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                       >
-                        Save Task
+                        {isSavingTaskEdit ? 'Saving...' : 'Save Task'}
                       </button>
                     </div>
                   </div>

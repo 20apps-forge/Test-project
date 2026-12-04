@@ -909,6 +909,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       apiAuthToken: 'secret-token-123',
       corsOrigin: 'https://portal.example.com',
       rateLimitMaxMutatingPerMinute: 2,
+      env: { TRUST_PROXY: '1' },
     }
   );
 });
@@ -947,4 +948,93 @@ test('Phase 04 dev-only /manage/ isolation is gated to non-production and exclud
   assert.ok(viteSource.includes("apply: 'serve'"));
   assert.ok(viteSource.includes("path.resolve(distDir, 'manage')"));
 });
+
+test('Phase 02 (PROD-04, PROD-05): Express blocks spoofed IP rate-limit bypass and preserves env API_AUTH_TOKEN when options contain undefined', async () => {
+  await withServer(
+    async (baseUrl) => {
+      // Unauthenticated request must still be blocked even though apiAuthToken: undefined was passed
+      const unauth = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Should Fail 401' }),
+      });
+      assert.equal(unauth.status, 401);
+
+      // Wrong token of different length must also fail 401
+      const wrongToken = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer short',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: 'Wrong Token' }),
+      });
+      assert.equal(wrongToken.status, 401);
+
+      // Rotating spoofed CF-Connecting-IP, X-Forwarded-For, and X-Messenger-Client-IP must NOT bypass rate limit (2/min)
+      for (let i = 1; i <= 2; i += 1) {
+        const res = await fetch(`${baseUrl}/api/workspace/tasks`, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer env-secret-token-999',
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `198.51.100.${i}`,
+            'X-Forwarded-For': `203.0.113.${i}`,
+            'X-Messenger-Client-IP': `192.0.2.${i}`,
+          },
+          body: JSON.stringify({ title: `Spoof Test ${i}` }),
+        });
+        assert.equal(res.status, 201);
+      }
+
+      const blocked = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer env-secret-token-999',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.99',
+          'X-Forwarded-For': '203.0.113.99',
+          'X-Messenger-Client-IP': '192.0.2.99',
+        },
+        body: JSON.stringify({ title: 'Spoof Test 3 Blocked' }),
+      });
+      assert.equal(blocked.status, 429);
+      assert.equal(
+        ((await blocked.json()) as { code: string }).code,
+        'RATE_LIMITED'
+      );
+    },
+    {
+      apiAuthToken: undefined,
+      rateLimitMaxMutatingPerMinute: 2,
+      env: { API_AUTH_TOKEN: 'env-secret-token-999' },
+    }
+  );
+});
+
+test('Phase 02 (PROD-09, PROD-10): server.ts guards missing /assets with 404 + graceful shutdown and public/_headers includes security/page cache parity', () => {
+  const serverSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'server.ts'),
+    'utf-8'
+  );
+  assert.ok(serverSource.includes("res.status(404).type('text/plain').send('Asset not found')"));
+  assert.ok(
+    serverSource.indexOf("res.status(404).type('text/plain').send('Asset not found')") <
+      serverSource.indexOf("app.get('*'")
+  );
+  assert.ok(serverSource.includes('httpServer.closeIdleConnections?.()'));
+  assert.ok(serverSource.includes('viteServer?.close()'));
+  assert.ok(serverSource.includes('forceExitTimer.unref()'));
+
+  const headersFile = fs.readFileSync(
+    path.resolve(process.cwd(), 'public/_headers'),
+    'utf-8'
+  );
+  assert.ok(headersFile.includes('X-Frame-Options: SAMEORIGIN'));
+  assert.ok(
+    headersFile.includes('Permissions-Policy: camera=(), microphone=(), geolocation=()')
+  );
+  assert.ok(headersFile.includes('/src/pages/*'));
+});
+
 

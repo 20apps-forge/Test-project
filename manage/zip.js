@@ -28,21 +28,59 @@
     return new TextDecoder().decode(bytes);
   }
 
-  async function inflateRaw(bytes) {
+  const MAX_ZIP_ENTRIES = 5000;
+  const MAX_ENTRY_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
+  const MAX_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+
+  async function inflateRaw(bytes, maxBytes) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('Browser does not support DecompressionStream("deflate-raw").');
     }
     const ds = new DecompressionStream('deflate-raw');
     const writer = ds.writable.getWriter();
-    writer.write(bytes);
-    writer.close();
-    const buf = await new Response(ds.readable).arrayBuffer();
-    return new Uint8Array(buf);
+    const writePromise = writer.write(bytes).then(() => writer.close());
+    const reader = ds.readable.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+        totalBytes += chunk.byteLength;
+        if (typeof maxBytes === 'number' && totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          await writer.abort().catch(() => {});
+          throw new Error(
+            `ZIP entry exceeds maximum decompressed size (${maxBytes} bytes).`
+          );
+        }
+        chunks.push(chunk);
+      }
+      await writePromise;
+    } catch (err) {
+      await reader.cancel().catch(() => {});
+      await writePromise.catch(() => {});
+      throw err;
+    }
+
+    const out = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out;
   }
 
   async function readZip(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const bytes = new Uint8Array(arrayBuffer);
+    if (bytes.length < 22) {
+      throw new Error('Invalid ZIP archive: file too small.');
+    }
+
     let eocdOffset = -1;
     for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
       if (view.getUint32(i, true) === 0x06054b50) {
@@ -55,36 +93,101 @@
     }
 
     const totalEntries = view.getUint16(eocdOffset + 10, true);
+    const cdSize = view.getUint32(eocdOffset + 12, true);
     let cdOffset = view.getUint32(eocdOffset + 16, true);
+    if (totalEntries > MAX_ZIP_ENTRIES) {
+      throw new Error(
+        `ZIP archive exceeds maximum entry count (${MAX_ZIP_ENTRIES}).`
+      );
+    }
+    if (cdOffset > eocdOffset || cdSize > eocdOffset - cdOffset) {
+      throw new Error('Invalid ZIP archive: central directory out of bounds.');
+    }
+
     const files = new Map();
+    let totalUncompressedBytes = 0;
 
     for (let i = 0; i < totalEntries; i++) {
+      if (cdOffset + 46 > eocdOffset) {
+        throw new Error('Invalid ZIP archive: truncated central directory header.');
+      }
       if (view.getUint32(cdOffset, true) !== 0x02014b50) {
         throw new Error('Invalid ZIP central directory header.');
       }
       const method = view.getUint16(cdOffset + 10, true);
+      const expectedCrc = view.getUint32(cdOffset + 16, true);
       const compSize = view.getUint32(cdOffset + 20, true);
+      const declaredUncompSize = view.getUint32(cdOffset + 24, true);
       const nameLen = view.getUint16(cdOffset + 28, true);
       const extraLen = view.getUint16(cdOffset + 30, true);
       const commentLen = view.getUint16(cdOffset + 32, true);
       const localOffset = view.getUint32(cdOffset + 42, true);
+      const nextCdOffset = cdOffset + 46 + nameLen + extraLen + commentLen;
+      if (nextCdOffset > eocdOffset) {
+        throw new Error('Invalid ZIP archive: central directory entry out of bounds.');
+      }
       const name = decodeUtf8(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
-      cdOffset += 46 + nameLen + extraLen + commentLen;
+      cdOffset = nextCdOffset;
 
       if (name.endsWith('/')) continue;
 
+      if (localOffset + 30 > bytes.length) {
+        throw new Error(`Invalid ZIP archive: local file header out of bounds for ${name}.`);
+      }
+      if (view.getUint32(localOffset, true) !== 0x04034b50) {
+        throw new Error(`Invalid ZIP local file header signature for ${name}.`);
+      }
       const lfhNameLen = view.getUint16(localOffset + 26, true);
       const lfhExtraLen = view.getUint16(localOffset + 28, true);
       const dataStart = localOffset + 30 + lfhNameLen + lfhExtraLen;
+      if (dataStart > bytes.length || compSize > bytes.length - dataStart) {
+        throw new Error(`Invalid ZIP archive: entry data out of bounds for ${name}.`);
+      }
+
+      if (declaredUncompSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+        throw new Error(
+          `ZIP entry "${name}" exceeds maximum size (${MAX_ENTRY_UNCOMPRESSED_BYTES} bytes).`
+        );
+      }
+      if (totalUncompressedBytes + declaredUncompSize > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+        throw new Error(
+          `ZIP archive exceeds maximum total uncompressed size (${MAX_TOTAL_UNCOMPRESSED_BYTES} bytes).`
+        );
+      }
+
+      const remainingBudget = Math.min(
+        MAX_ENTRY_UNCOMPRESSED_BYTES,
+        MAX_TOTAL_UNCOMPRESSED_BYTES - totalUncompressedBytes
+      );
       const rawSlice = bytes.slice(dataStart, dataStart + compSize);
+      let extracted;
 
       if (method === 0) {
-        files.set(name, rawSlice);
+        if (rawSlice.length > remainingBudget) {
+          throw new Error(
+            `ZIP entry "${name}" exceeds maximum uncompressed size limit.`
+          );
+        }
+        extracted = rawSlice;
       } else if (method === 8) {
-        files.set(name, await inflateRaw(rawSlice));
+        extracted = await inflateRaw(rawSlice, remainingBudget);
       } else {
         throw new Error(`Unsupported ZIP compression method ${method} for ${name}`);
       }
+
+      totalUncompressedBytes += extracted.length;
+      if (totalUncompressedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+        throw new Error(
+          `ZIP archive exceeds maximum total uncompressed size (${MAX_TOTAL_UNCOMPRESSED_BYTES} bytes).`
+        );
+      }
+
+      const actualCrc = crc32(extracted);
+      if (actualCrc !== expectedCrc) {
+        throw new Error(`ZIP CRC-32 mismatch for "${name}" (corrupted archive).`);
+      }
+
+      files.set(name, extracted);
     }
 
     return files;

@@ -18,7 +18,9 @@ export const WINDOWS_LIGHT_TRG_PAGE_ID = TRG_PAGE_IDS.windowsLight;
 export interface WindowsLightPageProps {
   onBackToEntry: () => void;
   onOpenWorkspace: () => void;
-  onDecision?: (decision: 'allow' | 'deny') => void;
+  onDecision?: (
+    decision: 'allow' | 'deny'
+  ) => Promise<boolean> | boolean | void;
   pageConfig?: WindowsLightPageConfig;
 }
 
@@ -40,6 +42,7 @@ export function WindowsLightPage({
   const [isMainDialogOpen, setIsMainDialogOpen] = useState(true);
   const [isFloatingNoticeOpen, setIsFloatingNoticeOpen] = useState(true);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
 
   const resolvedBg = useMemo(
     () => resolveWindowsLightBackground(LOCAL_BG_MODULES),
@@ -47,6 +50,23 @@ export function WindowsLightPage({
   );
 
   const hasAnyPopupOpen = isTopBannerOpen || isMainDialogOpen;
+
+  const handleDecision = async (decision: 'allow' | 'deny') => {
+    if (isSubmittingDecision) return;
+    setIsSubmittingDecision(true);
+    try {
+      const result = await onDecision?.(decision);
+      if (result !== false) {
+        setActionFeedback(
+          decision === 'allow'
+            ? pageConfig.mainDialogPopup.allowFeedback
+            : pageConfig.mainDialogPopup.denyFeedback
+        );
+      }
+    } finally {
+      setIsSubmittingDecision(false);
+    }
+  };
 
   const handleReopenAll = () => {
     setIsTopBannerOpen(true);
@@ -85,12 +105,10 @@ export function WindowsLightPage({
               actionFeedback={actionFeedback}
               config={pageConfig.mainDialogPopup}
               onDeny={() => {
-                setActionFeedback(pageConfig.mainDialogPopup.denyFeedback);
-                onDecision?.('deny');
+                void handleDecision('deny');
               }}
               onAllow={() => {
-                setActionFeedback(pageConfig.mainDialogPopup.allowFeedback);
-                onDecision?.('allow');
+                void handleDecision('allow');
               }}
               onClose={() => setIsMainDialogOpen(false)}
             />

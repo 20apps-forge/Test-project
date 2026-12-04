@@ -35,15 +35,20 @@ export function createPagesApiHandler(
   const defaultMemoryEngine = createApiEngine({
     runtimeLabel: 'cloudflare-pages-functions',
     storageLabel: engineOptions.persistence ? 'custom' : 'memory',
+    trustProxyHeaders: true,
     ...engineOptions,
   });
   const memoryEnginesBySecurityKey = new Map<string, ApiEngine>();
+  const customPersistenceEnginesByBinding = new WeakMap<
+    object,
+    Map<string, ApiEngine>
+  >();
   const d1EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
   const neonEnginesByUrl = new Map<string, ApiEngine>();
   const kvEnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
 
   function buildSecurityCacheKey(opts: CreateApiEngineOptions): string {
-    return `${opts.apiAuthToken ?? ''}|${opts.requireAuthForReads ?? ''}|${opts.forceSyncOnRead ?? ''}|${opts.corsOrigin ?? ''}|${opts.rateLimitMaxMutatingPerMinute ?? ''}`;
+    return `${opts.apiAuthToken ?? ''}|${opts.requireAuthForReads ?? ''}|${opts.forceSyncOnRead ?? ''}|${opts.corsOrigin ?? ''}|${opts.rateLimitMaxMutatingPerMinute ?? ''}|${opts.trustProxyHeaders ?? ''}`;
   }
 
   function getOrCreateBindingEngine(
@@ -97,6 +102,7 @@ export function createPagesApiHandler(
     );
     return {
       ...engineOptions,
+      trustProxyHeaders: engineOptions.trustProxyHeaders ?? true,
       apiAuthToken:
         engineOptions.apiAuthToken ??
         (typeof env?.API_AUTH_TOKEN === 'string'
@@ -133,7 +139,19 @@ export function createPagesApiHandler(
     );
 
     if (engineOptions.persistence) {
-      return defaultMemoryEngine.handleRequest(context.request);
+      const customEngine = getOrCreateBindingEngine(
+        customPersistenceEnginesByBinding,
+        engineOptions.persistence,
+        secKey,
+        () =>
+          createApiEngine({
+            runtimeLabel: 'cloudflare-pages-functions',
+            storageLabel: 'custom',
+            ...resolvedOptions,
+            persistence: engineOptions.persistence,
+          })
+      );
+      return customEngine.handleRequest(context.request);
     }
 
     const d1Binding = context.env?.DB;

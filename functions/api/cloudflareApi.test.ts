@@ -933,5 +933,41 @@ test('Cloudflare Pages Function keys D1 and KV engine caches by env security opt
   }
 });
 
+test('Phase 02 (PROD-05): Cloudflare Pages Function enforces context.env security flags even when custom options.persistence is provided', async () => {
+  let savedSnapshot: unknown = null;
+  const handler = createPagesApiHandler({
+    persistence: {
+      async load() {
+        return savedSnapshot as null;
+      },
+      async save(snapshot) {
+        savedSnapshot = snapshot;
+      },
+    },
+  });
+
+  const env: CloudflarePagesEnv = {
+    API_AUTH_TOKEN: 'custom-persistence-secret',
+    REQUIRE_AUTH_FOR_READS: 'true',
+    CORS_ALLOWED_ORIGIN: 'https://custom.example.com',
+  };
+
+  const unauthRead = await invokePagesFunction(handler, '/api/config', undefined, env);
+  assert.equal(unauthRead.status, 401);
+
+  const authRead = await invokePagesFunction(
+    handler,
+    '/api/config',
+    { headers: { Authorization: 'Bearer custom-persistence-secret' } },
+    env
+  );
+  assert.equal(authRead.status, 200);
+  assert.equal(
+    authRead.headers.get('access-control-allow-origin'),
+    'https://custom.example.com'
+  );
+});
+
+
 
 

@@ -20,23 +20,24 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 - **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, 2 notice models, and workspace decision telemetry).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
 - **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, pooled `PostgreSQL`, stateless HTTP `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, stateless HTTP `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
-- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional `API_AUTH_TOKEN` (including `requireAuthForReads` for private deployments) & rate-limiter pruning, `forceSyncOnRead` for stateless Edge multi-isolate freshness, D1 `page_configs` batch reconciliation, strict `tsc` linting (`app` + `functions/`), **73 automated unit, SQL, HTTP, and Worker tests across 14 test files**, plus **7 standalone `/manage/` sandbox tests** (`scripts/manageApp.test.ts`).
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional constant-time `API_AUTH_TOKEN` (including `requireAuthForReads` for private deployments) & trusted-IP rate-limiter pruning, `forceSyncOnRead` for stateless Edge multi-isolate freshness, D1 `page_configs` batch reconciliation, strict `tsc` linting (`app` + `functions/`), and **90 automated unit, SQL, HTTP, Edge Worker, and `/manage/` sandbox tests across 16 test files** (`npm test`).
 
-### Demo / Simulated Controls (`DEMO-01`–`DEMO-05`)
+### Demo / Simulated Controls (`DEMO-01`–`DEMO-06`)
 
-The following UI controls are intentionally simulated for demo/UX preview purposes and are labeled with `(Demo)` tooltips in the interface:
+The following UI controls are intentionally simulated for demo/UX preview purposes and are labeled with `(Demo)` tooltips or static indicators in the interface:
 - **Voice / Video Call Buttons** (`ChatArea.tsx`, `InstagramEntryPage`): Log a simulated call message in the thread instead of opening WebRTC audio/video.
 - **Composer Media / Sticker / GIF / Emoji Buttons** (`ChatComposer.tsx`, `InstagramEntryPage`): Insert text placeholders (`[🎤 Voice clip]`, `[📷 Photo]`, `[✨ Sticker]`, `[🎬 GIF]`, `😊`) rather than uploading binary media.
 - **`TopNav` Center Tabs** (`Video`, `Friends`, `Marketplace`, `Gaming`): Toggle active visual tab state only.
 - **`WindowsLightPage` (`DemoDesk`)**: Static Lorem-Ipsum target page mockup for routing/popup testing.
 - **`SupportPage` Help Topics**: Static overview cards paired with a live ticket submission form backed by `/api/workspace/tasks`.
+- **`ChatInfoPanel` -> `Customize chat` Accordion (`DEMO-06`)**: Static accent label (`Theme accent: Classic Blue`) paired with a shortcut to `Workspace Control` rather than a live theme customizer.
 
 ---
 
 ## Quick Start
 
 ### Prerequisites
-- Node.js `>=22.12.0` (`.nvmrc` / `.node-version` pinned to `22.12.0`)
+- Node.js `>=22.12.0` (`.nvmrc` / `.node-version` pinned to `22`)
 - npm or Bun (`package-lock.json` and `bun.lock` are both synced)
 
 ### Local Development (Express + Vite)

@@ -19,10 +19,23 @@ export type CreateApiAppOptions = CreateApiEngineOptions & NodeDbAdapterOptions;
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const app = express();
-  app.set('trust proxy', 1);
+  const env = options.env ?? process.env;
+
+  const parseTrustProxy = (
+    raw: string | undefined
+  ): boolean | number | string => {
+    const normalized = raw?.trim();
+    if (!normalized) return false;
+    const lower = normalized.toLowerCase();
+    if (lower === 'false' || lower === '0' || lower === 'no') return false;
+    if (lower === 'true' || lower === 'yes') return true;
+    const hops = Number(normalized);
+    if (Number.isInteger(hops) && hops > 0) return hops;
+    return normalized;
+  };
+  app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
   app.disable('x-powered-by');
 
-  const env = options.env ?? process.env;
   const resolvedDb = options.persistence
     ? null
     : resolveNodePersistence({
@@ -50,7 +63,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   };
   const rawRateLimit = Number(env.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
   const engine = createApiEngine({
-    runtimeLabel: 'express-node',
+    fetchRandomUsers: options.fetchRandomUsers,
+    randomUserTimeoutMs: options.randomUserTimeoutMs,
+    initialAppConfig: options.initialAppConfig,
+    runtimeLabel: options.runtimeLabel ?? 'express-node',
+    storageLabel: options.storageLabel ?? resolvedDb?.storageLabel,
+    persistence: options.persistence ?? resolvedDb?.persistence,
     apiAuthToken: options.apiAuthToken ?? env.API_AUTH_TOKEN?.trim(),
     requireAuthForReads:
       options.requireAuthForReads ??
@@ -68,13 +86,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       (Number.isFinite(rawRateLimit) && rawRateLimit > 0
         ? Math.trunc(rawRateLimit)
         : undefined),
-    ...(resolvedDb
-      ? {
-          storageLabel: resolvedDb.storageLabel,
-          persistence: resolvedDb.persistence,
-        }
-      : {}),
-    ...options,
+    trustProxyHeaders: options.trustProxyHeaders ?? false,
   });
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -101,9 +113,9 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
           headers.set(key, value.join(', '));
         }
       }
-      if (!headers.has('x-forwarded-for') && req.ip) {
-        headers.set('x-forwarded-for', req.ip);
-      }
+      headers.delete('x-messenger-client-ip');
+      const authoritativeIp = req.ip || req.socket?.remoteAddress || 'local';
+      headers.set('x-messenger-client-ip', authoritativeIp);
 
       const hasBody = method !== 'GET' && method !== 'HEAD';
       const rawBody =
@@ -154,6 +166,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
 export async function startServer(port = Number(process.env.PORT) || 3000) {
   const app = createApiApp();
   const isProd = process.env.NODE_ENV === 'production';
+  let viteServer: { close: () => Promise<void> } | null = null;
 
   if (!isProd) {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -175,6 +188,7 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    viteServer = vite;
     app.use(vite.middlewares);
   } else {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -187,6 +201,9 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
           immutable: true,
         })
       );
+      app.use('/assets', (_req, res) => {
+        res.status(404).type('text/plain').send('Asset not found');
+      });
       app.use(express.static(distDir, { index: false, maxAge: '1h' }));
       app.get('*', (_req, res) => {
         res.setHeader('Cache-Control', 'no-store');
@@ -213,9 +230,30 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     void disposeOnce();
   });
 
+  let isShuttingDown = false;
   const handleShutdownSignal = () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    const forceExitTimer = setTimeout(() => {
+      void disposeOnce().finally(() => {
+        if (isMainModule) {
+          process.exit(1);
+        }
+      });
+    }, 5000);
+    forceExitTimer.unref();
+
+    httpServer.closeIdleConnections?.();
     httpServer.close(() => {
-      void disposeOnce();
+      clearTimeout(forceExitTimer);
+      void Promise.allSettled([viteServer?.close(), disposeOnce()]).finally(
+        () => {
+          if (isMainModule) {
+            process.exit(0);
+          }
+        }
+      );
     });
   };
   process.once('SIGINT', handleShutdownSignal);

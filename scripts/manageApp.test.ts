@@ -578,4 +578,55 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       );
     }
   });
+
+  it('enforces ZIP bounds, decompressed size limits, and CRC-32 integrity in manage/zip.js (PROD-10)', async () => {
+    const sb = createManageSandbox();
+    const zip = sb.ctx.PageManagerZip as {
+      writeZip: (entries: Array<[string, unknown]>) => Blob;
+      readZip: (buf: ArrayBuffer) => Promise<Map<string, Uint8Array>>;
+      decodeUtf8: (bytes: Uint8Array) => string;
+    };
+
+    // 1. Valid ZIP round-trip passes CRC-32 & bounds checks
+    const validBlob = zip.writeZip([['hello.txt', 'Phase 02 ZIP OK']]);
+    const validBuf = await validBlob.arrayBuffer();
+    const extracted = await zip.readZip(validBuf);
+    assert.equal(zip.decodeUtf8(extracted.get('hello.txt')!), 'Phase 02 ZIP OK');
+
+    // 2. Flip 1 byte in file payload -> CRC-32 mismatch must throw
+    const badCrcBytes = new Uint8Array(validBuf.slice(0));
+    const payloadOffset = 30 + 'hello.txt'.length;
+    badCrcBytes[payloadOffset] ^= 0xff;
+    await assert.rejects(
+      async () => {
+        await zip.readZip(badCrcBytes.buffer);
+      },
+      /ZIP CRC-32 mismatch/,
+    );
+
+    // 3. Out-of-bounds central directory offset -> must throw bounds error
+    const badCdBytes = new Uint8Array(validBuf.slice(0));
+    const badCdView = new DataView(badCdBytes.buffer);
+    const eocdOffset = badCdBytes.length - 22;
+    badCdView.setUint32(eocdOffset + 16, badCdBytes.length + 500, true);
+    await assert.rejects(
+      async () => {
+        await zip.readZip(badCdBytes.buffer);
+      },
+      /central directory out of bounds/,
+    );
+
+    // 4. Declared uncompressed size above 20 MB per-entry limit -> must throw size error
+    const bombBytes = new Uint8Array(validBuf.slice(0));
+    const bombView = new DataView(bombBytes.buffer);
+    const cdOffset = bombView.getUint32(bombBytes.length - 22 + 16, true);
+    bombView.setUint32(cdOffset + 24, 25 * 1024 * 1024, true);
+    await assert.rejects(
+      async () => {
+        await zip.readZip(bombBytes.buffer);
+      },
+      /exceeds maximum size/,
+    );
+  });
 });
+

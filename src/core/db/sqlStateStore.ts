@@ -312,7 +312,8 @@ export function createSqlStateStore(
         }
       }
 
-      if (taskRows.length > 0) {
+      const hasSavedSnapshot = profileRows.length > 0 || chatRows.length > 0;
+      if (taskRows.length > 0 || hasSavedSnapshot) {
         const hydratedTasks: WorkspaceTask[] = [];
         for (const row of taskRows) {
           const id = toSafePositiveInt(row.id);
@@ -411,10 +412,10 @@ export function createSqlStateStore(
     if (validPageIds.length === 0) {
       await db.exec('DELETE FROM page_configs');
     } else {
-      const quotedIds = validPageIds
-        .map((id) => `'${id.replace(/'/g, "''")}'`)
-        .join(', ');
-      await db.exec(`DELETE FROM page_configs WHERE page_id NOT IN (${quotedIds})`);
+      const placeholders = validPageIds.map(() => '?').join(', ');
+      await db
+        .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${placeholders})`)
+        .run(...validPageIds);
     }
 
     const validChatIds: number[] = [];
@@ -460,9 +461,10 @@ export function createSqlStateStore(
     if (validChatIds.length === 0) {
       await db.exec('DELETE FROM chats');
     } else {
-      await db.exec(
-        `DELETE FROM chats WHERE id NOT IN (${validChatIds.join(', ')})`
-      );
+      const placeholders = validChatIds.map(() => '?').join(', ');
+      await db
+        .prepare(`DELETE FROM chats WHERE id NOT IN (${placeholders})`)
+        .run(...validChatIds);
     }
 
     const activeMessageChatIds: number[] = [];
@@ -493,18 +495,22 @@ export function createSqlStateStore(
       if (validItemIds.length === 0) {
         await db.sql`DELETE FROM chat_messages WHERE chat_id = ${chatId}`;
       } else {
-        await db.exec(
-          `DELETE FROM chat_messages WHERE chat_id = ${chatId} AND id NOT IN (${validItemIds.join(', ')})`
-        );
+        const placeholders = validItemIds.map(() => '?').join(', ');
+        await db
+          .prepare(
+            `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${placeholders})`
+          )
+          .run(chatId, ...validItemIds);
       }
     }
 
     if (activeMessageChatIds.length === 0) {
       await db.exec('DELETE FROM chat_messages');
     } else {
-      await db.exec(
-        `DELETE FROM chat_messages WHERE chat_id NOT IN (${activeMessageChatIds.join(', ')})`
-      );
+      const placeholders = activeMessageChatIds.map(() => '?').join(', ');
+      await db
+        .prepare(`DELETE FROM chat_messages WHERE chat_id NOT IN (${placeholders})`)
+        .run(...activeMessageChatIds);
     }
 
     const validTaskIds: number[] = [];
@@ -531,9 +537,10 @@ export function createSqlStateStore(
     if (validTaskIds.length === 0) {
       await db.exec('DELETE FROM workspace_tasks');
     } else {
-      await db.exec(
-        `DELETE FROM workspace_tasks WHERE id NOT IN (${validTaskIds.join(', ')})`
-      );
+      const placeholders = validTaskIds.map(() => '?').join(', ');
+      await db
+        .prepare(`DELETE FROM workspace_tasks WHERE id NOT IN (${placeholders})`)
+        .run(...validTaskIds);
     }
 
     const profile = snapshot.profileConfig;
@@ -598,13 +605,11 @@ export function createSqlStateStore(
     if (validPageIds.length === 0) {
       statements.push(d1.prepare('DELETE FROM page_configs').bind());
     } else {
-      const quotedIds = validPageIds
-        .map((id) => `'${id.replace(/'/g, "''")}'`)
-        .join(', ');
+      const placeholders = validPageIds.map(() => '?').join(', ');
       statements.push(
         d1
-          .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${quotedIds})`)
-          .bind()
+          .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${placeholders})`)
+          .bind(...validPageIds)
       );
     }
 
@@ -658,10 +663,11 @@ export function createSqlStateStore(
     if (validChatIds.length === 0) {
       statements.push(d1.prepare('DELETE FROM chats').bind());
     } else {
+      const placeholders = validChatIds.map(() => '?').join(', ');
       statements.push(
         d1
-          .prepare(`DELETE FROM chats WHERE id NOT IN (${validChatIds.join(', ')})`)
-          .bind()
+          .prepare(`DELETE FROM chats WHERE id NOT IN (${placeholders})`)
+          .bind(...validChatIds)
       );
     }
 
@@ -705,12 +711,13 @@ export function createSqlStateStore(
           d1.prepare('DELETE FROM chat_messages WHERE chat_id = ?').bind(chatId)
         );
       } else {
+        const placeholders = validItemIds.map(() => '?').join(', ');
         statements.push(
           d1
             .prepare(
-              `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${validItemIds.join(', ')})`
+              `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${placeholders})`
             )
-            .bind(chatId)
+            .bind(chatId, ...validItemIds)
         );
       }
     }
@@ -718,12 +725,13 @@ export function createSqlStateStore(
     if (activeMessageChatIds.length === 0) {
       statements.push(d1.prepare('DELETE FROM chat_messages').bind());
     } else {
+      const placeholders = activeMessageChatIds.map(() => '?').join(', ');
       statements.push(
         d1
           .prepare(
-            `DELETE FROM chat_messages WHERE chat_id NOT IN (${activeMessageChatIds.join(', ')})`
+            `DELETE FROM chat_messages WHERE chat_id NOT IN (${placeholders})`
           )
-          .bind()
+          .bind(...activeMessageChatIds)
       );
     }
 
@@ -761,12 +769,13 @@ export function createSqlStateStore(
     if (validTaskIds.length === 0) {
       statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
     } else {
+      const placeholders = validTaskIds.map(() => '?').join(', ');
       statements.push(
         d1
           .prepare(
-            `DELETE FROM workspace_tasks WHERE id NOT IN (${validTaskIds.join(', ')})`
+            `DELETE FROM workspace_tasks WHERE id NOT IN (${placeholders})`
           )
-          .bind()
+          .bind(...validTaskIds)
       );
     }
 

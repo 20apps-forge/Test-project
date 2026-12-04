@@ -11,3 +11,4 @@ Do **not** alter these schemas unless `src/core/pageManifest.ts` and `scripts/sy
 - [`zip-package.schema.json`](./zip-package.schema.json) — Strict JSON Schema for `/manage/` ZIP import/export packages.
 - [`entry-page.props.schema.md`](./entry-page.props.schema.md) — Frozen TypeScript props & config contract for `group: "entry"` pages.
 - [`trg-page.props.schema.md`](./trg-page.props.schema.md) — Frozen TypeScript props & config contract for `group: "trg"` pages.
+- [`db-page-configs.schema.md`](./db-page-configs.schema.md) — Frozen SQL `page_configs` table & `ENTRY_PAGE_IDS` group parity contract.

@@ -81,6 +81,11 @@ export function resolveConfigFromShape<T>(
       continue;
     }
 
+    if (Array.isArray(baseVal)) {
+      out[key] = Array.isArray(rawVal) ? [...rawVal] : [...baseVal];
+      continue;
+    }
+
     if (typeof baseVal === 'string') {
       out[key] =
         typeof rawVal === 'string' && rawVal.trim().length > 0
@@ -162,6 +167,17 @@ export function validateConfigPatchAgainstShape(
       );
       if (!nested.ok) return nested;
       patch[key] = nested.patch;
+      continue;
+    }
+
+    if (Array.isArray(baseVal)) {
+      if (!Array.isArray(rawVal)) {
+        return {
+          ok: false,
+          error: `${fieldPath} must be an array.`,
+        };
+      }
+      patch[key] = [...rawVal];
       continue;
     }
 

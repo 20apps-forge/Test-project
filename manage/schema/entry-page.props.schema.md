@@ -44,7 +44,7 @@ export interface EntryPageRendererProps {
   onAcceptTimedEntryPopup?: () => void;
 }
 ```
-*(Note: `WorkspacePage` is a special `group: "entry"` page with `pageId: "workspace"` filtered out of `ENTRY_PAGE_REGISTRY` in `src/runner/entryRouting.tsx` L35.)*
+*(Note: `WorkspacePage` is a special `group: "entry"` page with `pageId: "workspace-control"` filtered out of `ENTRY_PAGE_REGISTRY` in `src/runner/entryRouting.tsx` L35.)*
 
 ## 3. Config Contract (`manifest.config`)
 - Must be a plain JSON object containing `"pageId": "<same-pageId>"`.

@@ -8,3 +8,4 @@
 | `zip-package.schema.json` | JSON Schema 2020-12 | `/manage/` ZIP import/export structure | `manage/app.js`, `manage/zip.js` |
 | `entry-page.props.schema.md` | TypeScript Spec | `EntryPageRendererProps` & `group: "entry"` contract | `src/runner/entryRouting.tsx` |
 | `trg-page.props.schema.md` | TypeScript Spec | `TrgPageCommonProps` & `group: "trg"` contract | `src/trgCore/TrgPageRenderer.tsx`, `src/trgCore/trgRouting.ts` |
+| `db-page-configs.schema.md` | SQL / DB Contract | `page_configs` table & `ENTRY_PAGE_IDS` group parity | `src/core/db/schema.ts`, `src/core/db/sqlStateStore.ts` |

@@ -12,7 +12,8 @@
     "pageManifestJson": "manage/schema/page.manifest.schema.json",
     "zipPackage": "manage/schema/zip-package.schema.json",
     "entryPageProps": "manage/schema/entry-page.props.schema.md",
-    "trgPageProps": "manage/schema/trg-page.props.schema.md"
+    "trgPageProps": "manage/schema/trg-page.props.schema.md",
+    "dbPageConfigs": "manage/schema/db-page-configs.schema.md"
   },
   "guides": {
     "architecture": "manage/docs/01-PAGES-ARCHITECTURE.md",

@@ -133,6 +133,7 @@ function validateManifestObject(m) {
     return 'assets.{photos,videos,audio} must be string-to-string maps.';
   }
   if (!m.config || typeof m.config !== 'object' || Array.isArray(m.config)) return 'config object required.';
+  if (m.config.pageId !== m.pageId) return 'config.pageId must match top-level pageId.';
   return null;
 }
 

@@ -4,6 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 03: Dead Code Hygiene & Root Build/Test Sync (`2026-12-04`)
+- **Scope Lock Verified (`src/components/entryPages/ChatsPage/sections/{ChatComposer.tsx,index.ts}`, `src/globalAsset/entryPages/WorkspacePage/**`, `package.json` — Zero Active Public UI or `admin/src/**` Changes):**
+  - Deleted unused `ChatComposer.tsx` and removed its export from `sections/index.ts`; deleted orphaned `WorkspacePage/{audio,photos,videos}/.gitkeep` directories (`AUDIT-05`).
+  - Added `lint:admin` (`npm --prefix admin run typecheck`) and `build:admin` (`npm --prefix admin run build`) to `package.json`, wiring `lint:admin` into `npm run lint` (`AUDIT-07`).
+
 ## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 02: Admin Control Center V2 UI Parity & `jsonDraft` Sync (`2026-12-04`)
 - **Scope Lock Verified (`admin/src/{types.ts,api.ts,App.tsx}`, `admin/src/components/{LiveDataSection.tsx,ConfigSection.tsx}`, `scripts/adminApp.test.ts` — Zero `src/**`, `server.ts`, or `functions/**` Changes):**
   - Added `ProfileConfig` type (`admin/src/types.ts`) and `applyAdminChatProfiles` (`POST /api/admin/chats/profiles`) + `hasBlueDot`, `details`, `linkedChatId`, `title`, `priority` support (`admin/src/api.ts`).

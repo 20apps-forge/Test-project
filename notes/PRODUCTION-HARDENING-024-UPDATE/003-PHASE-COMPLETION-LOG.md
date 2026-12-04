@@ -2,7 +2,7 @@
 
 **Track:** `PRODUCTION-HARDENING-024-UPDATE`  
 **Baseline:** `Baseline 35` (`7949e78`)  
-**Progress:** **`2 / 4` Phases Completed** (`2` Phases Remaining)
+**Progress:** **`3 / 4` Phases Completed** (`1` Phase Remaining)
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Metric | Value |
 | :--- | :--- |
-| **Completed Phases** | `2` (`Phase 01`, `Phase 02`) |
-| **Remaining Phases** | `2` (`Phase 03`, `Phase 04`) |
-| **Next Phase to Execute** | **Phase 03** — Dead Code Hygiene & Root Build/Test Sync (`AUDIT-05`, `AUDIT-07`) |
+| **Completed Phases** | `3` (`Phase 01`, `Phase 02`, `Phase 03`) |
+| **Remaining Phases** | `1` (`Phase 04`) |
+| **Next Phase to Execute** | **Phase 04** — Docs Parity Sync & `Baseline 36` Freeze (`AUDIT-06`, `AUDIT-08`) |
 | **Scope-Lock Violations** | `0` |
 
 ---
@@ -37,11 +37,11 @@
 - **Scope-Lock Verification:** Public app (`src/**`) and backend (`src/core/apiEngine.ts`) remained `100%` untouched.
 
 ### Phase 03 — Dead Code Hygiene & Root Build/Test Sync (`AUDIT-05`, `AUDIT-07`)
-- **Status:** `Pending`
-- **Target Features / Fixes:**
-  - Remove unused `ChatComposer.tsx` & export from `sections/index.ts`, plus orphaned `WorkspacePage` `.gitkeep` files.
-  - Add `lint:admin` and `build:admin` checks to root `package.json`.
-- **Scope-Lock Guarantee:** Zero changes to active public UI (`ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`) or `admin/src/**`.
+- **Status:** `Completed` (`2026-12-04`)
+- **Features & Fixes Implemented:**
+  - Deleted unused `src/components/entryPages/ChatsPage/sections/ChatComposer.tsx`, removed its export from `sections/index.ts`, and deleted orphaned `src/globalAsset/entryPages/WorkspacePage/{audio,photos,videos}/.gitkeep`.
+  - Added `lint:admin` (`npm --prefix admin run typecheck`) and `build:admin` (`npm --prefix admin run build`) to root `package.json`, wiring `lint:admin` into `npm run lint`.
+- **Scope-Lock Verification:** Zero changes to active public UI (`ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`) or `admin/src/**`.
 
 ### Phase 04 — Docs Parity Sync & `Baseline 36` Freeze (`AUDIT-06`, `AUDIT-08`)
 - **Status:** `Pending`

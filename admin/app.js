@@ -8,9 +8,15 @@ const state = {
   schema: null,
   config: null,
   draftConfig: null,
-  activeSection: 'overview', // 'overview' | 'global' | 'page:<pageId>'
+  chats: [],
+  threadsByChatId: {},
+  tasks: [],
+  selectedChatId: 1,
+  liveDataTab: 'chats', // 'chats' | 'messages' | 'tasks'
+  activeSection: 'overview', // 'overview' | 'global' | 'page:<pageId>' | 'live-data' | 'json-inspector'
   dirty: false,
   saving: false,
+  theme: 'light',
 };
 
 const el = {
@@ -24,6 +30,7 @@ const el = {
   dbHealthPill: document.getElementById('db-health-pill'),
   dbHealthText: document.getElementById('db-health-text'),
   dirtyPill: document.getElementById('dirty-pill'),
+  themeToggleBtn: document.getElementById('theme-toggle-btn'),
   refreshBtn: document.getElementById('refresh-btn'),
   disconnectBtn: document.getElementById('disconnect-btn'),
   sidebar: document.getElementById('sidebar'),
@@ -94,15 +101,26 @@ async function apiFetch(path, options = {}) {
 }
 
 async function connectAndSync() {
-  const [health, schema, configRes] = await Promise.all([
+  const [health, schema, configRes, chatsRes, tasksRes] = await Promise.all([
     apiFetch('/api/health'),
     apiFetch('/api/admin/schema'),
     apiFetch('/api/config'),
+    apiFetch('/api/chats'),
+    apiFetch('/api/workspace/tasks'),
   ]);
   state.health = health;
   state.schema = schema;
   state.config = configRes.config;
   state.draftConfig = deepClone(configRes.config);
+  state.chats = Array.isArray(chatsRes.chats) ? chatsRes.chats : [];
+  state.threadsByChatId = chatsRes.threadsByChatId || {};
+  state.tasks = Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [];
+  if (
+    state.chats.length > 0 &&
+    !state.chats.some((c) => c.id === state.selectedChatId)
+  ) {
+    state.selectedChatId = state.chats[0].id;
+  }
   state.connected = true;
   setDirty(false);
 }
@@ -392,6 +410,402 @@ function renderOverview() {
   el.sectionBody.appendChild(grid);
 }
 
+function renderLiveData() {
+  el.sectionTitle.textContent = 'Live Data (Database)';
+  el.sectionSubtitle.textContent =
+    'Inspect and mutate live Chats, Messages, and Workspace Tasks directly in the database.';
+  el.sectionActions.classList.add('hidden');
+  el.sectionBody.textContent = '';
+
+  const tabBar = document.createElement('div');
+  tabBar.className = 'tab-bar';
+  const tabs = [
+    ['chats', `Chats (${state.chats.length})`],
+    ['messages', `Messages (Chat #${state.selectedChatId})`],
+    ['tasks', `Workspace Tasks (${state.tasks.length})`],
+  ];
+  tabs.forEach(([key, label]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `tab-btn ${state.liveDataTab === key ? 'active' : ''}`;
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      state.liveDataTab = key;
+      renderActiveSection();
+    });
+    tabBar.appendChild(btn);
+  });
+  el.sectionBody.appendChild(tabBar);
+
+  if (state.liveDataTab === 'chats') {
+    const wrap = document.createElement('div');
+    wrap.className = 'data-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    table.innerHTML =
+      '<thead><tr><th>ID</th><th>Name</th><th>Last Message</th><th>Unread</th><th>Muted</th><th>Actions</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+
+    state.chats.forEach((chat) => {
+      const tr = document.createElement('tr');
+      const tdId = document.createElement('td');
+      tdId.className = 'mono';
+      tdId.textContent = String(chat.id);
+
+      const tdName = document.createElement('td');
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'inline-input';
+      nameInput.value = chat.name;
+      tdName.appendChild(nameInput);
+
+      const tdLast = document.createElement('td');
+      tdLast.className = 'muted';
+      tdLast.textContent = String(chat.lastMsg || '').slice(0, 48);
+
+      const tdUnread = document.createElement('td');
+      const unreadBtn = document.createElement('button');
+      unreadBtn.type = 'button';
+      unreadBtn.className = 'btn btn-sm';
+      unreadBtn.textContent = chat.isUnread ? 'Unread' : 'Read';
+      unreadBtn.addEventListener('click', async () => {
+        try {
+          const res = await apiFetch(`/api/admin/chats/${chat.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ isUnread: !chat.isUnread }),
+          });
+          Object.assign(chat, res.chat);
+          renderActiveSection();
+          setAlert('ok', `Chat #${chat.id} unread status updated.`);
+        } catch (err) {
+          setAlert('error', err.message);
+        }
+      });
+      tdUnread.appendChild(unreadBtn);
+
+      const tdMuted = document.createElement('td');
+      const muteBtn = document.createElement('button');
+      muteBtn.type = 'button';
+      muteBtn.className = 'btn btn-sm';
+      muteBtn.textContent = chat.isMuted ? 'Muted' : 'Active';
+      muteBtn.addEventListener('click', async () => {
+        try {
+          const res = await apiFetch(`/api/admin/chats/${chat.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ isMuted: !chat.isMuted }),
+          });
+          Object.assign(chat, res.chat);
+          renderActiveSection();
+          setAlert('ok', `Chat #${chat.id} mute status updated.`);
+        } catch (err) {
+          setAlert('error', err.message);
+        }
+      });
+      tdMuted.appendChild(muteBtn);
+
+      const tdAct = document.createElement('td');
+      tdAct.style.display = 'flex';
+      tdAct.style.gap = '6px';
+      const saveNameBtn = document.createElement('button');
+      saveNameBtn.type = 'button';
+      saveNameBtn.className = 'btn btn-sm btn-primary';
+      saveNameBtn.textContent = 'Save';
+      saveNameBtn.addEventListener('click', async () => {
+        try {
+          const res = await apiFetch(`/api/admin/chats/${chat.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name: nameInput.value }),
+          });
+          Object.assign(chat, res.chat);
+          setAlert('ok', `Chat #${chat.id} name saved.`);
+        } catch (err) {
+          setAlert('error', err.message);
+        }
+      });
+
+      const viewMsgsBtn = document.createElement('button');
+      viewMsgsBtn.type = 'button';
+      viewMsgsBtn.className = 'btn btn-sm';
+      viewMsgsBtn.textContent = 'Messages';
+      viewMsgsBtn.addEventListener('click', () => {
+        state.selectedChatId = chat.id;
+        state.liveDataTab = 'messages';
+        renderActiveSection();
+      });
+
+      tdAct.appendChild(saveNameBtn);
+      tdAct.appendChild(viewMsgsBtn);
+      tr.append(tdId, tdName, tdLast, tdUnread, tdMuted, tdAct);
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    el.sectionBody.appendChild(wrap);
+    return;
+  }
+
+  if (state.liveDataTab === 'messages') {
+    const toolbar = document.createElement('form');
+    toolbar.className = 'toolbar-form';
+    const chatSelect = document.createElement('select');
+    state.chats.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = String(c.id);
+      opt.textContent = `#${c.id} — ${c.name}`;
+      if (c.id === state.selectedChatId) opt.selected = true;
+      chatSelect.appendChild(opt);
+    });
+    chatSelect.addEventListener('change', () => {
+      state.selectedChatId = Number(chatSelect.value);
+      renderActiveSection();
+    });
+
+    const msgInput = document.createElement('input');
+    msgInput.type = 'text';
+    msgInput.placeholder = 'Send new message as admin...';
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'submit';
+    sendBtn.className = 'btn btn-primary';
+    sendBtn.textContent = 'Send Message';
+
+    toolbar.append(chatSelect, msgInput, sendBtn);
+    toolbar.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!msgInput.value.trim()) return;
+      try {
+        const res = await apiFetch(`/api/chats/${state.selectedChatId}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ text: msgInput.value.trim() }),
+        });
+        const items = state.threadsByChatId[String(state.selectedChatId)] || [];
+        items.push(res.item);
+        state.threadsByChatId[String(state.selectedChatId)] = items;
+        const targetChat = state.chats.find((c) => c.id === state.selectedChatId);
+        if (targetChat && res.chat) Object.assign(targetChat, res.chat);
+        renderActiveSection();
+        setAlert('ok', `Message #${res.item.id} added to Chat #${state.selectedChatId}.`);
+      } catch (err) {
+        setAlert('error', err.message);
+      }
+    });
+    el.sectionBody.appendChild(toolbar);
+
+    const items = state.threadsByChatId[String(state.selectedChatId)] || [];
+    const wrap = document.createElement('div');
+    wrap.className = 'data-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    table.innerHTML =
+      '<thead><tr><th>ID</th><th>Kind</th><th>Sender</th><th>Text / Call</th><th>Time</th><th>Action</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    items.forEach((m) => {
+      const tr = document.createElement('tr');
+      const tdId = document.createElement('td');
+      tdId.className = 'mono';
+      tdId.textContent = String(m.id);
+      const tdKind = document.createElement('td');
+      tdKind.className = 'mono';
+      tdKind.textContent = m.kind;
+      const tdSender = document.createElement('td');
+      tdSender.textContent = m.sender || '-';
+      const tdText = document.createElement('td');
+      tdText.textContent = m.text || m.date || '-';
+      const tdTime = document.createElement('td');
+      tdTime.className = 'mono muted';
+      tdTime.textContent = m.time || '-';
+      const tdAct = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-sm btn-danger-outline';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        try {
+          const res = await apiFetch(
+            `/api/admin/chats/${state.selectedChatId}/messages/${m.id}`,
+            { method: 'DELETE' }
+          );
+          state.threadsByChatId[String(state.selectedChatId)] = res.items;
+          const targetChat = state.chats.find((c) => c.id === state.selectedChatId);
+          if (targetChat && res.chat) Object.assign(targetChat, res.chat);
+          renderActiveSection();
+          setAlert('ok', `Message #${m.id} deleted.`);
+        } catch (err) {
+          setAlert('error', err.message);
+        }
+      });
+      tdAct.appendChild(delBtn);
+      tr.append(tdId, tdKind, tdSender, tdText, tdTime, tdAct);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    el.sectionBody.appendChild(wrap);
+    return;
+  }
+
+  // Workspace Tasks Tab
+  const taskForm = document.createElement('form');
+  taskForm.className = 'toolbar-form';
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.placeholder = 'New workspace task title...';
+  const addBtn = document.createElement('button');
+  addBtn.type = 'submit';
+  addBtn.className = 'btn btn-primary';
+  addBtn.textContent = 'Add Task';
+  taskForm.append(titleInput, addBtn);
+  taskForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!titleInput.value.trim()) return;
+    try {
+      const res = await apiFetch('/api/workspace/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ title: titleInput.value.trim() }),
+      });
+      state.tasks.unshift(res.task);
+      renderActiveSection();
+      setAlert('ok', `Task #${res.task.id} created.`);
+    } catch (err) {
+      setAlert('error', err.message);
+    }
+  });
+  el.sectionBody.appendChild(taskForm);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'data-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  table.innerHTML =
+    '<thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Action</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  state.tasks.forEach((task) => {
+    const tr = document.createElement('tr');
+    const tdId = document.createElement('td');
+    tdId.className = 'mono';
+    tdId.textContent = String(task.id);
+    const tdTitle = document.createElement('td');
+    tdTitle.textContent = task.title;
+    const tdStatus = document.createElement('td');
+    const statusSel = document.createElement('select');
+    ['pending', 'in_progress', 'done'].forEach((st) => {
+      const opt = document.createElement('option');
+      opt.value = st;
+      opt.textContent = st;
+      if (st === task.status) opt.selected = true;
+      statusSel.appendChild(opt);
+    });
+    statusSel.addEventListener('change', async () => {
+      try {
+        const res = await apiFetch(`/api/workspace/tasks/${task.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: statusSel.value }),
+        });
+        Object.assign(task, res.task);
+        setAlert('ok', `Task #${task.id} status updated.`);
+      } catch (err) {
+        setAlert('error', err.message);
+      }
+    });
+    tdStatus.appendChild(statusSel);
+
+    const tdPri = document.createElement('td');
+    tdPri.className = 'mono';
+    tdPri.textContent = task.priority || 'normal';
+
+    const tdAct = document.createElement('td');
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-sm btn-danger-outline';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', async () => {
+      try {
+        const res = await apiFetch(`/api/workspace/tasks/${task.id}`, {
+          method: 'DELETE',
+        });
+        state.tasks = res.tasks;
+        renderActiveSection();
+        setAlert('ok', `Task #${task.id} deleted.`);
+      } catch (err) {
+        setAlert('error', err.message);
+      }
+    });
+    tdAct.appendChild(delBtn);
+    tr.append(tdId, tdTitle, tdStatus, tdPri, tdAct);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  el.sectionBody.appendChild(wrap);
+}
+
+function renderJsonInspector() {
+  el.sectionTitle.textContent = 'JSON Inspector & Export';
+  el.sectionSubtitle.textContent =
+    'Inspect, export, or apply raw JSON config patches directly to the database.';
+  el.sectionActions.classList.add('hidden');
+  el.sectionBody.textContent = '';
+
+  const bar = document.createElement('div');
+  bar.className = 'toolbar-form';
+  const exportBtn = document.createElement('button');
+  exportBtn.type = 'button';
+  exportBtn.className = 'btn';
+  exportBtn.textContent = 'Export Config JSON';
+
+  const applyBtn = document.createElement('button');
+  applyBtn.type = 'button';
+  applyBtn.className = 'btn btn-primary';
+  applyBtn.textContent = 'Apply & Save JSON';
+
+  bar.append(exportBtn, applyBtn);
+
+  const editor = document.createElement('textarea');
+  editor.className = 'json-inspector-box';
+  editor.value = JSON.stringify(state.draftConfig, null, 2);
+
+  exportBtn.addEventListener('click', () => {
+    const blob = new Blob([editor.value], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'app-config-snapshot.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  applyBtn.addEventListener('click', async () => {
+    clearAlert();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(editor.value);
+    } catch (err) {
+      setAlert('error', `Invalid JSON syntax: ${err.message}`);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      setAlert('error', 'Config JSON must be an object.');
+      return;
+    }
+    const { schemaVersion: _v, ...patch } = parsed;
+    try {
+      const res = await apiFetch('/api/config', {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+      state.config = res.config;
+      state.draftConfig = deepClone(res.config);
+      setDirty(false);
+      renderActiveSection();
+      setAlert('ok', 'Raw JSON configuration validated and saved to database.');
+    } catch (err) {
+      setAlert('error', err.message);
+    }
+  });
+
+  el.sectionBody.append(bar, editor);
+}
+
 function renderActiveSection() {
   renderHealthPill();
   renderSidebar();
@@ -399,6 +813,16 @@ function renderActiveSection() {
 
   if (state.activeSection === 'overview') {
     renderOverview();
+    return;
+  }
+
+  if (state.activeSection === 'live-data') {
+    renderLiveData();
+    return;
+  }
+
+  if (state.activeSection === 'json-inspector') {
+    renderJsonInspector();
     return;
   }
 
@@ -494,6 +918,28 @@ async function handleResetConfig() {
 }
 
 el.apiBaseInput.value = window.location.origin;
+
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  state.theme = next;
+  document.documentElement.setAttribute('data-theme', next);
+  el.themeToggleBtn.textContent = next === 'dark' ? 'Light' : 'Dark';
+  try {
+    window.localStorage.setItem('admin-theme', next);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+try {
+  applyTheme(window.localStorage.getItem('admin-theme') || 'light');
+} catch {
+  applyTheme('light');
+}
+
+el.themeToggleBtn.addEventListener('click', () => {
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+});
 
 el.authForm.addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -66,6 +66,9 @@
 
         <div class="topbar-right">
           <span id="dirty-pill" class="dirty-pill hidden">Unsaved edits</span>
+          <button id="theme-toggle-btn" type="button" class="btn btn-ghost" aria-label="Toggle theme">
+            Dark
+          </button>
           <button id="refresh-btn" type="button" class="btn btn-ghost">Refresh</button>
           <button id="disconnect-btn" type="button" class="btn btn-ghost">Disconnect</button>
         </div>
@@ -94,8 +97,11 @@
 
           <div class="nav-group">
             <div class="nav-label">Database</div>
-            <button type="button" class="nav-item" data-section="live-data" disabled>
-              Live Data <span class="badge-soon">Phase 03</span>
+            <button type="button" class="nav-item" data-section="live-data">
+              Live Data <span class="nav-tag">DB</span>
+            </button>
+            <button type="button" class="nav-item" data-section="json-inspector">
+              JSON Inspector <span class="nav-tag">JSON</span>
             </button>
           </div>
         </aside>

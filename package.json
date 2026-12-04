@@ -21,7 +21,7 @@
     "lint": "npm run lint:app && npm run lint:functions",
     "typecheck": "npm run lint",
     "pretest": "npm run pages:sync",
-    "test": "tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts'",
+    "test": "tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'",
     "precf:build": "npm run pages:sync",
     "cf:build": "vite build && wrangler pages functions build --outdir=.wrangler/functions-dist",
     "cf:dev": "wrangler pages dev dist",

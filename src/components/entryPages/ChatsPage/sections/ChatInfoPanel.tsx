@@ -1,4 +1,4 @@
-import { Bell, BellOff, Search, User, X } from 'lucide-react';
+import { Search, User, X } from 'lucide-react';
 import { ACCORDION_TITLES, ChatItem, ThreadItem } from '../../../../data/mockChats';
 import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { Accordion, Avatar, IconButton } from '../ui';
@@ -10,10 +10,8 @@ export interface ChatInfoPanelProps {
   isOpen?: boolean;
   isMobileOpen?: boolean;
   config?: ChatsPageConfig['infoPanel'];
-  onToggleMute?: (chatId: number) => void;
   onToggleInChatSearch?: () => void;
   onToggleAccordion?: (title: string) => void;
-  onOpenWorkspace?: () => void;
   onOpenSupportPopup?: (sourceTrigger?: string) => void;
   onCloseMobile?: () => void;
 }
@@ -41,10 +39,8 @@ export function ChatInfoPanel({
   isOpen = true,
   isMobileOpen = false,
   config = CHATS_PAGE_CONFIG.infoPanel,
-  onToggleMute,
   onToggleInChatSearch,
   onToggleAccordion,
-  onOpenWorkspace,
   onOpenSupportPopup,
   onCloseMobile,
 }: ChatInfoPanelProps) {
@@ -72,15 +68,6 @@ export function ChatInfoPanel({
         return (
           <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex items-center justify-between">
             <span>{config.themeAccentText}</span>
-            {onOpenWorkspace && (
-              <button
-                type="button"
-                onClick={onOpenWorkspace}
-                className="text-blue-600 font-semibold hover:underline cursor-pointer"
-              >
-                Workspace Tasks
-              </button>
-            )}
           </div>
         );
       case 'Media, files and links':
@@ -108,15 +95,6 @@ export function ChatInfoPanel({
           <div className="text-xs text-gray-600 bg-fb-bg rounded-lg p-3 flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span>{isMuted ? 'Notifications muted' : 'Notifications on'}</span>
-              {onToggleMute && (
-                <button
-                  type="button"
-                  onClick={() => onToggleMute(activeChat.id)}
-                  className="text-blue-600 font-semibold hover:underline cursor-pointer"
-                >
-                  {isMuted ? 'Unmute' : 'Mute'}
-                </button>
-              )}
             </div>
             {onOpenSupportPopup && (
               <button
@@ -191,29 +169,6 @@ export function ChatInfoPanel({
           </div>
           <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
             {config.profileLabel}
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={isMuted}
-          onClick={() => onToggleMute?.(activeChat.id)}
-          className="flex flex-col items-center gap-1 cursor-pointer group"
-        >
-          <div
-            className={`w-8 h-8 xl:w-9 xl:h-9 rounded-full flex items-center justify-center transition-colors ${
-              isMuted
-                ? 'bg-blue-50 text-[#0084ff]'
-                : 'bg-[#e4e6eb] group-hover:bg-[#d8dadf] text-[#050505]'
-            }`}
-          >
-            {isMuted ? (
-              <BellOff className="w-4 h-4 xl:w-[18px] xl:h-[18px]" strokeWidth={2} />
-            ) : (
-              <Bell className="w-4 h-4 xl:w-[18px] xl:h-[18px] fill-current" strokeWidth={1.8} />
-            )}
-          </div>
-          <span className="text-[11px] xl:text-[12px] font-normal text-[#050505]">
-            {isMuted ? config.mutedLabel : config.muteLabel}
           </span>
         </button>
         <button

@@ -1,7 +1,6 @@
-import { Edit, MoreHorizontal } from 'lucide-react';
 import { ChatFilter, ChatItem } from '../../../../data/mockChats';
 import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
-import { IconButton, PillTab, SearchInput } from '../ui';
+import { PillTab, SearchInput } from '../ui';
 import { ChatListItem } from './ChatListItem';
 
 const FILTERS: ChatFilter[] = ['All', 'Unread', 'Groups', 'Communities'];
@@ -17,8 +16,6 @@ export interface ChatSidebarProps {
   onSearchChange: (query: string) => void;
   onFilterChange: (filter: ChatFilter) => void;
   onResetFilters?: () => void;
-  onOpenWorkspace?: () => void;
-  onNewMessageClick?: () => void;
 }
 
 export function ChatSidebar({
@@ -32,8 +29,6 @@ export function ChatSidebar({
   onSearchChange,
   onFilterChange,
   onResetFilters,
-  onOpenWorkspace,
-  onNewMessageClick,
 }: ChatSidebarProps) {
   return (
     <aside
@@ -47,24 +42,6 @@ export function ChatSidebar({
           <h1 className="text-lg lg:text-xl xl:text-[22px] font-semibold text-[#050505]">
             {config.title}
           </h1>
-          <div className="flex gap-1.5 xl:gap-2">
-            <IconButton
-              size="md"
-              variant="neutral"
-              aria-label="Chat options"
-              onClick={onOpenWorkspace}
-            >
-              <MoreHorizontal className="w-4 h-4 xl:w-5 xl:h-5" />
-            </IconButton>
-            <IconButton
-              size="md"
-              variant="neutral"
-              aria-label="New message"
-              onClick={onNewMessageClick}
-            >
-              <Edit className="w-4 h-4 xl:w-5 xl:h-5" />
-            </IconButton>
-          </div>
         </div>
 
         <SearchInput

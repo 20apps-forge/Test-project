@@ -1,31 +1,22 @@
 import { useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  MoreHorizontal,
-  Phone,
   PhoneMissed,
-  Video,
   X,
 } from 'lucide-react';
 import { ChatItem, ThreadItem } from '../../../../data/mockChats';
 import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from '../page.config';
 import { Avatar, Card, IconButton, SearchInput } from '../ui';
-import { ChatComposer } from './ChatComposer';
 
 export interface ChatAreaProps {
   activeChat: ChatItem | null;
   threadItems: ThreadItem[];
-  messageDraft: string;
   mobileShowThread?: boolean;
   isInfoPanelOpen?: boolean;
   isInChatSearchOpen?: boolean;
   inChatSearchQuery?: string;
   errorBanner?: string | null;
   config?: ChatsPageConfig['chatArea'];
-  composerConfig?: ChatsPageConfig['composer'];
-  onMessageDraftChange: (value: string) => void;
-  onSendMessage: (text: string) => void;
-  onSendLike: () => void;
   onBackToList?: () => void;
   onToggleInfoPanel?: () => void;
   onToggleInfoSearch?: () => void;
@@ -36,17 +27,12 @@ export interface ChatAreaProps {
 export function ChatArea({
   activeChat,
   threadItems,
-  messageDraft,
   mobileShowThread = false,
   isInfoPanelOpen = true,
   isInChatSearchOpen = false,
   inChatSearchQuery = '',
   errorBanner = null,
   config = CHATS_PAGE_CONFIG.chatArea,
-  composerConfig,
-  onMessageDraftChange,
-  onSendMessage,
-  onSendLike,
   onBackToList,
   onToggleInfoPanel,
   onToggleInfoSearch,
@@ -137,26 +123,6 @@ export function ChatArea({
           </button>
         </div>
         <div className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5 text-call-accent flex-shrink-0">
-          <IconButton
-            size="md"
-            variant="ghost"
-            aria-label="Start a voice call"
-            title="Voice call (Demo — logs a simulated call message)"
-            onClick={() => onSendMessage('📞 Started a voice call')}
-            className="text-call-accent hover:bg-[#f2f2f2]"
-          >
-            <Phone className="w-[18px] h-[18px] xl:w-5 xl:h-5 fill-current" strokeWidth={1.5} />
-          </IconButton>
-          <IconButton
-            size="md"
-            variant="ghost"
-            aria-label="Start a video call"
-            title="Video call (Demo — logs a simulated video call message)"
-            onClick={() => onSendMessage('📹 Started a video call')}
-            className="text-call-accent hover:bg-[#f2f2f2]"
-          >
-            <Video className="w-[19px] h-[19px] xl:w-[21px] xl:h-[21px] fill-current" strokeWidth={1.5} />
-          </IconButton>
           <IconButton
             size="md"
             variant="ghost"
@@ -290,19 +256,6 @@ export function ChatArea({
                         </div>
                       </Card>
                     )}
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 ml-1 xl:ml-2 self-center text-gray-400">
-                      <button
-                        type="button"
-                        aria-label={`More options for item at ${item.time}`}
-                        onClick={() => {
-                          const quoteText = item.text ?? 'Missed audio call';
-                          onMessageDraftChange(`Replying to "${quoteText}": `);
-                        }}
-                        className="cursor-pointer hover:text-gray-600"
-                      >
-                        <MoreHorizontal className="w-4 h-4 xl:w-[18px] xl:h-[18px]" />
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
@@ -310,14 +263,6 @@ export function ChatArea({
           })
         )}
       </div>
-
-      <ChatComposer
-        messageDraft={messageDraft}
-        config={composerConfig}
-        onMessageDraftChange={onMessageDraftChange}
-        onSendMessage={onSendMessage}
-        onSendLike={onSendLike}
-      />
     </main>
   );
 }

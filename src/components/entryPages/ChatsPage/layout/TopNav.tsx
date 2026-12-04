@@ -1,4 +1,4 @@
-import { Bell, Gamepad2, Grid, Home, Store, Tv, Users } from 'lucide-react';
+import { Bell, Gamepad2, Home, Store, Tv, Users } from 'lucide-react';
 import { AppView, TopNavTabId } from '../../../../core/config';
 import { CURRENT_USER_AVATAR } from '../../../../data/mockChats';
 import facebookLogo from '../../../../globalAsset/entryPages/ChatsPage/photos/logo.webp';
@@ -25,7 +25,6 @@ export interface TopNavProps {
   config?: ChatsPageConfig['topNav'];
   onSearchChange?: (query: string) => void;
   onSelectTopTab?: (tab: TopNavTabId) => void;
-  onToggleWorkspace?: () => void;
   onNotificationsClick?: () => void;
   onAccountProfileClick?: () => void;
 }
@@ -38,7 +37,6 @@ export function TopNav({
   config = CHATS_PAGE_CONFIG.topNav,
   onSearchChange,
   onSelectTopTab,
-  onToggleWorkspace,
   onNotificationsClick,
   onAccountProfileClick,
 }: TopNavProps) {
@@ -109,18 +107,6 @@ export function TopNav({
 
       {/* Right: User Menus — matches ChatInfoPanel width on desktop */}
       <div className="flex items-center gap-1.5 xl:gap-2 justify-end flex-shrink-0 pr-2.5 md:pr-3 xl:pr-4 pl-1.5 md:pl-2 md:w-[204px] lg:w-[244px] xl:w-[310px] 2xl:w-[340px]">
-        <IconButton
-          size="lg"
-          variant="neutral"
-          aria-label={
-            activeView === 'workspace' ? 'Back to Messenger chats' : 'Menu'
-          }
-          aria-pressed={activeView === 'workspace'}
-          onClick={onToggleWorkspace}
-          className={activeView === 'workspace' ? 'text-blue-600 bg-blue-50' : ''}
-        >
-          <Grid className="w-4 h-4 xl:w-5 xl:h-5" />
-        </IconButton>
         <IconButton
           size="lg"
           variant="neutral"

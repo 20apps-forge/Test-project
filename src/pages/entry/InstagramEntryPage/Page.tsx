@@ -1,15 +1,7 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bell,
-  BellOff,
-  Camera,
-  Heart,
-  Info,
   LifeBuoy,
-  Phone,
-  SendHorizontal,
-  Video,
 } from 'lucide-react';
 import { GLOBAL_APP_CONFIG, PopupConfig } from '../../../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../../../data/mockChats';
@@ -32,7 +24,6 @@ export interface InstagramEntryPageProps {
   threadItems: ThreadItem[];
   searchQuery: string;
   activeFilter?: ChatFilter;
-  messageDraft: string;
   mobileShowThread: boolean;
   errorBanner?: string | null;
   popupConfig?: PopupConfig;
@@ -41,12 +32,7 @@ export interface InstagramEntryPageProps {
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
   onResetFilters: () => void;
-  onMessageDraftChange: (draft: string) => void;
-  onSendMessage: (text: string) => void;
-  onSendLike: () => void;
-  onToggleMute?: (chatId: number) => void;
   onDismissError?: () => void;
-  onOpenWorkspace: () => void;
   onOpenEntryPopup?: (sourceTrigger?: string) => void;
   onAcceptTimedEntryPopup?: () => void;
   pageConfig?: InstagramPageConfig;
@@ -58,7 +44,6 @@ export function InstagramEntryPage({
   threadItems,
   searchQuery,
   activeFilter = 'All',
-  messageDraft,
   mobileShowThread,
   errorBanner = null,
   popupConfig = GLOBAL_APP_CONFIG.popup,
@@ -67,20 +52,13 @@ export function InstagramEntryPage({
   onBackToList,
   onSearchChange,
   onResetFilters,
-  onMessageDraftChange,
-  onSendMessage,
-  onSendLike,
-  onToggleMute,
   onDismissError,
-  onOpenWorkspace,
   onOpenEntryPopup,
   onAcceptTimedEntryPopup,
   pageConfig = INSTAGRAM_PAGE_CONFIG,
 }: InstagramEntryPageProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [isTimedPopupOpen, setIsTimedPopupOpen] = useState(false);
   const hasHandledTimedPopupRef = useRef(false);
-  const hasDraft = messageDraft.trim().length > 0;
 
   useEffect(() => {
     if (
@@ -125,21 +103,6 @@ export function InstagramEntryPage({
     }
     onOpenEntryPopup?.('instagram-support');
   }, [onAcceptTimedEntryPopup, onOpenEntryPopup]);
-
-  const handleAttachPhoto = () => {
-    const prefix =
-      messageDraft.length > 0 && !messageDraft.endsWith(' ')
-        ? `${messageDraft} `
-        : messageDraft;
-    onMessageDraftChange(`${prefix}[📷 Photo]`);
-    inputRef.current?.focus();
-  };
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!hasDraft) return;
-    onSendMessage(messageDraft);
-  };
 
   return (
     <div className="flex flex-1 overflow-hidden bg-white">
@@ -310,51 +273,6 @@ export function InstagramEntryPage({
                   {pageConfig.thread.supportCenterLabel}
                 </button>
               )}
-              {onToggleMute && (
-                <IconButton
-                  size="auto"
-                  variant="ghost"
-                  aria-label={
-                    activeChat.isMuted
-                      ? 'Unmute notifications'
-                      : 'Mute notifications'
-                  }
-                  aria-pressed={Boolean(activeChat.isMuted)}
-                  onClick={() => onToggleMute(activeChat.id)}
-                >
-                  {activeChat.isMuted ? (
-                    <BellOff className="w-5 h-5 text-blue-600" />
-                  ) : (
-                    <Bell className="w-5 h-5 text-neutral-700" />
-                  )}
-                </IconButton>
-              )}
-              <IconButton
-                size="auto"
-                variant="ghost"
-                aria-label="Voice call"
-                title="Voice call (Demo — logs a simulated call message)"
-                onClick={() => onSendMessage('📞 Started a voice call')}
-              >
-                <Phone className="w-5 h-5 text-neutral-700" />
-              </IconButton>
-              <IconButton
-                size="auto"
-                variant="ghost"
-                aria-label="Video call"
-                title="Video call (Demo — logs a simulated video call message)"
-                onClick={() => onSendMessage('📹 Started a video call')}
-              >
-                <Video className="w-5 h-5 text-neutral-700" />
-              </IconButton>
-              <IconButton
-                size="auto"
-                variant="ghost"
-                aria-label="Open Workspace"
-                onClick={onOpenWorkspace}
-              >
-                <Info className="w-5 h-5 text-neutral-700" />
-              </IconButton>
             </div>
           </header>
 
@@ -417,51 +335,6 @@ export function InstagramEntryPage({
               )
             )}
           </div>
-
-          <form
-            onSubmit={handleSubmit}
-            className="p-3 md:p-4 border-t border-neutral-100 flex items-center gap-2"
-          >
-            <div className="flex-1 flex items-center gap-2 border border-neutral-200 rounded-full px-3 py-2">
-              <button
-                type="button"
-                aria-label="Attach photo"
-                title="Attach photo (Demo — inserts a text placeholder)"
-                onClick={handleAttachPhoto}
-                className="text-neutral-500 hover:text-neutral-800 cursor-pointer flex-shrink-0"
-              >
-                <Camera className="w-5 h-5" />
-              </button>
-              <input
-                ref={inputRef}
-                type="text"
-                value={messageDraft}
-                onChange={(e) => onMessageDraftChange(e.target.value)}
-                placeholder={pageConfig.thread.composerPlaceholder}
-                aria-label="Instagram Direct message"
-                className="flex-1 bg-transparent text-sm focus:outline-none placeholder-neutral-500"
-              />
-              {hasDraft ? (
-                <button
-                  type="submit"
-                  aria-label="Send message"
-                  className="text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer inline-flex items-center gap-1"
-                >
-                  <SendHorizontal className="w-4 h-4" />
-                  {pageConfig.thread.sendLabel}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onSendLike}
-                  aria-label="Send heart"
-                  className="text-neutral-700 hover:text-red-500 cursor-pointer"
-                >
-                  <Heart className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-          </form>
         </main>
       ) : (
         <main className="hidden md:flex flex-1 items-center justify-center p-6">

@@ -21,7 +21,6 @@ export interface ChatsPageProps {
   threadItems: ThreadItem[];
   searchQuery: string;
   activeFilter: ChatFilter;
-  messageDraft: string;
   mobileShowThread: boolean;
   openAccordions: string[];
   isInChatSearchOpen: boolean;
@@ -35,15 +34,10 @@ export interface ChatsPageProps {
   onSearchChange: (query: string) => void;
   onFilterChange: (filter: ChatFilter) => void;
   onResetFilters: () => void;
-  onMessageDraftChange: (draft: string) => void;
-  onSendMessage: (text: string) => void;
-  onSendLike: () => void;
-  onToggleMute: (chatId: number) => void;
   onToggleAccordion: (title: string) => void;
   onToggleInChatSearch: () => void;
   onInChatSearchChange: (query: string) => void;
   onDismissError: () => void;
-  onOpenWorkspace: () => void;
   onOpenEntryPopup?: (sourceTrigger?: string) => void;
   onAcceptTimedEntryPopup?: () => void;
 }
@@ -54,7 +48,6 @@ export function ChatsPage({
   threadItems,
   searchQuery,
   activeFilter,
-  messageDraft,
   mobileShowThread,
   openAccordions,
   isInChatSearchOpen,
@@ -68,15 +61,10 @@ export function ChatsPage({
   onSearchChange,
   onFilterChange,
   onResetFilters,
-  onMessageDraftChange,
-  onSendMessage,
-  onSendLike,
-  onToggleMute,
   onToggleAccordion,
   onToggleInChatSearch,
   onInChatSearchChange,
   onDismissError,
-  onOpenWorkspace,
   onOpenEntryPopup,
   onAcceptTimedEntryPopup,
 }: ChatsPageProps) {
@@ -151,19 +139,6 @@ export function ChatsPage({
     setIsInfoPanelOpen((prev) => !prev);
   }, []);
 
-  const handleNewMessageClick = useCallback(() => {
-    if (activeChat) {
-      onSelectChat(activeChat.id);
-    } else if (chats.length > 0) {
-      onSelectChat(chats[0].id);
-    }
-    window.setTimeout(() => {
-      document
-        .querySelector<HTMLInputElement>('input[aria-label="Message"]')
-        ?.focus();
-    }, 0);
-  }, [activeChat, chats, onSelectChat]);
-
   return (
     <>
       <ChatSidebar
@@ -177,23 +152,16 @@ export function ChatsPage({
         onSearchChange={onSearchChange}
         onFilterChange={onFilterChange}
         onResetFilters={onResetFilters}
-        onOpenWorkspace={onOpenWorkspace}
-        onNewMessageClick={handleNewMessageClick}
       />
       <ChatArea
         activeChat={activeChat}
         threadItems={threadItems}
-        messageDraft={messageDraft}
         mobileShowThread={mobileShowThread}
         isInfoPanelOpen={isInfoPanelOpen}
         isInChatSearchOpen={isInChatSearchOpen}
         inChatSearchQuery={inChatSearchQuery}
         errorBanner={errorBanner}
         config={pageConfig.chatArea}
-        composerConfig={pageConfig.composer}
-        onMessageDraftChange={onMessageDraftChange}
-        onSendMessage={onSendMessage}
-        onSendLike={onSendLike}
         onBackToList={onBackToList}
         onToggleInfoPanel={handleToggleInfoPanel}
         onToggleInfoSearch={onToggleInChatSearch}
@@ -207,13 +175,11 @@ export function ChatsPage({
         isOpen={isInfoPanelOpen}
         isMobileOpen={isMobileInfoOpen}
         config={pageConfig.infoPanel}
-        onToggleMute={onToggleMute}
         onToggleInChatSearch={() => {
           setIsMobileInfoOpen(false);
           onToggleInChatSearch();
         }}
         onToggleAccordion={onToggleAccordion}
-        onOpenWorkspace={onOpenWorkspace}
         onOpenSupportPopup={onOpenEntryPopup}
         onCloseMobile={() => setIsMobileInfoOpen(false)}
       />

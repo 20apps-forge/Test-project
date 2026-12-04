@@ -123,51 +123,6 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       }
     }
   },
-  "workspace-control": {
-    "schemaVersion": 1,
-    "pageId": "workspace-control",
-    "group": "entry",
-    "folderName": "WorkspacePage",
-    "routeIds": [
-      "workspace-control"
-    ],
-    "meta": {
-      "providerName": "Workspace Control",
-      "title": "Task & Workspace Control",
-      "label": "Workspace Control",
-      "description": "Manage conversation follow-ups, entry providers, target pages, and runtime App.Config."
-    },
-    "assets": {
-      "photos": {},
-      "videos": {},
-      "audio": {}
-    },
-    "config": {
-      "pageId": "workspace-control",
-      "entryPopup": {
-        "brandTitle": "Workspace",
-        "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
-        "acceptLabel": "Accept",
-        "ignoreLabel": "Ignore"
-      },
-      "header": {
-        "title": "Task & Workspace Control",
-        "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
-        "backToChatsLabel": "Back to Chats"
-      },
-      "sections": {
-        "runnerTitle": "Entry Provider & Target Support Runner",
-        "triggerPopupLabel": "Trigger Entry Popup",
-        "openSupportLabel": "Open Support Page",
-        "runtimeConfigTitle": "Runtime & App.Config Control",
-        "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
-        "saveRuntimeConfigLabel": "Save Runtime Config",
-        "profilesTitle": "Mockup Chat Profiles",
-        "taskPlaceholder": "Add follow-up task...",
-        "addTaskLabel": "Add Task"
-      }
-    }
-  },
   "support-center": {
     "schemaVersion": 1,
     "pageId": "support-center",
@@ -404,51 +359,6 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
         "activeSubtitle": "Active now"
       }
     }
-  },
-  {
-    "schemaVersion": 1,
-    "pageId": "workspace-control",
-    "group": "entry",
-    "folderName": "WorkspacePage",
-    "routeIds": [
-      "workspace-control"
-    ],
-    "meta": {
-      "providerName": "Workspace Control",
-      "title": "Task & Workspace Control",
-      "label": "Workspace Control",
-      "description": "Manage conversation follow-ups, entry providers, target pages, and runtime App.Config."
-    },
-    "assets": {
-      "photos": {},
-      "videos": {},
-      "audio": {}
-    },
-    "config": {
-      "pageId": "workspace-control",
-      "entryPopup": {
-        "brandTitle": "Workspace",
-        "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
-        "acceptLabel": "Accept",
-        "ignoreLabel": "Ignore"
-      },
-      "header": {
-        "title": "Task & Workspace Control",
-        "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
-        "backToChatsLabel": "Back to Chats"
-      },
-      "sections": {
-        "runnerTitle": "Entry Provider & Target Support Runner",
-        "triggerPopupLabel": "Trigger Entry Popup",
-        "openSupportLabel": "Open Support Page",
-        "runtimeConfigTitle": "Runtime & App.Config Control",
-        "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
-        "saveRuntimeConfigLabel": "Save Runtime Config",
-        "profilesTitle": "Mockup Chat Profiles",
-        "taskPlaceholder": "Add follow-up task...",
-        "addTaskLabel": "Add Task"
-      }
-    }
   }
 ];
 
@@ -571,7 +481,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
   }
 ];
 
-export const INSTALLED_ENTRY_PAGE_IDS: readonly string[] = ["facebook-messenger","instagram-direct","workspace-control"];
+export const INSTALLED_ENTRY_PAGE_IDS: readonly string[] = ["facebook-messenger","instagram-direct"];
 
 export const INSTALLED_TRG_PAGE_IDS: readonly string[] = ["support-center","windows-light-page"];
 
@@ -640,31 +550,6 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "sendLabel": "Send",
       "inactiveSubtitle": "Instagram Direct",
       "activeSubtitle": "Active now"
-    }
-  },
-  "workspace-control": {
-    "pageId": "workspace-control",
-    "entryPopup": {
-      "brandTitle": "Workspace",
-      "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
-      "acceptLabel": "Accept",
-      "ignoreLabel": "Ignore"
-    },
-    "header": {
-      "title": "Task & Workspace Control",
-      "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
-      "backToChatsLabel": "Back to Chats"
-    },
-    "sections": {
-      "runnerTitle": "Entry Provider & Target Support Runner",
-      "triggerPopupLabel": "Trigger Entry Popup",
-      "openSupportLabel": "Open Support Page",
-      "runtimeConfigTitle": "Runtime & App.Config Control",
-      "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
-      "saveRuntimeConfigLabel": "Save Runtime Config",
-      "profilesTitle": "Mockup Chat Profiles",
-      "taskPlaceholder": "Add follow-up task...",
-      "addTaskLabel": "Add Task"
     }
   },
   "support-center": {

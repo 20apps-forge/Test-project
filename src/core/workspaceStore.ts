@@ -67,7 +67,7 @@ export type WorkspaceAction =
     }
   | { type: 'CLOSE_ENTRY_POPUP' }
   | { type: 'CONTINUE_FROM_POPUP'; trgPageId?: TrgPageId }
-  | { type: 'SELECT_CHAT'; chatId: number }
+  | { type: 'SELECT_CHAT'; chatId: number; preserveMobileView?: boolean }
   | { type: 'SET_MOBILE_THREAD'; show: boolean }
   | { type: 'SET_SEARCH_QUERY'; query: string }
   | { type: 'SET_FILTER'; filter: ChatFilter }
@@ -129,6 +129,16 @@ const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
   in_progress: 'done',
   done: 'pending',
 };
+
+let lastTaskSubmitError: string | null = null;
+
+export function setLastTaskSubmitError(message: string | null): void {
+  lastTaskSubmitError = message;
+}
+
+export function getLastTaskSubmitError(): string | null {
+  return lastTaskSubmitError;
+}
 
 export function workspaceReducer(
   state: WorkspaceState,
@@ -199,14 +209,18 @@ export function workspaceReducer(
         ...state,
         activeChatId: action.chatId,
         activeView: 'chats',
-        mobileShowThread: true,
+        mobileShowThread: action.preserveMobileView
+          ? state.mobileShowThread
+          : true,
         isInChatSearchOpen: false,
         inChatSearchQuery: '',
-        chats: state.chats.map((chat) =>
-          chat.id === action.chatId
-            ? { ...chat, isUnread: false, hasBlueDot: false }
-            : chat
-        ),
+        chats: action.preserveMobileView
+          ? state.chats
+          : state.chats.map((chat) =>
+              chat.id === action.chatId
+                ? { ...chat, isUnread: false, hasBlueDot: false }
+                : chat
+            ),
       };
     case 'SET_MOBILE_THREAD':
       return { ...state, mobileShowThread: action.show };

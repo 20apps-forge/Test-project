@@ -89,14 +89,24 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     trustProxyHeaders: options.trustProxyHeaders ?? false,
   });
 
+  const resolvedAuthToken =
+    (options.apiAuthToken ?? env.API_AUTH_TOKEN?.trim()) || '';
+  const resolvedCorsOrigin =
+    (options.corsOrigin ?? env.CORS_ALLOWED_ORIGIN?.trim()) ||
+    (resolvedAuthToken ? '' : '*');
+
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=()'
+    );
     next();
   });
 
-  app.use('/api', express.raw({ type: '*/*', limit: '100kb' }));
+  app.use('/api', express.raw({ type: () => true, limit: '100kb' }));
 
   app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -142,6 +152,18 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (resolvedCorsOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', resolvedCorsOrigin);
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PATCH, DELETE, HEAD, OPTIONS'
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Api-Key'
+      );
+    }
     if (
       typeof err === 'object' &&
       err !== null &&

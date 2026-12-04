@@ -82,7 +82,48 @@ export function resolveConfigFromShape<T>(
     }
 
     if (Array.isArray(baseVal)) {
-      out[key] = Array.isArray(rawVal) ? [...rawVal] : [...baseVal];
+      if (!Array.isArray(rawVal) || hasForbiddenKeyDeep(rawVal)) {
+        out[key] = [...baseVal];
+        continue;
+      }
+      if (baseVal.length > 0) {
+        const sample = baseVal[0];
+        if (typeof sample === 'string') {
+          const valid = rawVal.every(
+            (item) => typeof item === 'string' && item.trim().length > 0
+          );
+          out[key] = valid
+            ? rawVal.map((item) => (item as string).trim())
+            : [...baseVal];
+          continue;
+        }
+        if (typeof sample === 'number') {
+          const valid = rawVal.every(
+            (item) => typeof item === 'number' && Number.isFinite(item)
+          );
+          out[key] = valid ? [...rawVal] : [...baseVal];
+          continue;
+        }
+        if (typeof sample === 'boolean') {
+          const valid = rawVal.every((item) => typeof item === 'boolean');
+          out[key] = valid ? [...rawVal] : [...baseVal];
+          continue;
+        }
+        if (isPlainJsonObject(sample)) {
+          const valid = rawVal.every((item) => isPlainJsonObject(item));
+          const itemOptions: ResolveConfigOptions = {
+            ...options,
+            preserveKeys: new Set<string>(),
+          };
+          out[key] = valid
+            ? rawVal.map((item) =>
+                resolveConfigFromShape(sample, item, itemOptions)
+              )
+            : [...baseVal];
+          continue;
+        }
+      }
+      out[key] = [...rawVal];
       continue;
     }
 
@@ -176,6 +217,74 @@ export function validateConfigPatchAgainstShape(
           ok: false,
           error: `${fieldPath} must be an array.`,
         };
+      }
+      if (hasForbiddenKeyDeep(rawVal)) {
+        return {
+          ok: false,
+          error: `${fieldPath} contains forbidden prototype key.`,
+        };
+      }
+      if (baseVal.length > 0) {
+        const sample = baseVal[0];
+        if (typeof sample === 'string') {
+          const normalized: string[] = [];
+          for (let i = 0; i < rawVal.length; i++) {
+            const item = rawVal[i];
+            if (typeof item !== 'string' || !item.trim()) {
+              return {
+                ok: false,
+                error: `${fieldPath}[${i}] must be a non-empty string.`,
+              };
+            }
+            normalized.push(item.trim());
+          }
+          patch[key] = normalized;
+          continue;
+        }
+        if (typeof sample === 'number') {
+          for (let i = 0; i < rawVal.length; i++) {
+            const item = rawVal[i];
+            if (typeof item !== 'number' || !Number.isFinite(item)) {
+              return {
+                ok: false,
+                error: `${fieldPath}[${i}] must be a finite number.`,
+              };
+            }
+          }
+          patch[key] = [...rawVal];
+          continue;
+        }
+        if (typeof sample === 'boolean') {
+          for (let i = 0; i < rawVal.length; i++) {
+            if (typeof rawVal[i] !== 'boolean') {
+              return {
+                ok: false,
+                error: `${fieldPath}[${i}] must be a boolean.`,
+              };
+            }
+          }
+          patch[key] = [...rawVal];
+          continue;
+        }
+        if (isPlainJsonObject(sample)) {
+          const itemOptions: ValidateConfigOptions = {
+            ...options,
+            forbiddenPatchKeys: new Set<string>(),
+          };
+          const validatedItems: Record<string, unknown>[] = [];
+          for (let i = 0; i < rawVal.length; i++) {
+            const nested = validateConfigPatchAgainstShape(
+              sample,
+              rawVal[i],
+              `${fieldPath}[${i}]`,
+              itemOptions
+            );
+            if (!nested.ok) return nested;
+            validatedItems.push(nested.patch);
+          }
+          patch[key] = validatedItems;
+          continue;
+        }
       }
       patch[key] = [...rawVal];
       continue;

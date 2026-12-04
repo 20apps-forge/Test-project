@@ -9,24 +9,26 @@ Supported release paths for **`messenger-clone`**.
 Run and verify every step locally before shipping:
 
 ```bash
-bun install --frozen-lockfile --dry-run
-bun audit
+npm run pages:sync
+npm audit --omit=dev
 npm run lint
 npm test
 npm run cf:build
 ```
 
 Expected verified outputs:
+- `npm run pages:sync`: regenerates `src/generated/pages.{manifest,ui}.gen.ts` (`3 entry + 2 trg` built-in pages).
+- `npm audit --omit=dev`: `0` production dependency vulnerabilities.
 - `npm run lint`: `0` TypeScript errors across root app and `functions/tsconfig.json`.
-- `npm test`: `58 / 58` passing across `13` test files.
-- `npm run cf:build`: clean `dist/` (`vite build` + `copy-unbundled-src-assets` pruning `.ts`/`.gitkeep`/`assets/aistudio`) and compiled Worker bundle in `.wrangler/functions-dist`.
+- `npm test`: `98 / 98` passing across `16` test files (including `scripts/manageApp.test.ts`).
+- `npm run cf:build`: clean `dist/` (`vite build` + `copy-unbundled-src-assets` pruning `.ts`/`.gitkeep`/`assets/aistudio`, zero `manage/` output) and compiled Worker bundle in `.wrangler/functions-dist`.
 
 ---
 
 ## 2. Target Deployment Models
 
 ### A. Cloudflare Pages & Functions
-1. Build command for Cloudflare Pages dashboard: `npm run build` (Cloudflare Pages automatically compiles `functions/api/[[path]].ts` alongside `dist/`).
+1. Build command for Cloudflare Pages dashboard: `npm run build` (runs `prebuild` `npm run pages:sync` automatically; Cloudflare Pages compiles `functions/api/[[path]].ts` alongside `dist/`).
 2. Build output directory: `dist` (configured in `wrangler.toml`: `pages_build_output_dir = "dist"`).
 3. Node.js build image version: `22` (`.nvmrc` / `.node-version`).
 4. CLI deployment (requires authenticated Cloudflare Wrangler session):
@@ -40,4 +42,4 @@ Expected verified outputs:
 npm run build
 npm start
 ```
-Serves `dist/` statically with Express `/api/*` endpoints and wildcard SPA fallback on `0.0.0.0:${PORT:-3000}`.
+`tsx` is declared in runtime `dependencies` so `npm ci --omit=dev && npm start` runs cleanly in production. Serves `dist/` statically (`/assets/*` immutable, `dist/index.html` `no-store`) with Express `/api/*` endpoints and wildcard SPA fallback on `0.0.0.0:${PORT:-3000}`.

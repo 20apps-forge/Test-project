@@ -968,6 +968,114 @@ test('Phase 02 (PROD-05): Cloudflare Pages Function enforces context.env securit
   );
 });
 
+test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale overwrite and D1 batch obeys 100-param SQL cap beyond 105 messages/tasks', async () => {
+  // 1) AUDIT20-02: If persistence.load() fails before a mutating request, engine returns 503 and NEVER calls save()
+  let saveCalls = 0;
+  const failReadHandler = createPagesApiHandler({
+    persistence: {
+      async load() {
+        throw new Error('Transient read outage');
+      },
+      async save() {
+        saveCalls += 1;
+      },
+    },
+  });
+  const blockedWrite = await invokePagesFunction(
+    failReadHandler,
+    '/api/workspace/tasks',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Must Not Overwrite Live DB' }),
+    }
+  );
+  assert.equal(blockedWrite.status, 503);
+  assert.equal(
+    ((await blockedWrite.json()) as { code: string }).code,
+    'STORAGE_WRITE_FAILED'
+  );
+  assert.equal(saveCalls, 0, 'save() must not run when pre-mutation load() fails');
+
+  // 2) AUDIT20-03: Enforce Cloudflare D1 hard 100-parameter cap per statement and save >105 messages & >105 tasks
+  const { d1: baseD1, close } = createMockD1Database();
+  const strictD1 = {
+    exec: baseD1.exec.bind(baseD1),
+    batch: baseD1.batch.bind(baseD1),
+    prepare(query: string) {
+      const stmt = baseD1.prepare(query);
+      return {
+        bind(...values: unknown[]) {
+          if (values.length > 100) {
+            throw new Error(
+              `D1_ERROR: too many SQL variables (${values.length} > 100)`
+            );
+          }
+          return stmt.bind(...values);
+        },
+      };
+    },
+  } as unknown as D1Database;
+
+  try {
+    const handler = createPagesApiHandler({ rateLimitMaxMutatingPerMinute: 500 });
+    for (let i = 1; i <= 105; i += 1) {
+      const msgRes = await invokePagesFunction(
+        handler,
+        '/api/chats/1/messages',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: `D1 Stress Message #${i}` }),
+        },
+        { DB: strictD1 }
+      );
+      assert.equal(msgRes.status, 201);
+    }
+    for (let i = 1; i <= 105; i += 1) {
+      const taskRes = await invokePagesFunction(
+        handler,
+        '/api/workspace/tasks',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: `D1 Stress Task #${i}`, linkedChatId: 1 }),
+        },
+        { DB: strictD1 }
+      );
+      assert.equal(taskRes.status, 201);
+    }
+
+    // Verify a cold isolate reads back all persisted rows cleanly
+    const coldIsolate = createPagesApiHandler();
+    const msgsRes = await invokePagesFunction(
+      coldIsolate,
+      '/api/chats/1/messages',
+      undefined,
+      { DB: strictD1 }
+    );
+    const msgsJson = (await msgsRes.json()) as { items: Array<{ text?: string }> };
+    assert.ok(msgsJson.items.length >= 106);
+    assert.equal(
+      msgsJson.items[msgsJson.items.length - 1]?.text,
+      'D1 Stress Message #105'
+    );
+
+    const tasksRes = await invokePagesFunction(
+      coldIsolate,
+      '/api/workspace/tasks',
+      undefined,
+      { DB: strictD1 }
+    );
+    const tasksJson = (await tasksRes.json()) as { tasks: Array<{ title: string }> };
+    assert.ok(tasksJson.tasks.length >= 105);
+    assert.equal(tasksJson.tasks[0]?.title, 'D1 Stress Task #105');
+  } finally {
+    close();
+  }
+});
+
+
 
 
 

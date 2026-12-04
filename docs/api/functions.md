@@ -18,7 +18,7 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
 
 ### `createApiApp(options?: CreateApiAppOptions): express.Express` & `startServer(port?: number): Promise<http.Server>`
 - **Module:** `server.ts`
-- **Purpose:** Node.js Express adapter wrapping `createApiEngine` on `/api/*` with `express.raw({ type: '*/*', limit: '100kb' })`.
+- **Purpose:** Node.js Express adapter wrapping `createApiEngine` on `/api/*` with `express.raw({ type: () => true, limit: '100kb' })`.
 - **`startServer(port)`:** Defaults `port` to `Number(process.env.PORT) || 3000`. Mounts `vite.middlewares` when `NODE_ENV !== 'production'`, or serves `/assets` (`maxAge: '365d', immutable: true`), `dist/` (`maxAge: '1h'`), and SPA wildcard fallback (`* -> dist/index.html` with `Cache-Control: no-store`) when `NODE_ENV === 'production'`. Binds `'0.0.0.0'` and drains DB pools on `SIGINT`/`SIGTERM`.
 - **Errors:** Returns `413 PAYLOAD_TOO_LARGE` (`entity.too.large`) or `500 INTERNAL_ERROR`.
 
@@ -74,7 +74,7 @@ All HTTP client functions use `requestJson<T>` with a configurable `AbortControl
 | `createWorkspaceTask(title: string, linkedChatId?: number, details?: string)` | `POST /api/workspace/tasks` | `{ task: WorkspaceTask }` |
 | `cycleWorkspaceTask(taskId: number)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
 | `updateWorkspaceTask(taskId: number, patch: WorkspaceTaskUpdatePatch)` | `PATCH /api/workspace/tasks/${taskId}` | `{ task: WorkspaceTask }` |
-| `deleteWorkspaceTask(taskId: number)` | `DELETE /api/workspace/tasks/${taskId}` | `{ deletedId: number }` |
+| `deleteWorkspaceTask(taskId: number)` | `DELETE /api/workspace/tasks/${taskId}` | `{ deletedId: number; tasks: WorkspaceTask[] }` |
 
 ---
 
@@ -84,7 +84,7 @@ All HTTP client functions use `requestJson<T>` with a configurable `AbortControl
 - Returns the baseline state hydrated from `APP_CONFIG`, `CHAT_LIST`, `THREAD_ITEMS_BY_CHAT_ID`, `INITIAL_WORKSPACE_TASKS`, `ACTIVE_ENTRY_PAGE_ID`, `ACTIVE_TRG_PAGE_ID`, and `createDefaultProfileConfig()`.
 
 ### `workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState`
-- Pure reducer handling 29 discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_TASKS`, `UPDATE_TASK`, `DELETE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`).
+- Pure reducer handling 30 discriminated action types (`SET_VIEW`, `SET_TOP_TAB`, `SET_ENTRY_PAGE`, `SET_TRG_PAGE`, `OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`, `SELECT_CHAT`, `SET_MOBILE_THREAD`, `SET_SEARCH_QUERY`, `SET_FILTER`, `RESET_FILTERS`, `SET_MESSAGE_DRAFT`, `SET_CHATS`, `UPDATE_CHAT`, `SET_THREADS`, `MERGE_CHAT_THREAD`, `APPEND_THREAD_ITEM`, `TOGGLE_MUTE_CHAT`, `TOGGLE_ACCORDION`, `TOGGLE_IN_CHAT_SEARCH`, `SET_IN_CHAT_SEARCH_QUERY`, `SET_ERROR_BANNER`, `SET_TASKS`, `UPDATE_TASK`, `DELETE_TASK`, `ADD_TASK`, `CYCLE_TASK_STATUS`, `SET_PROFILE_CONFIG`, `HANDLE_ESCAPE`).
 
 ### `resolveEscapeAction(params: { searchQuery: string; activeView: AppView }): EscapeResult`
 - Returns `'clear-search'` if `searchQuery.trim().length > 0`; else `'return-chats'` if `activeView === 'workspace' || activeView === 'support'`; else `'none'`. Note: `workspaceReducer` `'HANDLE_ESCAPE'` additionally closes `entryPopup.isOpen` first before calling `resolveEscapeAction`.
@@ -94,7 +94,7 @@ All HTTP client functions use `requestJson<T>` with a configurable `AbortControl
 ## 5. Chats & Profile Generator (`src/data/mockChats.ts`, `src/data/profileGenerator.ts`)
 
 ### Chat Selectors (`src/data/mockChats.ts`)
-- `filterChats(chats: readonly ChatItem[], searchQuery: string, activeFilter: ChatFilter): ChatItem[]` — Case-insensitive substring match against `name`, `lastMsg`, or `subtitle` combined with `activeFilter` (`'All' | 'Unread' | 'Groups' | 'Communities'`).
+- `filterChats(chats: ChatItem[], query: string, filter: ChatFilter): ChatItem[]` — Case-insensitive substring match against `chat.name` combined with `activeFilter` (`'All' | 'Unread' | 'Groups' | 'Communities'`).
 - `getActiveChat(chats: readonly ChatItem[], activeChatId: number): ChatItem | null` — Returns matching chat or `chats[0] ?? null`.
 - `getThreadItems(chatId: number | undefined, threadsByChatId: Record<number, ThreadItem[]>): ThreadItem[]` — Returns `threadsByChatId[chatId] ?? []`.
 
@@ -114,7 +114,7 @@ All HTTP client functions use `requestJson<T>` with a configurable `AbortControl
 
 - **`src/runner/entryRouting.tsx`:** `resolveEntryPageId(requestedId?, fallbackId = ACTIVE_ENTRY_PAGE_ID)`, `getEntryPageMeta(entryPageId?, fallbackId = ACTIVE_ENTRY_PAGE_ID)`.
 - **`src/runner/entryPopup.tsx`:** `buildEntryPopupConfig({ entryPageId, sourceTrigger?, requestedTrgPageId?, popupConfig?, routingConfig? })`.
-- **`src/trgCore/trgRouting.ts`:** `resolveTargetPage(requestedId?, fallbackId = ACTIVE_TRG_PAGE_ID)`, `resolveTargetByTrigger(sourceTrigger?, routingConfig = GLOBAL_APP_CONFIG.routing)`.
+- **`src/trgCore/trgRouting.ts`:** `buildTargetRegistry(manifests)`, `mergeInstalledTargetManifests(registry, manifests)`, `resolveTargetPage(requestedId?, fallbackId = ACTIVE_TRG_PAGE_ID)`, `resolveTargetByTrigger(sourceTrigger?, routingConfig = GLOBAL_APP_CONFIG.routing)`.
 - **`src/globalAsset/index.ts`:** `getChatsAvatarPool()`, overloaded `getPageAssets(scope, pageName)`, `getPageAssetMediaPath(scope, pageName, mediaType, fileName?)`.
 - **`src/components/trgpages/SupportPage/trgPopup.tsx`:** `resolveSupportTrgPopup(popupId?: SupportTrgPopupId)`.
 - **`src/components/trgpages/windowsLight/backgroundResolver.ts`:** `resolveWindowsLightBackground(localBgCandidates = {}, fallbackUrl = WINDOWS_LIGHT_FALLBACK_BG_URL)` — selects matching `/bg.<ext>` ordered by `SUPPORTED_BG_EXTENSIONS` priority or returns `{ src: fallbackUrl, source: 'remote-fallback' }`.

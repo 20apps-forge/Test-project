@@ -84,6 +84,15 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
       ?.entryPopup?.message,
     CHATS_PAGE_CONFIG.entryPopup.message
   );
+  assert.equal(CHATS_PAGE_CONFIG.topNav.notificationsLabel, 'Notifications');
+  assert.equal(
+    (
+      chatsManifest?.config as
+        | { topNav?: { notificationsLabel?: string } }
+        | undefined
+    )?.topNav?.notificationsLabel,
+    'Notifications'
+  );
   assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.brandTitle, 'Instagram');
   assert.equal(WORKSPACE_PAGE_CONFIG.entryPopup.brandTitle, 'Workspace');
   assert.deepEqual(SUPPORT_PAGE_CONFIG.trgPopups, SUPPORT_TRG_POPUPS);

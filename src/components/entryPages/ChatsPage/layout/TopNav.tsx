@@ -34,7 +34,7 @@ export function TopNav({
   activeView = 'chats',
   activeTopTab = 'home',
   searchQuery = '',
-  notificationsCount = 13,
+  notificationsCount = 0,
   config = CHATS_PAGE_CONFIG.topNav,
   onSearchChange,
   onSelectTopTab,

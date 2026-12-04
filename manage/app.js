@@ -102,6 +102,7 @@ function escapeHtml(s) {
 }
 
 const FORBIDDEN_MANIFEST_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PROTECTED_CORE_PAGE_IDS = new Set(['workspace-control']);
 const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
 const VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const ALLOWED_MANIFEST_ROOT_KEYS = new Set([
@@ -536,6 +537,12 @@ function applyFlatEdit(idx, raw) {
         if (m) renderDetailModalBody(m);
         return false;
       }
+      if (hasForbiddenKeyDeep(parsed)) {
+        showToast('error', `${r.key} contains forbidden prototype key`);
+        const m = session.manifests.find((x) => x.pageId === detailPageId);
+        if (m) renderDetailModalBody(m);
+        return false;
+      }
       r.value = parsed;
     } catch {
       showToast('error', `${r.key} must be valid JSON array syntax`);
@@ -578,6 +585,10 @@ window.commitPageDetail = function () {
 window.confirmDeletePage = function (pageId) {
   const m = session.manifests.find((x) => x.pageId === pageId);
   if (!m) return;
+  if (PROTECTED_CORE_PAGE_IDS.has(m.pageId)) {
+    showToast('error', `Cannot delete required core page "${m.pageId}".`);
+    return;
+  }
   const sameGroup = session.manifests.filter((x) => x.group === m.group);
   if (sameGroup.length <= 1) {
     showToast('error', `Cannot delete the last remaining ${m.group} page.`);
@@ -591,6 +602,11 @@ window.confirmDeletePage = function (pageId) {
 window.doDeletePage = function () {
   const m = session.manifests.find((x) => x.pageId === deleteTargetId);
   if (!m) return;
+  if (PROTECTED_CORE_PAGE_IDS.has(m.pageId)) {
+    showToast('error', `Cannot delete required core page "${m.pageId}".`);
+    closeModal('deletePageModal');
+    return;
+  }
   const prefix = `src/pages/${m.group}/${m.folderName}/`;
   for (const key of Array.from(session.files.keys())) {
     if (key.startsWith(prefix)) session.files.delete(key);
@@ -789,7 +805,7 @@ window.exportCleanZip = function () {
   a.href = url;
   a.download = `${session.projectName}-updated.zip`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   closeModal('exportModal');
   addLog('success', `Exported ${exportEntries.length} clean files (manage/ excluded)`);
   showToast('success', 'Clean project .zip downloaded (manage/ excluded)');

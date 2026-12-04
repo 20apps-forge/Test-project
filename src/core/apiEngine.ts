@@ -89,7 +89,11 @@ export interface ApiEngine {
 }
 
 const MAX_JSON_BODY_BYTES = 100 * 1024;
+const MAX_MESSAGES_PER_CHAT = 500;
+const MAX_WORKSPACE_TASKS = 500;
 const DEFAULT_RATE_LIMIT_MAX_MUTATING_PER_MINUTE = 120;
+const MAX_AUTH_FAILURES_PER_MINUTE_CAP = 30;
+const MIN_AUTH_FAILURES_PER_MINUTE_FLOOR = 5;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const VALID_PROFILE_MODES = new Set<ProfileMode>(['default', 'auto', 'builtin']);
 const VALID_PROFILE_SCOPES = new Set<ProfileScope>(['direct', 'all']);
@@ -107,6 +111,9 @@ const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
 };
 
 function buildCorsHeaders(corsOrigin: string): Record<string, string> {
+  if (!corsOrigin) {
+    return {};
+  }
   return {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
@@ -215,7 +222,7 @@ async function readJsonBody(
 
   const contentType = request.headers.get('content-type');
   if (
-    contentType &&
+    !contentType ||
     !contentType.toLowerCase().includes('application/json')
   ) {
     return {
@@ -294,8 +301,10 @@ function extractProvidedAuthToken(request: ApiIncomingRequest): string | null {
 export function createApiEngine(
   options: CreateApiEngineOptions = {}
 ): ApiEngine {
-  const corsOrigin = options.corsOrigin?.trim() || '*';
   const expectedAuthToken = options.apiAuthToken?.trim() || '';
+  const explicitCorsOrigin = options.corsOrigin?.trim() || '';
+  // When API_AUTH_TOKEN is enabled without an explicit CORS_ALLOWED_ORIGIN, default to same-origin (omit wildcard '*')
+  const corsOrigin = explicitCorsOrigin || (expectedAuthToken ? '' : '*');
   const trustProxyHeaders = Boolean(options.trustProxyHeaders);
   const maxMutatingPerMinute =
     typeof options.rateLimitMaxMutatingPerMinute === 'number' &&
@@ -303,7 +312,35 @@ export function createApiEngine(
     options.rateLimitMaxMutatingPerMinute > 0
       ? Math.trunc(options.rateLimitMaxMutatingPerMinute)
       : DEFAULT_RATE_LIMIT_MAX_MUTATING_PER_MINUTE;
+  const maxAuthFailuresPerMinute = Math.min(
+    Math.max(maxMutatingPerMinute, MIN_AUTH_FAILURES_PER_MINUTE_FLOOR),
+    MAX_AUTH_FAILURES_PER_MINUTE_CAP
+  );
   const mutatingTimestampsByIp = new Map<string, number[]>();
+  const authFailureTimestampsByIp = new Map<string, number[]>();
+
+  function pruneRateLimitMap(
+    store: Map<string, number[]>,
+    key: string,
+    windowStart: number
+  ): void {
+    if (store.size >= 128) {
+      for (const [entryKey, timestamps] of store.entries()) {
+        const active = timestamps.filter((ts) => ts > windowStart);
+        if (active.length === 0) {
+          store.delete(entryKey);
+        } else if (active.length !== timestamps.length) {
+          store.set(entryKey, active);
+        }
+      }
+    }
+    if (store.size >= 512 && !store.has(key)) {
+      const oldestKey = store.keys().next().value;
+      if (typeof oldestKey === 'string') {
+        store.delete(oldestKey);
+      }
+    }
+  }
 
   function isRateLimited(request: ApiIncomingRequest): boolean {
     const now = Date.now();
@@ -317,23 +354,40 @@ export function createApiEngine(
       return true;
     }
     recent.push(now);
-    if (mutatingTimestampsByIp.size >= 128) {
-      for (const [entryKey, timestamps] of mutatingTimestampsByIp.entries()) {
-        const active = timestamps.filter((ts) => ts > windowStart);
-        if (active.length === 0) {
-          mutatingTimestampsByIp.delete(entryKey);
-        } else if (active.length !== timestamps.length) {
-          mutatingTimestampsByIp.set(entryKey, active);
-        }
-      }
-    }
-    if (mutatingTimestampsByIp.size >= 512 && !mutatingTimestampsByIp.has(key)) {
-      const oldestKey = mutatingTimestampsByIp.keys().next().value;
-      if (typeof oldestKey === 'string') {
-        mutatingTimestampsByIp.delete(oldestKey);
-      }
-    }
+    pruneRateLimitMap(mutatingTimestampsByIp, key, windowStart);
     mutatingTimestampsByIp.set(key, recent);
+    return false;
+  }
+
+  function isAuthFailureRateLimited(request: ApiIncomingRequest): boolean {
+    const now = Date.now();
+    const key = extractClientIpKey(request, trustProxyHeaders);
+    const windowStart = now - RATE_LIMIT_WINDOW_MS;
+    const recent = (authFailureTimestampsByIp.get(key) ?? []).filter(
+      (ts) => ts > windowStart
+    );
+    if (recent.length === 0) {
+      authFailureTimestampsByIp.delete(key);
+      return false;
+    }
+    authFailureTimestampsByIp.set(key, recent);
+    return recent.length >= maxAuthFailuresPerMinute;
+  }
+
+  function recordAuthFailure(request: ApiIncomingRequest): boolean {
+    const now = Date.now();
+    const key = extractClientIpKey(request, trustProxyHeaders);
+    const windowStart = now - RATE_LIMIT_WINDOW_MS;
+    const recent = (authFailureTimestampsByIp.get(key) ?? []).filter(
+      (ts) => ts > windowStart
+    );
+    if (recent.length >= maxAuthFailuresPerMinute) {
+      authFailureTimestampsByIp.set(key, recent);
+      return true;
+    }
+    recent.push(now);
+    pruneRateLimitMap(authFailureTimestampsByIp, key, windowStart);
+    authFailureTimestampsByIp.set(key, recent);
     return false;
   }
 
@@ -381,13 +435,16 @@ export function createApiEngine(
     return threadsByChatId;
   }
 
-  async function syncFromPersistence(force = false): Promise<void> {
-    if (!persistence) return;
-    if (hasHydratedFromPersistence && !force) return;
+  async function syncFromPersistence(
+    force = false,
+    failClosed = false
+  ): Promise<Response | null> {
+    if (!persistence) return null;
+    if (hasHydratedFromPersistence && !force) return null;
     try {
       const snapshot = await persistence.load();
       hasHydratedFromPersistence = true;
-      if (!snapshot || typeof snapshot !== 'object') return;
+      if (!snapshot || typeof snapshot !== 'object') return null;
 
       if (snapshot.appConfig && typeof snapshot.appConfig === 'object') {
         appConfig = resolveGlobalAppConfig(snapshot.appConfig, GLOBAL_APP_CONFIG);
@@ -424,8 +481,17 @@ export function createApiEngine(
           }
         }
       }
+      return null;
     } catch {
-      // Keep current in-memory baseline resilient if initial storage read fails
+      if (failClosed) {
+        return respondError(
+          503,
+          'Failed to sync latest state from active storage backend before writing',
+          'STORAGE_WRITE_FAILED'
+        );
+      }
+      // Keep current in-memory baseline resilient on read-only GETs if storage read fails
+      return null;
     }
   }
 
@@ -468,7 +534,11 @@ export function createApiEngine(
     pathname: string,
     isMutatingRequest: boolean
   ): Promise<Response> {
-    await syncFromPersistence(isMutatingRequest || Boolean(options.forceSyncOnRead));
+    const syncErr = await syncFromPersistence(
+      isMutatingRequest || Boolean(options.forceSyncOnRead),
+      isMutatingRequest
+    );
+    if (syncErr) return syncErr;
 
     if (pathname === '/api/config') {
       if (method === 'GET') {
@@ -686,8 +756,12 @@ export function createApiEngine(
           sender: 'me',
         };
         const prevChatState = { ...chat };
-        existing.push(newItem);
-        messagesByChatId.set(chatId, existing);
+        const prevItems = [...existing];
+        const nextItems = [...existing, newItem];
+        if (nextItems.length > MAX_MESSAGES_PER_CHAT) {
+          nextItems.splice(0, nextItems.length - MAX_MESSAGES_PER_CHAT);
+        }
+        messagesByChatId.set(chatId, nextItems);
 
         chat.lastMsg = rawText;
         chat.time = 'Just now';
@@ -697,7 +771,7 @@ export function createApiEngine(
 
         const persistErr = await persistState();
         if (persistErr) {
-          existing.pop();
+          messagesByChatId.set(chatId, prevItems);
           Object.assign(chat, prevChatState);
           return persistErr;
         }
@@ -794,6 +868,13 @@ export function createApiEngine(
               'INVALID_LINKED_CHAT_ID'
             );
           }
+          if (!chats.some((c) => c.id === parsed)) {
+            return respondError(
+              400,
+              'Referenced linkedChatId does not exist',
+              'INVALID_LINKED_CHAT_ID'
+            );
+          }
           linkedChatId = parsed;
         }
 
@@ -806,10 +887,14 @@ export function createApiEngine(
           status: 'pending',
           priority: 'normal',
         };
+        const prevTasks = [...tasks];
         tasks.unshift(created);
+        if (tasks.length > MAX_WORKSPACE_TASKS) {
+          tasks.length = MAX_WORKSPACE_TASKS;
+        }
         const persistErr = await persistState();
         if (persistErr) {
-          tasks.shift();
+          tasks = prevTasks;
           return persistErr;
         }
         return respondJson({ task: created }, 201);
@@ -1038,8 +1123,22 @@ export function createApiEngine(
 
       const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
       if (expectedAuthToken && (isMutatingRequest || options.requireAuthForReads)) {
+        if (isAuthFailureRateLimited(request)) {
+          return respondError(
+            429,
+            'Too many unauthorized requests. Please retry in a moment.',
+            'RATE_LIMITED'
+          );
+        }
         const provided = extractProvidedAuthToken(request);
         if (!provided || !timingSafeStringEqual(provided, expectedAuthToken)) {
+          if (recordAuthFailure(request)) {
+            return respondError(
+              429,
+              'Too many unauthorized requests. Please retry in a moment.',
+              'RATE_LIMITED'
+            );
+          }
           return respondError(
             401,
             isMutatingRequest

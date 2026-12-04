@@ -581,10 +581,9 @@ export function createSqlStateStore(
     }
 
     const pages = snapshot.appConfig.pages ?? {};
-    const validPageIds: string[] = [];
+    statements.push(d1.prepare('DELETE FROM page_configs').bind());
     for (const [pageId, pageConfig] of Object.entries(pages)) {
       if (!pageConfig || typeof pageConfig !== 'object') continue;
-      validPageIds.push(pageId);
       const pageGroup = resolvePageGroup(pageId);
       const configJson = JSON.stringify(pageConfig);
       statements.push(
@@ -602,23 +601,11 @@ export function createSqlStateStore(
       );
     }
 
-    if (validPageIds.length === 0) {
-      statements.push(d1.prepare('DELETE FROM page_configs').bind());
-    } else {
-      const placeholders = validPageIds.map(() => '?').join(', ');
-      statements.push(
-        d1
-          .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${placeholders})`)
-          .bind(...validPageIds)
-      );
-    }
-
-    const validChatIds: number[] = [];
+    statements.push(d1.prepare('DELETE FROM chats').bind());
     for (let index = 0; index < snapshot.chats.length; index++) {
       const chat = snapshot.chats[index];
       const chatId = toSafePositiveInt(chat.id);
       if (!chatId) continue;
-      validChatIds.push(chatId);
       statements.push(
         d1
           .prepare(
@@ -660,28 +647,14 @@ export function createSqlStateStore(
       );
     }
 
-    if (validChatIds.length === 0) {
-      statements.push(d1.prepare('DELETE FROM chats').bind());
-    } else {
-      const placeholders = validChatIds.map(() => '?').join(', ');
-      statements.push(
-        d1
-          .prepare(`DELETE FROM chats WHERE id NOT IN (${placeholders})`)
-          .bind(...validChatIds)
-      );
-    }
-
-    const activeMessageChatIds: number[] = [];
+    statements.push(d1.prepare('DELETE FROM chat_messages').bind());
     for (const [rawChatId, items] of Object.entries(snapshot.messagesByChatId)) {
       const chatId = toSafePositiveInt(Number(rawChatId));
       if (!chatId || !Array.isArray(items)) continue;
-      activeMessageChatIds.push(chatId);
-      const validItemIds: number[] = [];
 
       for (const item of items) {
         const itemId = toSafePositiveInt(item.id);
         if (!itemId) continue;
-        validItemIds.push(itemId);
         statements.push(
           d1
             .prepare(
@@ -705,42 +678,13 @@ export function createSqlStateStore(
             )
         );
       }
-
-      if (validItemIds.length === 0) {
-        statements.push(
-          d1.prepare('DELETE FROM chat_messages WHERE chat_id = ?').bind(chatId)
-        );
-      } else {
-        const placeholders = validItemIds.map(() => '?').join(', ');
-        statements.push(
-          d1
-            .prepare(
-              `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${placeholders})`
-            )
-            .bind(chatId, ...validItemIds)
-        );
-      }
     }
 
-    if (activeMessageChatIds.length === 0) {
-      statements.push(d1.prepare('DELETE FROM chat_messages').bind());
-    } else {
-      const placeholders = activeMessageChatIds.map(() => '?').join(', ');
-      statements.push(
-        d1
-          .prepare(
-            `DELETE FROM chat_messages WHERE chat_id NOT IN (${placeholders})`
-          )
-          .bind(...activeMessageChatIds)
-      );
-    }
-
-    const validTaskIds: number[] = [];
+    statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
     for (let index = 0; index < snapshot.tasks.length; index++) {
       const task = snapshot.tasks[index];
       const taskId = toSafePositiveInt(task.id);
       if (!taskId) continue;
-      validTaskIds.push(taskId);
       statements.push(
         d1
           .prepare(
@@ -763,19 +707,6 @@ export function createSqlStateStore(
             task.priority,
             index
           )
-      );
-    }
-
-    if (validTaskIds.length === 0) {
-      statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
-    } else {
-      const placeholders = validTaskIds.map(() => '?').join(', ');
-      statements.push(
-        d1
-          .prepare(
-            `DELETE FROM workspace_tasks WHERE id NOT IN (${placeholders})`
-          )
-          .bind(...validTaskIds)
       );
     }
 

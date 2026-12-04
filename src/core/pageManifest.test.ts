@@ -160,3 +160,102 @@ test('validatePageManifest accepts valid JSON manifest and rejects malformed man
     false
   );
 });
+
+test('validateConfigPatchAgainstShape and resolveConfigFromShape harden array config values against prototype keys and type mismatches (AUDIT20-16)', () => {
+  const ARRAY_CONFIG = {
+    pageId: 'array-page',
+    tags: ['alpha', 'beta'],
+    counts: [1, 2],
+    flags: [true],
+    cards: [{ id: 'c1', label: 'Card 1', weight: 10 }],
+    untypedList: [] as unknown[],
+  };
+
+  // Valid typed arrays pass and trim strings
+  const validPatch = validateConfigPatchAgainstShape(
+    ARRAY_CONFIG,
+    {
+      tags: ['  one ', 'two'],
+      counts: [5, 10],
+      flags: [false, true],
+      cards: [{ id: 'c2', label: '  Card 2 ', weight: 20 }],
+    },
+    'pages.array-page'
+  );
+  assert.equal(validPatch.ok, true);
+  if (validPatch.ok) {
+    assert.deepEqual(validPatch.patch.tags, ['one', 'two']);
+    assert.deepEqual(validPatch.patch.cards, [
+      { id: 'c2', label: 'Card 2', weight: 20 },
+    ]);
+  }
+
+  // Prototype keys inside array elements rejected (both typed and untyped arrays)
+  const protoInUntyped = validateConfigPatchAgainstShape(
+    ARRAY_CONFIG,
+    JSON.parse('{"untypedList":[{"__proto__":{"polluted":true}}]}'),
+    'pages.array-page'
+  );
+  assert.equal(protoInUntyped.ok, false);
+
+  const ctorInCards = validateConfigPatchAgainstShape(
+    ARRAY_CONFIG,
+    { cards: [{ constructor: { prototype: {} } }] },
+    'pages.array-page'
+  );
+  assert.equal(ctorInCards.ok, false);
+
+  // Element type mismatches rejected
+  assert.equal(
+    validateConfigPatchAgainstShape(
+      ARRAY_CONFIG,
+      { tags: ['ok', 123] },
+      'pages.array-page'
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateConfigPatchAgainstShape(
+      ARRAY_CONFIG,
+      { tags: ['   '] },
+      'pages.array-page'
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateConfigPatchAgainstShape(
+      ARRAY_CONFIG,
+      { counts: [1, Number.NaN] },
+      'pages.array-page'
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateConfigPatchAgainstShape(
+      ARRAY_CONFIG,
+      { flags: [true, 'false'] },
+      'pages.array-page'
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateConfigPatchAgainstShape(
+      ARRAY_CONFIG,
+      { cards: [{ id: 'c3', unknownField: 'nope' }] },
+      'pages.array-page'
+    ).ok,
+    false
+  );
+
+  // resolveConfigFromShape safely falls back on forbidden keys or invalid element types
+  const resolved = resolveConfigFromShape(
+    ARRAY_CONFIG,
+    JSON.parse(
+      '{"tags":["valid",123],"counts":[9,8],"untypedList":[{"__proto__":{"polluted":true}}],"cards":[{"id":"c9","label":"  Custom ","weight":42}]}'
+    )
+  );
+  assert.deepEqual(resolved.tags, ['alpha', 'beta']);
+  assert.deepEqual(resolved.counts, [9, 8]);
+  assert.deepEqual(resolved.untypedList, []);
+  assert.deepEqual(resolved.cards, [{ id: 'c9', label: 'Custom', weight: 42 }]);
+});

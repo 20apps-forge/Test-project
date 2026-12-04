@@ -38,7 +38,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | :--- | :--- | :--- | :--- |
 | `defaultMode` | `'default' \| 'auto' \| 'builtin'` | `'auto'` | Validated enum. |
 | `defaultScope` | `'direct' \| 'all'` | `'all'` | Validated enum. |
-| `randomizeOnReload` | `boolean` | `true` | Boolean. Triggers fresh randomization on page load when no custom server profile batch is persisted. |
+| `randomizeOnReload` | `boolean` | `false` | Boolean. When `true`, triggers fresh randomization on page load when no custom server profile batch is persisted. |
 | `apiTimeoutMs` | `number` | `3000` | Finite number in `500..60000` (truncated via `Math.trunc`). |
 
 ### `pages` (`AppPagesConfig` — Built-in & Dynamically Installed `PAGE_MANIFESTS` Packages)
@@ -66,11 +66,11 @@ All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly
 | `DB_DRIVER` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `'auto'` | Selects Node persistence backend: `auto`, `memory`, `sqlite`, `postgresql`, or `neon`. |
 | `SQLITE_PATH` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Filesystem path for built-in `node:sqlite` database (e.g. `./data/messenger.sqlite`). |
 | `DATABASE_URL` | `.env.example`, `nodeDbAdapter.ts`, `functions/api/[[path]].ts` | `undefined` | PostgreSQL or Neon connection string (`postgres://` / `postgresql://`) used on Node or Cloudflare Edge. |
-| `PG_SSL` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Controls TLS for `pg` pools (`'require'`/`'true'` enables SSL; `'false'`/`'disable'` disables SSL). |
-| `API_AUTH_TOKEN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `undefined` | Optional shared secret required via `Authorization: Bearer <token>` or `X-API-Key` on mutating API calls (constant-time verified). |
+| `PG_SSL` | `.env.example`, `src/core/db/nodeDbAdapter.ts` | `undefined` | Controls TLS for `pg` pools (`'require'`/`'true'`/`'1'` enables verified TLS `{ ssl: true }`; `'no-verify'` enables opt-in `{ ssl: { rejectUnauthorized: false } }` for self-signed certs; `'false'`/`'disable'` disables SSL). |
+| `API_AUTH_TOKEN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `undefined` | Optional shared secret required via `Authorization: Bearer <token>` or `X-API-Key` on mutating API calls (constant-time verified with pre-auth per-IP brute-force `429` limiter). |
 | `REQUIRE_AUTH_FOR_READS` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'` (and `API_AUTH_TOKEN` is set), also requires auth on `GET` endpoints (except `/api/health`). |
-| `FORCE_SYNC_ON_READ` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'`, reloads persisted state before `GET` reads for multi-isolate / multi-instance freshness. |
-| `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` | Sets `Access-Control-Allow-Origin` on `/api/*` responses. |
+| `FORCE_SYNC_ON_READ` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | Dynamic (`true` on CF persistent bindings & Node `postgresql`/`neon`; `false` otherwise) | Reloads persisted state before `GET` reads for multi-isolate / multi-instance freshness; set `'true'` or `'false'` to explicitly override runtime default. |
+| `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` (or same-origin when `API_AUTH_TOKEN` is set) | Sets `Access-Control-Allow-Origin` on `/api/*` responses; omitted (same-origin) by default when `API_AUTH_TOKEN` is enabled without an explicit origin. |
 | `RATE_LIMIT_MAX_MUTATING_PER_MIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'120'` | Max mutating API requests per client IP per 60-second sliding window (`429 RATE_LIMITED`). |
 
 ---

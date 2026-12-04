@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 24 Frozen (Post-PRODUCTION-HARDENING-019-UPDATE — 4 / 4 Phases Complete & Verified)`  
-**Completed Phases:** `Baseline 01–24 + Entry/Runner/Target + App.Config + USA Girls + Cloudflare (4/4) + Developer Docs + Page Config (4/4) + DATABASE-UPDATE (4/4) + PRODUCTION-READY-UPDATE (6/6) + JSON-PAGE-MANAGER (6/6) + MANAGE-FULL-PARITY-UPDATE (2/2) + POST-AUDIT-018-HARDENING-UPDATE (3/3) + PRODUCTION-HARDENING-019-UPDATE (4/4)`  
-**Remaining Phases:** `0`  
-**Active Authoritative Baseline:** [`BASELINE/24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`](./BASELINE/24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md)
+**Current Active Stage:** `Baseline 26 Frozen & Verified (Post-PRODUCTION-HARDENING-020-UPDATE — All 4/4 Phases & 17/17 Findings Resolved)`  
+**Completed Phases:** `Baseline 01–26 + Entry/Runner/Target + App.Config + USA Girls + Cloudflare (4/4) + Developer Docs + Page Config (4/4) + DATABASE-UPDATE (4/4) + PRODUCTION-READY-UPDATE (6/6) + JSON-PAGE-MANAGER (6/6) + MANAGE-FULL-PARITY-UPDATE (2/2) + POST-AUDIT-018-HARDENING-UPDATE (3/3) + PRODUCTION-HARDENING-019-UPDATE (4/4) + PRODUCTION-HARDENING-020-UPDATE (4/4)`  
+**Remaining Phases:** `0` (`PRODUCTION-HARDENING-020-UPDATE` complete & verified; `Baseline 26` frozen as active authoritative continuation baseline)  
+**Active Authoritative Baseline:** [`BASELINE/26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md`](./BASELINE/26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,26 @@
 ---
 
 ## Detailed Execution Records
+
+### Post-Update Verification & Baseline Freeze `26` (`notes/BASELINE/26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md`) (Completed — Verification & Baseline Freeze Only) (2026-12-04T01:17:00-08:00)
+- **Strict Scope Lock Verified (Verification & Baseline Freeze Only):** Zero source, config, test, or `docs/` edits. Verified entire repository after completing all 4 phases of `PRODUCTION-HARDENING-020-UPDATE` (`AUDIT20-01`–`AUDIT20-17` resolved) and froze `notes/BASELINE/26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md`.
+- **Verified Snapshot Proof:** `431` pre-freeze tracked files (`4,179,184 B`), `250` pre-freeze / `251` post-freeze Markdown files (`0` broken relative links), `node --check manage/{app,zip}.js` (exit `0`), `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (**`98/98` unified tests passing across `16` test files**), `npm run lint` (`0` errors across `app` & `functions/`), `npm run build` (`986ms`, `22` `dist/` files), `npm run cf:build` (`784ms`, `389,129 B` Worker with `0` `node:`/`react` imports), `npm audit --omit=dev` (`0` vulnerabilities), strict `/manage/` isolation (`0` runtime imports, excluded from `dist/` & `.wrangler/functions-dist/`), and live Playwright desktop (`1440x900`) + mobile (`390x844`) verification (`overflowX: 0`, `sidebarVisible: true`, `0` console errors/warnings).
+
+### `PRODUCTION-HARDENING-020-UPDATE` — Phase 04: Developer Docs & FeatureList 100% Parity Sync (Completed — `4 / 4`) (2026-12-04T01:12:00-08:00)
+- **Strict Scope Lock Verified (`AUDIT20-17` — Docs-Only):** Modified only `docs/api/functions.md`, `docs/reference/configuration.md`, `docs/development/{testing,release-process}.md`, `docs/coverage-and-qa-report.md`, and `docs/architecture/codebase-structure.md` (+ governance logs). Zero runtime source code edits (`src/**`, `server.ts`, `functions/**`, `manage/**`, `package.json`).
+- **Verified Proof:** `docs/` relative link check (`0` broken links), `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`98/98` unified across `16` files), `npm run lint` (`0` errors across `app` & `functions/`), `npm run build` (`1.12s`), `npm run cf:build` (`1.16s`, Worker compiled), and `npm audit --omit=dev` (`0` vulnerabilities).
+
+### `PRODUCTION-HARDENING-020-UPDATE` — Phase 03: Target Registry Filtering & `/manage/` Tooling Hardening (Completed — `3 / 4`) (2026-12-04T01:03:00-08:00)
+- **Strict Scope Lock Verified (`AUDIT20-12`, `AUDIT20-16`):** Modified only `src/trgCore/trgRouting.ts`, `src/core/pageManifest.ts`, `manage/app.js`, `src/trgCore/trgRouting.test.ts`, `src/core/pageManifest.test.ts`, and `scripts/manageApp.test.ts` (+ governance logs). Zero edits to `src/App.tsx`, `src/core/apiEngine.ts`, `src/core/db/**`, `server.ts`, `functions/**`, `src/pages/**`, `src/components/**`, or `docs/**`.
+- **Verified Proof:** `node --check manage/{app,zip}.js` OK, `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`98/98` unified across `16` files), `npm run lint` (`0` errors across `app` & `functions/`), `npm run build` (`779ms`), `npm run cf:build` (`672ms`, Worker compiled), and strict `/manage/` isolation confirmed (`0` runtime imports, absent from `dist/` & `.wrangler/functions-dist/`).
+
+### `PRODUCTION-HARDENING-020-UPDATE` — Phase 02: Frontend Mobile Hydration, Popup Escape Isolation, Concurrency & Accessibility (Completed — `2 / 4`) (2026-12-03T19:55:00-08:00)
+- **Strict Scope Lock Verified (`AUDIT20-06`, `09`, `10`, `11`, `13`, `15`):** Modified only `src/core/workspaceStore.ts`, `src/App.tsx`, `src/pages/trg/SupportPage/Page.tsx`, `src/pages/entry/InstagramEntryPage/Page.tsx`, `src/components/entryPages/ChatsPage/{layout/TopNav.tsx,page.config.tsx}`, `src/pages/entry/ChatsPage/page.manifest.json` (+ regenerated `src/generated/pages.manifest.gen.ts`), the 5 page-local popups (`entryPopup.tsx` / `trgPopup.tsx`), and `workspaceStore.test.ts`/`pageConfig.test.ts` (+ governance logs). Zero edits to `src/core/apiEngine.ts`, `src/core/db/**`, `server.ts`, `functions/**`, `src/trgCore/**`, `manage/**`, or `docs/**`.
+- **Verified Proof:** `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`93/93` unified across `16` files), `npm run lint` (`0` errors across `app` & `functions/`), `npm run build` (`597ms`), `npm run cf:build` (`591ms`, Worker compiled), and Playwright headless Chromium live verification (`390x844` mobile inbox boot, `1440x900` Escape isolation on `windowsLight` & `SupportPage`, prefix-aware `maxLength="173"`/`"2000"`, `InstagramEntryPage` `Filtered: Unread` + `Show all` reset, `0` console errors/warnings).
+
+### `PRODUCTION-HARDENING-020-UPDATE` — Phase 01: Backend Security, Persistence Fail-Closed, D1 Parameter Safety & Prod Runtime (Completed — `1 / 4`) (2026-12-03T19:42:00-08:00)
+- **Strict Scope Lock Verified (`AUDIT20-01`, `02`, `03`, `04`, `05`, `07`, `08`, `14`):** Modified only `src/core/apiEngine.ts`, `src/core/db/sqlStateStore.ts`, `server.ts`, `package.json`, `server.test.ts`, and `functions/api/cloudflareApi.test.ts` (+ governance logs). Zero edits to React UI, frontend components/pages, routing, `/manage/`, SQL table schemas, or `docs/`.
+- **Verified Proof:** `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`92/92` unified across `16` files), `npm run lint` (`0` errors across `app` & `functions/`), `npm run build` (`663ms`), `npm run cf:build` (`Compiled Worker successfully`), and `npm audit --omit=dev` (`0` vulnerabilities across `122` prod packages).
 
 ### Post-Update Verification & Baseline Freeze `24` (`notes/BASELINE/24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`) (Completed — Verification & Baseline Freeze Only) (2026-12-03T19:16:00-08:00)
 - **Strict Scope Lock Verified (Verification & Baseline Freeze Only):** Zero source/config code edits. Verified entire repository after completing all 4 phases of `PRODUCTION-HARDENING-019-UPDATE` (`PROD-01`–`PROD-14` + `DEMO-06` resolved) and froze `notes/BASELINE/24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`.

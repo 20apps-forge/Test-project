@@ -80,7 +80,7 @@ export const CHATS_PAGE_CONFIG: ChatsPageConfig = {
   },
   topNav: {
     searchPlaceholder: 'Search Facebook',
-    notificationsLabel: 'Notifications, 13 unread',
+    notificationsLabel: 'Notifications',
   },
   sidebar: {
     title: 'Chats',

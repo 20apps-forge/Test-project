@@ -49,7 +49,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       },
       "topNav": {
         "searchPlaceholder": "Search Facebook",
-        "notificationsLabel": "Notifications, 13 unread"
+        "notificationsLabel": "Notifications"
       },
       "sidebar": {
         "title": "Chats",
@@ -331,7 +331,7 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
       },
       "topNav": {
         "searchPlaceholder": "Search Facebook",
-        "notificationsLabel": "Notifications, 13 unread"
+        "notificationsLabel": "Notifications"
       },
       "sidebar": {
         "title": "Chats",
@@ -589,7 +589,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     },
     "topNav": {
       "searchPlaceholder": "Search Facebook",
-      "notificationsLabel": "Notifications, 13 unread"
+      "notificationsLabel": "Notifications"
     },
     "sidebar": {
       "title": "Chats",

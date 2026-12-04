@@ -30,7 +30,7 @@ export interface TrgPageConfig {
 export const ACTIVE_TRG_PAGE_ID: TrgPageId =
   GLOBAL_APP_CONFIG.routing.activeTrgPageId;
 
-export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
+export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
   [TRG_ROUTE_IDS.supportHelp]: {
     id: TRG_ROUTE_IDS.supportHelp,
     componentPageId: TRG_PAGE_IDS.support,
@@ -137,7 +137,43 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
   },
 };
 
-// Merge any newly installed target manifests dynamically beyond the built-in routes
+/**
+ * Builds the target route registry strictly from installed target manifests,
+ * enriching built-in routes with `BUILTIN_TRG_ROUTE_METADATA` only while their
+ * owning manifest remains installed.
+ */
+export function buildTargetRegistry(
+  manifests: typeof INSTALLED_TRG_MANIFESTS
+): Record<string, TrgPageConfig> {
+  const registry: Record<string, TrgPageConfig> = {};
+  for (const manifest of manifests) {
+    for (const routeId of manifest.routeIds) {
+      if (Object.prototype.hasOwnProperty.call(registry, routeId)) continue;
+      const builtin = Object.prototype.hasOwnProperty.call(
+        BUILTIN_TRG_ROUTE_METADATA,
+        routeId
+      )
+        ? BUILTIN_TRG_ROUTE_METADATA[routeId as TrgPageId]
+        : undefined;
+      if (builtin && builtin.componentPageId === manifest.pageId) {
+        registry[routeId] = builtin;
+      } else {
+        registry[routeId] = {
+          id: routeId as TrgPageId,
+          componentPageId: manifest.pageId as TrgComponentPageId,
+          title: manifest.meta.title,
+          subtitle: manifest.meta.description,
+          category: manifest.meta.category ?? manifest.meta.label,
+          responseEta: manifest.meta.responseEta ?? 'Live',
+          topics: [],
+        };
+      }
+    }
+  }
+  return registry;
+}
+
+// Merge any newly installed target manifests dynamically beyond an existing registry
 export function mergeInstalledTargetManifests(
   registry: Record<string, TrgPageConfig>,
   manifests: typeof INSTALLED_TRG_MANIFESTS
@@ -159,10 +195,11 @@ export function mergeInstalledTargetManifests(
   }
 }
 
-mergeInstalledTargetManifests(
-  TRG_PAGE_REGISTRY as Record<string, TrgPageConfig>,
-  INSTALLED_TRG_MANIFESTS
-);
+export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> =
+  buildTargetRegistry(INSTALLED_TRG_MANIFESTS) as Record<
+    TrgPageId,
+    TrgPageConfig
+  >;
 
 export const TRG_PAGE_LIST: TrgPageConfig[] = Object.values(TRG_PAGE_REGISTRY);
 

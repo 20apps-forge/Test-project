@@ -1037,4 +1037,126 @@ test('Phase 02 (PROD-09, PROD-10): server.ts guards missing /assets with 404 + g
   assert.ok(headersFile.includes('/src/pages/*'));
 });
 
+test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS default, missing Content-Type 415, linkedChatId check, Express headers, and tsx runtime dependency', async () => {
+  // AUDIT20-04: tsx must live in runtime dependencies for npm ci --omit=dev && npm start
+  const pkgJson = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf-8')
+  ) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  assert.ok(pkgJson.dependencies?.tsx, 'tsx must be declared in dependencies');
+  assert.equal(
+    pkgJson.devDependencies?.tsx,
+    undefined,
+    'tsx must not remain in devDependencies'
+  );
+
+  await withServer(
+    async (baseUrl) => {
+      // AUDIT20-05 & AUDIT20-14: Permissions-Policy present and wildcard CORS omitted when API_AUTH_TOKEN is set without CORS_ALLOWED_ORIGIN
+      const healthRes = await fetch(`${baseUrl}/api/health`);
+      assert.equal(healthRes.status, 200);
+      assert.equal(
+        healthRes.headers.get('permissions-policy'),
+        'camera=(), microphone=(), geolocation=()'
+      );
+      assert.equal(healthRes.headers.get('access-control-allow-origin'), null);
+
+      // AUDIT20-14: Express 413 error middleware includes Cache-Control: no-store
+      const tooLargeRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer phase01-secret',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: 'x'.repeat(110_000) }),
+      });
+      assert.equal(tooLargeRes.status, 413);
+      assert.equal(tooLargeRes.headers.get('cache-control'), 'no-store');
+      assert.equal(tooLargeRes.headers.get('access-control-allow-origin'), null);
+
+      // AUDIT20-07: Non-empty JSON body with literally NO Content-Type header returns 415
+      const missingCtStatus = await new Promise<{ status: number; code: string }>(
+        (resolve, reject) => {
+          const parsedUrl = new URL(`${baseUrl}/api/workspace/tasks`);
+          const req = http.request(
+            {
+              hostname: parsedUrl.hostname,
+              port: parsedUrl.port,
+              path: parsedUrl.pathname,
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer phase01-secret',
+              },
+            },
+            (res) => {
+              let data = '';
+              res.on('data', (chunk) => {
+                data += String(chunk);
+              });
+              res.on('end', () => {
+                const parsed = JSON.parse(data) as { code: string };
+                resolve({ status: res.statusCode ?? 0, code: parsed.code });
+              });
+            }
+          );
+          req.on('error', reject);
+          req.write(JSON.stringify({ title: 'No Content-Type Header' }));
+          req.end();
+        }
+      );
+      assert.equal(missingCtStatus.status, 415);
+      assert.equal(missingCtStatus.code, 'UNSUPPORTED_MEDIA_TYPE');
+
+      // AUDIT20-08: Non-existent linkedChatId is rejected with 400 INVALID_LINKED_CHAT_ID
+      const badLinkedRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer phase01-secret',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: 'Orphan Linked Task', linkedChatId: 999999 }),
+      });
+      assert.equal(badLinkedRes.status, 400);
+      assert.equal(
+        ((await badLinkedRes.json()) as { code: string }).code,
+        'INVALID_LINKED_CHAT_ID'
+      );
+
+      // AUDIT20-01: Repeated failed auth attempts trigger 429 RATE_LIMITED (brute-force protection)
+      for (let i = 1; i <= 5; i += 1) {
+        const failRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer wrong-guess-${i}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ title: `Guess ${i}` }),
+        });
+        assert.equal(failRes.status, 401);
+      }
+      const throttledAuth = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer wrong-guess-6',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: 'Guess 6' }),
+      });
+      assert.equal(throttledAuth.status, 429);
+      assert.equal(
+        ((await throttledAuth.json()) as { code: string }).code,
+        'RATE_LIMITED'
+      );
+    },
+    {
+      apiAuthToken: 'phase01-secret',
+      requireAuthForReads: true,
+      rateLimitMaxMutatingPerMinute: 5,
+    }
+  );
+});
+
+
 

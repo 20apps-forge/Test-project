@@ -628,5 +628,142 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       /exceeds maximum size/,
     );
   });
+
+  it('blocks deleting required core page workspace-control in confirmDeletePage and doDeletePage (AUDIT20-12)', () => {
+    const sb = createManageSandbox();
+    const wsManifest = buildValidManifest({
+      pageId: 'workspace-control',
+      folderName: 'Workspace',
+      routeIds: ['workspace-control'],
+    });
+    const otherEntry = buildValidManifest({
+      pageId: 'custom-entry',
+      folderName: 'CustomEntry',
+      routeIds: ['custom-entry'],
+    });
+
+    sb.ctx.__ws = wsManifest;
+    sb.ctx.__other = otherEntry;
+    sb.run(`
+      session.files.set('src/pages/entry/Workspace/page.manifest.json', JSON.stringify(__ws));
+      session.files.set('src/pages/entry/Workspace/Page.tsx', 'export default function Workspace() { return null; }');
+      session.files.set('src/pages/entry/CustomEntry/page.manifest.json', JSON.stringify(__other));
+      session.files.set('src/pages/entry/CustomEntry/Page.tsx', 'export default function CustomEntry() { return null; }');
+      parseManifestsFromSessionFiles();
+    `);
+
+    // 1. confirmDeletePage refuses protected core page
+    sb.toasts.length = 0;
+    sb.run("window.confirmDeletePage('workspace-control')");
+    assert.equal(
+      sb.elements.get('deletePageModal')?.classList.contains('active') ?? false,
+      false,
+      'deletePageModal must not open for protected workspace-control page',
+    );
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('workspace-control')),
+      true,
+    );
+
+    // 2. Direct doDeletePage also refuses protected core page (defense in depth)
+    sb.toasts.length = 0;
+    sb.run("deleteTargetId = 'workspace-control'; window.doDeletePage();");
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/entry/Workspace/Page.tsx')"),
+      true,
+      'workspace-control files must remain intact',
+    );
+    assert.equal(sb.run<number>('session.removed.length'), 0);
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('workspace-control')),
+      true,
+    );
+
+    // 3. Non-core entry page can still be deleted when another entry page exists
+    sb.toasts.length = 0;
+    sb.run("window.confirmDeletePage('custom-entry'); window.doDeletePage();");
+    assert.equal(
+      sb.run<boolean>("session.files.has('src/pages/entry/CustomEntry/Page.tsx')"),
+      false,
+    );
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
+  });
+
+  it('rejects forbidden prototype keys inside applyFlatEdit JSON arrays (AUDIT20-16)', () => {
+    const sb = createManageSandbox();
+    const m = buildValidManifest({
+      pageId: 'arr-page',
+      folderName: 'ArrPage',
+      routeIds: ['arr-page'],
+      config: {
+        pageId: 'arr-page',
+        tags: ['initial'],
+      },
+    });
+    sb.ctx.__m = m;
+    sb.run(`
+      session.manifests = [__m];
+      window.openPageDetail('arr-page');
+    `);
+
+    const tagsIdx = sb.run<number>("detailFlatRows.findIndex((r) => r.key === 'tags')");
+    assert.ok(tagsIdx >= 0);
+
+    // Attempt __proto__ injection inside JSON array
+    sb.toasts.length = 0;
+    const protoOk = sb.run<boolean>(
+      `applyFlatEdit(${tagsIdx}, '[{"__proto__":{"polluted":true}}]')`,
+    );
+    assert.equal(protoOk, false);
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'error' && t.html.includes('forbidden prototype key')),
+      true,
+    );
+    assert.deepEqual(sb.run(`detailFlatRows[${tagsIdx}].value`), ['initial']);
+
+    // Attempt constructor key inside JSON array
+    sb.toasts.length = 0;
+    const ctorOk = sb.run<boolean>(
+      `applyFlatEdit(${tagsIdx}, '[{"constructor":{"prototype":{}}}]')`,
+    );
+    assert.equal(ctorOk, false);
+    assert.deepEqual(sb.run(`detailFlatRows[${tagsIdx}].value`), ['initial']);
+
+    // Valid array still succeeds
+    const validOk = sb.run<boolean>(`applyFlatEdit(${tagsIdx}, '["updated","safe"]')`);
+    assert.equal(validOk, true);
+    assert.deepEqual(sb.run(`detailFlatRows[${tagsIdx}].value`), ['updated', 'safe']);
+  });
+
+  it('defers URL.revokeObjectURL during exportCleanZip using setTimeout (AUDIT20-16)', () => {
+    const sb = createManageSandbox();
+    const m = buildValidManifest({ pageId: 'exp-page', folderName: 'ExpPage', routeIds: ['exp-page'] });
+    const scheduled: Array<{ fn: () => void; ms: number }> = [];
+    const revokedUrls: string[] = [];
+
+    const urlObj = sb.ctx.URL as { revokeObjectURL: (u: string) => void };
+    urlObj.revokeObjectURL = (u: string) => {
+      revokedUrls.push(u);
+    };
+    sb.ctx.setTimeout = (fn: () => void, ms: number) => {
+      scheduled.push({ fn, ms });
+      return scheduled.length;
+    };
+
+    sb.ctx.__exp = m;
+    sb.run(`
+      session.files.set('src/pages/entry/ExpPage/page.manifest.json', JSON.stringify(__exp));
+      session.files.set('src/pages/entry/ExpPage/Page.tsx', 'export default function Exp() { return null; }');
+      session.manifests = [__exp];
+      window.exportCleanZip();
+    `);
+
+    // Must NOT revoke synchronously before browser reads the blob
+    assert.equal(revokedUrls.length, 0);
+    const revokeTimer = scheduled.find((t) => t.ms === 1000);
+    assert.ok(revokeTimer, 'Expected URL.revokeObjectURL to be scheduled with 1000ms delay');
+    revokeTimer.fn();
+    assert.deepEqual(revokedUrls, ['blob:mock-export']);
+  });
 });
 

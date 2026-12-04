@@ -19,9 +19,11 @@ Stores immutable reference snapshots of verified project baselines:
 - `21_PRE_AUDIT_018_HARDENING_BASELINE_FREEZE.md`: Prior pre-`POST-AUDIT-018-HARDENING-UPDATE` baseline (`2026-12-03T18:07:00-08:00`, superseded by `22_*`).
 - `22_POST_AUDIT_018_HARDENING_VERIFIED_BASELINE_FREEZE.md`: Prior post-`POST-AUDIT-018-HARDENING-UPDATE` baseline (`2026-12-03T18:29:00-08:00`, superseded by `23_*`).
 - `23_PRE_PROD_HARDENING_BASELINE_FREEZE.md`: Prior pre-`PRODUCTION-HARDENING-019-UPDATE` baseline (`2026-12-03T18:40:00-08:00`, superseded by `24_*`).
-- `24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-03T19:16:00-08:00`) freezing the live-verified post-`PRODUCTION-HARDENING-019-UPDATE` (`4/4` phases, all `PROD-01`–`PROD-14` + `DEMO-06` resolved) repository (`90/90` unified tests across `16` files, `0` lint errors, `0` broken links across `239` Markdown files, clean Vite + Cloudflare Worker builds, `0` `/manage/` leaks).
+- `24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`: Prior post-`PRODUCTION-HARDENING-019-UPDATE` baseline (`2026-12-03T19:16:00-08:00`, superseded by `25_*`).
+- `25_PRE_AUDIT_020_HARDENING_BASELINE_FREEZE.md`: Prior pre-`PRODUCTION-HARDENING-020-UPDATE` baseline (`2026-12-03T19:33:00-08:00`, superseded by `26_*`).
+- `26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-04T01:17:00-08:00`) freezing the live-verified post-`PRODUCTION-HARDENING-020-UPDATE` (`4/4` phases, all `AUDIT20-01`–`AUDIT20-17` resolved) repository (`98/98` unified tests across `16` files, `0` lint errors, `0` prod audit CVEs, `0` broken links across `251` Markdown files, clean Vite + Cloudflare Worker builds, `0` `/manage/` leaks, Playwright desktop & mobile verified).
 
 ## When To Use This Folder
-- Read `24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md` **first** before planning any future updates or audits.
+- Read `26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md` **first** before planning any future updates or audits.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
 - Do **not** overwrite existing freeze snapshots when adding new features; log new changes in `../003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

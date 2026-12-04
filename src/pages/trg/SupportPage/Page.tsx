@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -22,6 +22,7 @@ import {
   SUPPORT_PAGE_CONFIG,
   type SupportPageConfig,
 } from '../../../components/trgpages/SupportPage/page.config';
+import { getLastTaskSubmitError } from '../../../core/workspaceStore';
 
 export const SUPPORT_TRG_PAGE_ID = TRG_PAGE_IDS.support;
 
@@ -65,12 +66,24 @@ export function SupportPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
   const [isConfirmPopupOpen, setIsConfirmPopupOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  const ticketPrefix = `[Support: ${targetRouteMeta.category}] `;
+  const maxSubjectLength = Math.max(1, 200 - ticketPrefix.length);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     const trimmed = subject.trim();
     if (!trimmed) {
       setErrorMsg(pageConfig.form.emptySubjectError);
+      return;
+    }
+    if (trimmed.length > maxSubjectLength) {
+      setErrorMsg(
+        `Support request subject must be ${maxSubjectLength} characters or fewer.`
+      );
       return;
     }
     const trimmedDetails = details.trim();
@@ -79,23 +92,31 @@ export function SupportPage({
       return;
     }
     setErrorMsg('');
-    const ticketTitle = `[Support: ${targetRouteMeta.category}] ${trimmed}`;
-    const result = await onSubmitTicket(
-      ticketTitle,
-      activeChat?.id,
-      trimmedDetails || undefined
-    );
-    if (result === false) {
-      setSubmittedTitle(null);
-      setErrorMsg(
-        'Unable to submit support ticket. Please verify server connectivity and try again.'
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const ticketTitle = `${ticketPrefix}${trimmed}`;
+      const result = await onSubmitTicket(
+        ticketTitle,
+        activeChat?.id,
+        trimmedDetails || undefined
       );
-      return;
+      if (result === false) {
+        setSubmittedTitle(null);
+        setErrorMsg(
+          getLastTaskSubmitError() ||
+            'Unable to submit support ticket. Please try again.'
+        );
+        return;
+      }
+      setSubmittedTitle(ticketTitle);
+      setIsConfirmPopupOpen(true);
+      setSubject('');
+      setDetails('');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
-    setSubmittedTitle(ticketTitle);
-    setIsConfirmPopupOpen(true);
-    setSubject('');
-    setDetails('');
   };
 
   return (
@@ -204,6 +225,7 @@ export function SupportPage({
             <input
               type="text"
               value={subject}
+              maxLength={maxSubjectLength}
               onChange={(e) => {
                 setSubject(e.target.value);
                 if (errorMsg) setErrorMsg('');
@@ -215,7 +237,11 @@ export function SupportPage({
             <textarea
               rows={3}
               value={details}
-              onChange={(e) => setDetails(e.target.value)}
+              maxLength={2000}
+              onChange={(e) => {
+                setDetails(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
               placeholder={pageConfig.form.detailsPlaceholder}
               aria-label="Support request details"
               className="w-full bg-fb-bg rounded-xl px-4 py-2.5 text-sm focus:outline-none placeholder-gray-500 resize-none"
@@ -246,7 +272,8 @@ export function SupportPage({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors"
               >
                 <Send className="w-4 h-4" />
                 {pageConfig.form.submitLabel}

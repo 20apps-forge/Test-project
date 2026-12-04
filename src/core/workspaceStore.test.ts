@@ -7,6 +7,8 @@ import {
 import { resolveEscapeAction } from './keyboard';
 import {
   createInitialWorkspaceState,
+  getLastTaskSubmitError,
+  setLastTaskSubmitError,
   workspaceReducer,
 } from './workspaceStore';
 
@@ -247,4 +249,40 @@ test('formatRuntimeDisplay formats Cloudflare Pages, Express Node, multi-DB stor
   assert.equal(offline.isConnected, false);
 });
 
+test('Phase 02 (AUDIT20-06, AUDIT20-11): SELECT_CHAT preserveMobileView keeps mobile inbox list & unread state, and task submit error helper round-trips', () => {
+  const initial = createInitialWorkspaceState();
+  const unreadChat = initial.chats.find((c) => c.isUnread);
+  assert.ok(unreadChat, 'Expected an unread sample chat');
+  assert.equal(initial.mobileShowThread, false);
+
+  const afterBootHydrate = workspaceReducer(initial, {
+    type: 'SELECT_CHAT',
+    chatId: unreadChat.id,
+    preserveMobileView: true,
+  });
+  assert.equal(afterBootHydrate.activeChatId, unreadChat.id);
+  assert.equal(afterBootHydrate.mobileShowThread, false);
+  assert.equal(
+    afterBootHydrate.chats.find((c) => c.id === unreadChat.id)?.isUnread,
+    true
+  );
+
+  const afterManualClick = workspaceReducer(afterBootHydrate, {
+    type: 'SELECT_CHAT',
+    chatId: unreadChat.id,
+  });
+  assert.equal(afterManualClick.mobileShowThread, true);
+  assert.equal(
+    afterManualClick.chats.find((c) => c.id === unreadChat.id)?.isUnread,
+    false
+  );
+
+  setLastTaskSubmitError('Valid API authorization token required for mutating requests');
+  assert.equal(
+    getLastTaskSubmitError(),
+    'Valid API authorization token required for mutating requests'
+  );
+  setLastTaskSubmitError(null);
+  assert.equal(getLastTaskSubmitError(), null);
+});
 

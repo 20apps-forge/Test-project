@@ -35,6 +35,7 @@ import {
 } from './core/apiClient';
 import {
   createInitialWorkspaceState,
+  setLastTaskSubmitError,
   workspaceReducer,
 } from './core/workspaceStore';
 import {
@@ -184,6 +185,8 @@ export default function App() {
   );
   const hydrateReqIdRef = useRef(0);
   const profileReqIdRef = useRef(0);
+  const chatThreadSeqRef = useRef<Map<number, number>>(new Map());
+  const sendingMessageRef = useRef(false);
   const hasAutoRoutedRef = useRef(false);
   const chatsRef = useRef(state.chats);
   chatsRef.current = state.chats;
@@ -251,6 +254,7 @@ export default function App() {
             dispatch({
               type: 'SELECT_CHAT',
               chatId: hydratedConfig.site.defaultChatId,
+              preserveMobileView: true,
             });
           }
           dispatch({
@@ -348,6 +352,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
         dispatch({ type: 'HANDLE_ESCAPE' });
       }
@@ -401,7 +406,11 @@ export default function App() {
         dispatch({ type: 'SET_TRG_PAGE', trgPageId: overrides.trg });
       }
       if (overrides.chat) {
-        dispatch({ type: 'SELECT_CHAT', chatId: overrides.chat });
+        dispatch({
+          type: 'SELECT_CHAT',
+          chatId: overrides.chat,
+          preserveMobileView: true,
+        });
       }
       if (overrides.view) {
         dispatch({ type: 'SET_VIEW', view: overrides.view });
@@ -455,49 +464,69 @@ export default function App() {
   );
   const entryMeta = getEntryPageMeta(state.activeEntryPageId);
 
+  const bumpChatThreadSeq = (chatId: number): number => {
+    const next = (chatThreadSeqRef.current.get(chatId) ?? 0) + 1;
+    chatThreadSeqRef.current.set(chatId, next);
+    return next;
+  };
+
   const handleSelectChat = async (chatId: number) => {
+    const seq = bumpChatThreadSeq(chatId);
     const previousChat = chatsRef.current.find((c) => c.id === chatId);
     dispatch({ type: 'SELECT_CHAT', chatId });
     const [readRes, messagesRes] = await Promise.all([
       markChatRead(chatId),
       fetchChatMessages(chatId),
     ]);
+    const isLatestSeq = chatThreadSeqRef.current.get(chatId) === seq;
     if (readRes.ok) {
-      dispatch({ type: 'UPDATE_CHAT', chat: readRes.data.chat });
-    } else {
+      if (isLatestSeq) {
+        dispatch({ type: 'UPDATE_CHAT', chat: readRes.data.chat });
+      }
+    } else if (isLatestSeq) {
       if (previousChat) {
         dispatch({ type: 'UPDATE_CHAT', chat: previousChat });
       }
       dispatch({ type: 'SET_ERROR_BANNER', message: readRes.error });
     }
     if (messagesRes.ok) {
-      dispatch({
-        type: 'MERGE_CHAT_THREAD',
-        chatId,
-        items: messagesRes.data.items,
-      });
-    } else if (readRes.ok) {
+      if (isLatestSeq) {
+        dispatch({
+          type: 'MERGE_CHAT_THREAD',
+          chatId,
+          items: messagesRes.data.items,
+        });
+      }
+    } else if (readRes.ok && isLatestSeq) {
       dispatch({ type: 'SET_ERROR_BANNER', message: messagesRes.error });
     }
   };
 
   const handleSendMessage = async (text: string, clearDraft = true) => {
-    if (!activeChat) return;
+    if (!activeChat || sendingMessageRef.current) return;
     const trimmed = text.trim();
     if (!trimmed) return;
 
-    const res = await sendChatMessage(activeChat.id, trimmed);
-    if (res.ok) {
-      dispatch({
-        type: 'APPEND_THREAD_ITEM',
-        chatId: activeChat.id,
-        item: res.data.item,
-        updatedChat: res.data.chat,
-        clearDraft,
-      });
-      return;
+    const targetChatId = activeChat.id;
+    sendingMessageRef.current = true;
+    bumpChatThreadSeq(targetChatId);
+    try {
+      const res = await sendChatMessage(targetChatId, trimmed);
+      if (res.ok) {
+        bumpChatThreadSeq(targetChatId);
+        dispatch({
+          type: 'APPEND_THREAD_ITEM',
+          chatId: targetChatId,
+          item: res.data.item,
+          updatedChat: res.data.chat,
+          clearDraft,
+        });
+        return;
+      }
+      dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
+    } finally {
+      sendingMessageRef.current = false;
     }
-    dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
   };
 
   const handleToggleMute = async (chatId: number) => {
@@ -517,11 +546,13 @@ export default function App() {
     linkedChatId?: number,
     details?: string
   ): Promise<boolean> => {
+    setLastTaskSubmitError(null);
     const res = await createWorkspaceTask(title, linkedChatId, details);
     if (res.ok) {
       dispatch({ type: 'UPDATE_TASK', task: res.data.task });
       return true;
     }
+    setLastTaskSubmitError(res.error);
     dispatch({ type: 'SET_ERROR_BANNER', message: res.error });
     return false;
   };

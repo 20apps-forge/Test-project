@@ -12,7 +12,7 @@ import {
   Video,
 } from 'lucide-react';
 import { GLOBAL_APP_CONFIG, PopupConfig } from '../../../App.Config';
-import { ChatItem, ThreadItem } from '../../../data/mockChats';
+import { ChatFilter, ChatItem, ThreadItem } from '../../../data/mockChats';
 import { InstagramEntryPopup } from '../../../components/entryPages/InstagramEntryPage/entryPopup';
 import {
   Avatar,
@@ -31,6 +31,7 @@ export interface InstagramEntryPageProps {
   activeChat: ChatItem | null;
   threadItems: ThreadItem[];
   searchQuery: string;
+  activeFilter?: ChatFilter;
   messageDraft: string;
   mobileShowThread: boolean;
   errorBanner?: string | null;
@@ -56,6 +57,7 @@ export function InstagramEntryPage({
   activeChat,
   threadItems,
   searchQuery,
+  activeFilter = 'All',
   messageDraft,
   mobileShowThread,
   errorBanner = null,
@@ -178,6 +180,20 @@ export function InstagramEntryPage({
             placeholder={pageConfig.inbox.searchPlaceholder}
             aria-label={pageConfig.inbox.searchPlaceholder}
           />
+          {activeFilter !== 'All' && (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-neutral-100 text-xs text-neutral-700">
+              <span>
+                Filtered: <strong className="font-semibold text-neutral-900">{activeFilter}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+              >
+                Show all
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto px-2 py-2">

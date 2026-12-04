@@ -177,10 +177,11 @@ export function createPgPoolConnector(
 
   const runQuery = async (
     rawSql: string,
-    params: Primitive[] = []
+    params: Primitive[] = [],
+    useTxClient = true
   ): Promise<unknown[]> => {
     const normalizedSql = normalizeNodePgParams(rawSql);
-    const target = txClient ?? getPool();
+    const target = useTxClient && txClient ? txClient : getPool();
     const res = await target.query(normalizedSql, params);
     return Array.isArray(res?.rows) ? res.rows : [];
   };
@@ -229,13 +230,13 @@ export function createPgPoolConnector(
       const bindStatement = (boundParams: Primitive[]) => ({
         bind: (...nextParams: Primitive[]) =>
           bindStatement([...boundParams, ...nextParams]),
-        all: async () => runQuery(rawSql, boundParams),
+        all: async () => runQuery(rawSql, boundParams, false),
         run: async () => {
-          await runQuery(rawSql, boundParams);
+          await runQuery(rawSql, boundParams, true);
           return { success: true };
         },
         get: async () => {
-          const rows = await runQuery(rawSql, boundParams);
+          const rows = await runQuery(rawSql, boundParams, false);
           return rows[0];
         },
       });

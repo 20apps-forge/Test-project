@@ -76,6 +76,7 @@ export type WorkspaceAction =
   | { type: 'SET_CHATS'; chats: ChatItem[] }
   | { type: 'UPDATE_CHAT'; chat: ChatItem }
   | { type: 'SET_THREADS'; threadsByChatId: Record<number, ThreadItem[]> }
+  | { type: 'MERGE_CHAT_THREAD'; chatId: number; items: ThreadItem[] }
   | {
       type: 'APPEND_THREAD_ITEM';
       chatId: number;
@@ -228,6 +229,14 @@ export function workspaceReducer(
       };
     case 'SET_THREADS':
       return { ...state, threadsByChatId: action.threadsByChatId };
+    case 'MERGE_CHAT_THREAD':
+      return {
+        ...state,
+        threadsByChatId: {
+          ...state.threadsByChatId,
+          [action.chatId]: action.items,
+        },
+      };
     case 'APPEND_THREAD_ITEM': {
       const existing = state.threadsByChatId[action.chatId] ?? [];
       return {

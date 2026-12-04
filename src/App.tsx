@@ -426,11 +426,9 @@ export default function App() {
     }
     if (messagesRes.ok) {
       dispatch({
-        type: 'SET_THREADS',
-        threadsByChatId: {
-          ...state.threadsByChatId,
-          [chatId]: messagesRes.data.items,
-        },
+        type: 'MERGE_CHAT_THREAD',
+        chatId,
+        items: messagesRes.data.items,
       });
     }
   };

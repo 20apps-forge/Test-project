@@ -261,7 +261,14 @@ function renderConfigFilesTable() {
 function flattenConfig(obj, prefix = '', rows = []) {
   for (const [k, v] of Object.entries(obj)) {
     const keyPath = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
+    if (Array.isArray(v)) {
+      rows.push({
+        key: keyPath,
+        value: v,
+        type: 'array',
+        locked: k === 'pageId' || k === 'id',
+      });
+    } else if (v && typeof v === 'object') {
       flattenConfig(v, keyPath, rows);
     } else {
       rows.push({
@@ -299,7 +306,7 @@ function renderDetailModalBody(m) {
   const rowsHtml = detailFlatRows.map((r, idx) => `
     <tr>
       <td><span class="code">${escapeHtml(r.key)}</span></td>
-      <td id="detail-val-${idx}">${escapeHtml(String(r.value))}</td>
+      <td id="detail-val-${idx}">${escapeHtml(r.type === 'array' ? JSON.stringify(r.value) : String(r.value))}</td>
       <td><span class="badge badge-${r.type}">${r.type}</span></td>
       <td style="text-align:right">
         ${r.locked ? '<span class="text-muted" style="font-size:11px">schema-locked</span>'
@@ -322,12 +329,31 @@ function renderDetailModalBody(m) {
 window.editFlatRow = function (idx) {
   const r = detailFlatRows[idx];
   const cell = document.getElementById('detail-val-' + idx);
-  cell.innerHTML = `<input id="flat-input-${idx}" value="${escapeHtml(String(r.value))}" />`;
+  const initialDisplay =
+    r.type === 'array' ? JSON.stringify(r.value) : String(r.value);
+  cell.innerHTML = `<input id="flat-input-${idx}" value="${escapeHtml(initialDisplay)}" />`;
   const input = document.getElementById('flat-input-' + idx);
   input.focus();
-  input.addEventListener('blur', () => applyFlatEdit(idx, input.value));
+  let committed = false;
+  const finish = (apply) => {
+    if (committed) return;
+    committed = true;
+    if (apply) {
+      applyFlatEdit(idx, input.value);
+    } else {
+      const m = session.manifests.find((x) => x.pageId === detailPageId);
+      if (m) renderDetailModalBody(m);
+    }
+  };
+  input.addEventListener('blur', () => finish(true));
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') applyFlatEdit(idx, input.value);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      finish(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finish(false);
+    }
   });
 };
 
@@ -337,24 +363,47 @@ function applyFlatEdit(idx, raw) {
     const n = Number(raw);
     if (!Number.isFinite(n)) {
       showToast('error', `${r.key} must be a finite number`);
-      return;
+      const m = session.manifests.find((x) => x.pageId === detailPageId);
+      if (m) renderDetailModalBody(m);
+      return false;
     }
     r.value = n;
   } else if (r.type === 'boolean') {
     if (raw !== 'true' && raw !== 'false') {
       showToast('error', `${r.key} must be "true" or "false"`);
-      return;
+      const m = session.manifests.find((x) => x.pageId === detailPageId);
+      if (m) renderDetailModalBody(m);
+      return false;
     }
     r.value = raw === 'true';
+  } else if (r.type === 'array') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        showToast('error', `${r.key} must be a valid JSON array`);
+        const m = session.manifests.find((x) => x.pageId === detailPageId);
+        if (m) renderDetailModalBody(m);
+        return false;
+      }
+      r.value = parsed;
+    } catch {
+      showToast('error', `${r.key} must be valid JSON array syntax`);
+      const m = session.manifests.find((x) => x.pageId === detailPageId);
+      if (m) renderDetailModalBody(m);
+      return false;
+    }
   } else {
     if (!raw.trim()) {
       showToast('error', `${r.key} must be a non-empty string`);
-      return;
+      const m = session.manifests.find((x) => x.pageId === detailPageId);
+      if (m) renderDetailModalBody(m);
+      return false;
     }
     r.value = raw.trim();
   }
   const m = session.manifests.find((x) => x.pageId === detailPageId);
   if (m) renderDetailModalBody(m);
+  return true;
 }
 
 window.commitPageDetail = function () {

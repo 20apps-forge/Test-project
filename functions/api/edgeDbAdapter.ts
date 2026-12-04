@@ -188,14 +188,19 @@ export function createNeonHttpConnector(
         if (queued.length === 0) {
           return { success: true };
         }
-        if (typeof sqlFn.transaction === 'function') {
-          await sqlFn.transaction((txn) =>
-            queued.map((q) => txn.query(q.sql, q.params))
-          );
-        } else {
-          for (const q of queued) {
-            await sqlFn.query(q.sql, q.params);
+        try {
+          if (typeof sqlFn.transaction === 'function') {
+            await sqlFn.transaction((txn) =>
+              queued.map((q) => txn.query(q.sql, q.params))
+            );
+          } else {
+            for (const q of queued) {
+              await sqlFn.query(q.sql, q.params);
+            }
           }
+        } finally {
+          inTransaction = false;
+          pendingTxQueries = [];
         }
         return { success: true };
       }

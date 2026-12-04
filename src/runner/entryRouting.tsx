@@ -31,9 +31,7 @@ export const ACTIVE_ENTRY_PAGE_ID: EntryPageId =
 
 export const ENTRY_PAGE_REGISTRY: Record<string, EntryPageMeta> =
   Object.fromEntries(
-    INSTALLED_ENTRY_MANIFESTS.filter(
-      (m) => m.pageId !== ENTRY_PAGE_IDS.workspace
-    ).map((m) => [
+    INSTALLED_ENTRY_MANIFESTS.map((m) => [
       m.pageId,
       {
         id: m.pageId as EntryPageId,
@@ -76,7 +74,6 @@ export interface EntryPageRendererProps {
   threadItems: ThreadItem[];
   searchQuery: string;
   activeFilter: ChatFilter;
-  messageDraft: string;
   mobileShowThread: boolean;
   openAccordions: string[];
   isInChatSearchOpen: boolean;
@@ -90,15 +87,10 @@ export interface EntryPageRendererProps {
   onSearchChange: (query: string) => void;
   onFilterChange: (filter: ChatFilter) => void;
   onResetFilters: () => void;
-  onMessageDraftChange: (draft: string) => void;
-  onSendMessage: (text: string) => void;
-  onSendLike: () => void;
-  onToggleMute: (chatId: number) => void;
   onToggleAccordion: (title: string) => void;
   onToggleInChatSearch: () => void;
   onInChatSearchChange: (query: string) => void;
   onDismissError: () => void;
-  onOpenWorkspace: () => void;
   onOpenEntryPopup: (sourceTrigger?: string) => void;
   onAcceptTimedEntryPopup?: () => void;
 }
@@ -121,7 +113,6 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       threadItems={props.threadItems}
       searchQuery={props.searchQuery}
       activeFilter={props.activeFilter}
-      messageDraft={props.messageDraft}
       mobileShowThread={props.mobileShowThread}
       openAccordions={props.openAccordions}
       isInChatSearchOpen={props.isInChatSearchOpen}
@@ -135,15 +126,10 @@ export function EntryPageRenderer(props: EntryPageRendererProps) {
       onSearchChange={props.onSearchChange}
       onFilterChange={props.onFilterChange}
       onResetFilters={props.onResetFilters}
-      onMessageDraftChange={props.onMessageDraftChange}
-      onSendMessage={props.onSendMessage}
-      onSendLike={props.onSendLike}
-      onToggleMute={props.onToggleMute}
       onToggleAccordion={props.onToggleAccordion}
       onToggleInChatSearch={props.onToggleInChatSearch}
       onInChatSearchChange={props.onInChatSearchChange}
       onDismissError={props.onDismissError}
-      onOpenWorkspace={props.onOpenWorkspace}
       onOpenEntryPopup={props.onOpenEntryPopup}
       onAcceptTimedEntryPopup={props.onAcceptTimedEntryPopup}
     />

@@ -17,6 +17,8 @@ export interface CloudflarePagesEnv {
   DATABASE_URL?: string;
   APP_STATE_KV?: KVNamespace;
   API_AUTH_TOKEN?: string;
+  REQUIRE_AUTH_FOR_READS?: string;
+  FORCE_SYNC_ON_READ?: string;
   CORS_ALLOWED_ORIGIN?: string;
   RATE_LIMIT_MAX_MUTATING_PER_MIN?: string;
   [key: string]: unknown;
@@ -40,10 +42,30 @@ export function createPagesApiHandler(
   const neonEnginesByUrl = new Map<string, ApiEngine>();
   const kvEnginesByBinding = new WeakMap<object, ApiEngine>();
 
+  function parseOptionalBool(raw: unknown): boolean | undefined {
+    if (typeof raw !== 'string') return undefined;
+    const normalized = raw.trim().toLowerCase();
+    if (!normalized) return undefined;
+    if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
+      return true;
+    }
+    if (normalized === 'false' || normalized === '0' || normalized === 'no') {
+      return false;
+    }
+    return undefined;
+  }
+
   function resolveEnvEngineOptions(
     env: CloudflarePagesEnv | undefined
   ): CreateApiEngineOptions {
     const rawLimit = Number(env?.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
+    const parsedRequireAuthForReads = parseOptionalBool(
+      env?.REQUIRE_AUTH_FOR_READS
+    );
+    const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
+    const hasPersistentBinding = Boolean(
+      env?.DB || env?.DATABASE_URL || env?.APP_STATE_KV
+    );
     return {
       ...engineOptions,
       apiAuthToken:
@@ -51,6 +73,12 @@ export function createPagesApiHandler(
         (typeof env?.API_AUTH_TOKEN === 'string'
           ? env.API_AUTH_TOKEN.trim()
           : undefined),
+      requireAuthForReads:
+        engineOptions.requireAuthForReads ?? parsedRequireAuthForReads,
+      forceSyncOnRead:
+        engineOptions.forceSyncOnRead ??
+        parsedForceSyncOnRead ??
+        (hasPersistentBinding ? true : undefined),
       corsOrigin:
         engineOptions.corsOrigin ??
         (typeof env?.CORS_ALLOWED_ORIGIN === 'string'
@@ -68,6 +96,8 @@ export function createPagesApiHandler(
     const resolvedOptions = resolveEnvEngineOptions(context.env);
     const hasCustomEnvSecurity = Boolean(
       resolvedOptions.apiAuthToken ||
+        resolvedOptions.requireAuthForReads !== undefined ||
+        resolvedOptions.forceSyncOnRead !== undefined ||
         resolvedOptions.corsOrigin ||
         resolvedOptions.rateLimitMaxMutatingPerMinute
     );
@@ -94,7 +124,7 @@ export function createPagesApiHandler(
     const rawDatabaseUrl = context.env?.DATABASE_URL;
     if (isValidPostgresConnectionUrl(rawDatabaseUrl)) {
       const normalizedUrl = rawDatabaseUrl.trim();
-      const cacheKey = `${normalizedUrl}|${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
+      const cacheKey = `${normalizedUrl}|${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.requireAuthForReads ?? ''}|${resolvedOptions.forceSyncOnRead ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
       let neonEngine = neonEnginesByUrl.get(cacheKey);
       if (!neonEngine) {
         try {
@@ -139,7 +169,7 @@ export function createPagesApiHandler(
     }
 
     if (hasCustomEnvSecurity) {
-      const secKey = `${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
+      const secKey = `${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.requireAuthForReads ?? ''}|${resolvedOptions.forceSyncOnRead ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
       let secEngine = memoryEnginesBySecurityKey.get(secKey);
       if (!secEngine) {
         secEngine = createApiEngine({

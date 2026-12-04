@@ -11,6 +11,7 @@ import {
 } from '../generated/pages.manifest.gen';
 import { ENTRY_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
 import { CHATS_ENTRY_PAGE_ID } from '../entryPages/ChatsPage';
+import { INSTAGRAM_ENTRY_PAGE_ID } from '../entryPages/InstagramEntryPage';
 
 export type EntryPageId = ProviderEntryPageId;
 

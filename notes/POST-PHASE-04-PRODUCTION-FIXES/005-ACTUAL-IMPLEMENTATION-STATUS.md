@@ -21,6 +21,6 @@
 ---
 
 ## 3. Pending Production Fixes (`F-01`–`F-09`)
-- **Phase 01 (Pending):** `F-01` (env flags wiring), `F-02` (`INSTAGRAM_ENTRY_PAGE_ID` import), `F-03` (`apiTimeoutMs` `60000` ms sync).
+- **Phase 01 (Completed):** `F-01` (env flags wiring in `server.ts`, `[[path]].ts`, `.env.example`, `wrangler.toml`), `F-02` (`INSTAGRAM_ENTRY_PAGE_ID` import in `entryRouting.tsx`), `F-03` (`apiTimeoutMs` `60000` ms sync in `App.Config.ts`).
 - **Phase 02 (Pending):** `F-04` (`handleSelectChat` merge action), `F-05` (`/manage/` array config & blur/Enter guard), `F-07` (DB read/tx isolation).
 - **Phase 03 (Pending):** `F-06` (`TopNav` dynamic ARIA), `F-08` (`ChatInfoPanel` clickable validated links), `F-09` (`README.md` architecture table parity).

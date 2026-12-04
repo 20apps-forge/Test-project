@@ -459,7 +459,7 @@ export function resolveGlobalAppConfig(
       typeof override.profiles.apiTimeoutMs === 'number' &&
       Number.isFinite(override.profiles.apiTimeoutMs) &&
       override.profiles.apiTimeoutMs >= 500 &&
-      override.profiles.apiTimeoutMs <= 15000
+      override.profiles.apiTimeoutMs <= 60000
     ) {
       safeBase.profiles.apiTimeoutMs = Math.trunc(override.profiles.apiTimeoutMs);
     }
@@ -683,11 +683,11 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
         typeof input.profiles.apiTimeoutMs !== 'number' ||
         !Number.isFinite(input.profiles.apiTimeoutMs) ||
         input.profiles.apiTimeoutMs < 500 ||
-        input.profiles.apiTimeoutMs > 15000
+        input.profiles.apiTimeoutMs > 60000
       ) {
         return {
           ok: false,
-          error: 'profiles.apiTimeoutMs must be a number between 500 and 15000.',
+          error: 'profiles.apiTimeoutMs must be a number between 500 and 60000.',
         };
       }
       profilesPatch.apiTimeoutMs = Math.trunc(input.profiles.apiTimeoutMs);

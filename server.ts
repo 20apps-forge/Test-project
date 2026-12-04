@@ -37,10 +37,26 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     app.locals.disposePersistence = resolvedDb.dispose;
   }
 
+  const parseOptionalBool = (raw: string | undefined): boolean | undefined => {
+    const normalized = raw?.trim().toLowerCase();
+    if (!normalized) return undefined;
+    if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
+      return true;
+    }
+    if (normalized === 'false' || normalized === '0' || normalized === 'no') {
+      return false;
+    }
+    return undefined;
+  };
   const rawRateLimit = Number(env.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
   const engine = createApiEngine({
     runtimeLabel: 'express-node',
     apiAuthToken: options.apiAuthToken ?? env.API_AUTH_TOKEN?.trim(),
+    requireAuthForReads:
+      options.requireAuthForReads ??
+      parseOptionalBool(env.REQUIRE_AUTH_FOR_READS),
+    forceSyncOnRead:
+      options.forceSyncOnRead ?? parseOptionalBool(env.FORCE_SYNC_ON_READ),
     corsOrigin: options.corsOrigin ?? env.CORS_ALLOWED_ORIGIN?.trim(),
     rateLimitMaxMutatingPerMinute:
       options.rateLimitMaxMutatingPerMinute ??

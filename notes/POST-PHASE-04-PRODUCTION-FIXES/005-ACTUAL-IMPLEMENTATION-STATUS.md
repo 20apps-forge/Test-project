@@ -23,4 +23,4 @@
 ## 3. Pending Production Fixes (`F-01`–`F-09`)
 - **Phase 01 (Completed):** `F-01` (env flags wiring in `server.ts`, `[[path]].ts`, `.env.example`, `wrangler.toml`), `F-02` (`INSTAGRAM_ENTRY_PAGE_ID` import in `entryRouting.tsx`), `F-03` (`apiTimeoutMs` `60000` ms sync in `App.Config.ts`).
 - **Phase 02 (Completed):** `F-04` (`MERGE_CHAT_THREAD` in `workspaceStore.ts` & `App.tsx`), `F-05` (`/manage/app.js` array-safe config & `blur`/`Enter`/`Escape` guard), `F-07` (`nodeDbAdapter.ts` & `edgeDbAdapter.ts` read/tx isolation).
-- **Phase 03 (Pending):** `F-06` (`TopNav` dynamic ARIA), `F-08` (`ChatInfoPanel` clickable validated links), `F-09` (`README.md` architecture table parity).
+- **Phase 03 (Completed):** `F-06` (`TopNav` dynamic `aria-label`), `F-08` (`ChatInfoPanel` validated clickable links), `F-09` (`README.md` architecture table parity).

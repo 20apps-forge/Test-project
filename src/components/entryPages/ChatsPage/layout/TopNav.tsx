@@ -125,7 +125,11 @@ export function TopNav({
           size="lg"
           variant="neutral"
           badgeCount={notificationsCount}
-          aria-label={config.notificationsLabel}
+          aria-label={
+            notificationsCount > 0
+              ? `Notifications, ${notificationsCount} unread`
+              : config.notificationsLabel
+          }
           onClick={onNotificationsClick}
         >
           <Bell className="w-4 h-4 xl:w-5 xl:h-5" />

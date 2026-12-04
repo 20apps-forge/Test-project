@@ -70,11 +70,35 @@ export function ChatInfoPanel({
             {links.length === 0 ? (
               <span>{config.emptyMediaText}</span>
             ) : (
-              links.map((item) => (
-                <span key={item.id} className="truncate text-blue-600">
-                  {item.text}
-                </span>
-              ))
+              links.map((item) => {
+                let safeHref: string | null = null;
+                try {
+                  const parsed = new URL(item.text.trim());
+                  if (
+                    parsed.protocol === 'http:' ||
+                    parsed.protocol === 'https:'
+                  ) {
+                    safeHref = parsed.toString();
+                  }
+                } catch {
+                  safeHref = null;
+                }
+                return safeHref ? (
+                  <a
+                    key={item.id}
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="truncate text-blue-600 hover:underline"
+                  >
+                    {item.text}
+                  </a>
+                ) : (
+                  <span key={item.id} className="truncate text-blue-600">
+                    {item.text}
+                  </span>
+                );
+              })
             )}
           </div>
         );

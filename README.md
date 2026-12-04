@@ -77,9 +77,11 @@ npm test
 | `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |
 | `src/components/entryPages/` | Page-isolated UI/layout/sections, `entryPopup.tsx`, and pure-JSON `page.config.tsx` for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` |
 | `src/components/trgpages/` | Page-isolated UI/layout/sections, `trgPopup.tsx`, notice models, and pure-JSON `page.config.tsx` for `SupportPage/` and `windowsLight/` |
-| `src/entryPages/` | Provider inbox views (`ChatsPage`, `InstagramEntryPage`) and `WorkspacePage` dashboard |
+| `src/pages/entry/` & `src/pages/trg/` | Self-contained entry & target page packages (`manifest.json`, `Page.tsx`, `assets/`) synced by `scripts/sync-pages.ts` |
+| `src/entryPages/` & `src/trgpages/` | Compatibility re-export barrels forwarding to `src/pages/entry/` and `src/pages/trg/` |
+| `manage/` | Dev-only Page Package Manager UI (`index.html`, `app.js`, `zip.js`) for manifest editing and ZIP import/export |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
-| `src/trgCore/` & `src/trgpages/` | Dynamic target page controller (`trgRouting.ts`, `TrgPageRenderer.tsx`) and views (`SupportPage.tsx`, `windowsLight.tsx`) |
+| `src/trgCore/` | Dynamic target page controller (`trgRouting.ts`, `TrgPageRenderer.tsx`) |
 | `src/globalAsset/` | Centralized page media folders (`entryPages/*`, `trgpages/*` with `photos/`, `videos/`, `audio/`) and typed asset registry (`index.ts`) |
 | `src/data/` | Seeded sample conversations, per-thread timelines, selectors, and pure USA Girls profile generator |
 

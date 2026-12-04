@@ -21,12 +21,6 @@ import {
   type PartialInstagramPageConfig,
 } from './components/entryPages/InstagramEntryPage/page.config';
 import {
-  WORKSPACE_PAGE_CONFIG,
-  resolveWorkspacePageConfig,
-  type PartialWorkspacePageConfig,
-  type WorkspacePageConfig,
-} from './components/entryPages/WorkspacePage/page.config';
-import {
   SUPPORT_PAGE_CONFIG,
   resolveSupportPageConfig,
   type PartialSupportPageConfig,
@@ -60,7 +54,6 @@ export const APP_CONFIG_SCHEMA_VERSION = 1 as const;
 export const ENTRY_PAGE_IDS = {
   chats: 'facebook-messenger',
   instagram: 'instagram-direct',
-  workspace: 'workspace-control',
 } as const;
 
 /**
@@ -89,7 +82,7 @@ export const TRG_ROUTE_IDS = {
   windowsLight: 'windows-light',
 } as const;
 
-export type AppConfigView = 'chats' | 'workspace' | 'support';
+export type AppConfigView = 'chats' | 'support';
 export type ProviderEntryPageId = (typeof PROVIDER_ENTRY_PAGE_IDS)[number];
 export type AnyEntryPageId = (typeof ENTRY_PAGE_IDS)[keyof typeof ENTRY_PAGE_IDS];
 export type TrgComponentPageId = (typeof TRG_PAGE_IDS)[keyof typeof TRG_PAGE_IDS];
@@ -133,7 +126,6 @@ export interface ProfileDefaultsConfig {
 export type AppPagesConfig = {
   [ENTRY_PAGE_IDS.chats]: ChatsPageConfig;
   [ENTRY_PAGE_IDS.instagram]: InstagramPageConfig;
-  [ENTRY_PAGE_IDS.workspace]: WorkspacePageConfig;
   [TRG_PAGE_IDS.support]: SupportPageConfig;
   [TRG_PAGE_IDS.windowsLight]: WindowsLightPageConfig;
 } & Record<string, Record<string, unknown>>;
@@ -141,7 +133,6 @@ export type AppPagesConfig = {
 export type PartialAppPagesConfig = {
   [ENTRY_PAGE_IDS.chats]?: PartialChatsPageConfig;
   [ENTRY_PAGE_IDS.instagram]?: PartialInstagramPageConfig;
-  [ENTRY_PAGE_IDS.workspace]?: PartialWorkspacePageConfig;
   [TRG_PAGE_IDS.support]?: PartialSupportPageConfig;
   [TRG_PAGE_IDS.windowsLight]?: PartialWindowsLightPageConfig;
 } & Record<string, Record<string, unknown> | undefined>;
@@ -196,7 +187,7 @@ export const POPUP_CONFIG: PopupConfig = {
   autoShowDelayMs: 2500,
   continueLabel: 'Continue',
   showTargetSelector: true,
-  showWorkspaceShortcut: true,
+  showWorkspaceShortcut: false,
 };
 
 export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
@@ -210,7 +201,6 @@ export const PAGES_CONFIG: AppPagesConfig = {
   ...DEFAULT_PAGES_CONFIG,
   [ENTRY_PAGE_IDS.chats]: CHATS_PAGE_CONFIG,
   [ENTRY_PAGE_IDS.instagram]: INSTAGRAM_PAGE_CONFIG,
-  [ENTRY_PAGE_IDS.workspace]: WORKSPACE_PAGE_CONFIG,
   [TRG_PAGE_IDS.support]: SUPPORT_PAGE_CONFIG,
   [TRG_PAGE_IDS.windowsLight]: WINDOWS_LIGHT_PAGE_CONFIG,
 } as AppPagesConfig;
@@ -228,11 +218,9 @@ export const GLOBAL_APP_CONFIG: GlobalAppConfig = {
 // DATABASE-READY VALIDATION & SAFE OVERRIDE MERGER
 // ============================================================================
 
-const DYNAMIC_PROVIDER_ENTRY_IDS = INSTALLED_ENTRY_MANIFESTS
-  .map((m) => m.pageId)
-  .filter((id) => id !== ENTRY_PAGE_IDS.workspace);
+const DYNAMIC_PROVIDER_ENTRY_IDS = INSTALLED_ENTRY_MANIFESTS.map((m) => m.pageId);
 
-const VALID_VIEWS = new Set<AppConfigView>(['chats', 'workspace', 'support']);
+const VALID_VIEWS = new Set<AppConfigView>(['chats', 'support']);
 const VALID_PROVIDER_ENTRY_IDS = new Set<string>(
   DYNAMIC_PROVIDER_ENTRY_IDS.length > 0
     ? DYNAMIC_PROVIDER_ENTRY_IDS
@@ -270,7 +258,6 @@ const ALLOWED_PAGE_CONFIG_IDS = new Set<string>([
   ...Object.keys(PAGE_MANIFESTS),
   ENTRY_PAGE_IDS.chats,
   ENTRY_PAGE_IDS.instagram,
-  ENTRY_PAGE_IDS.workspace,
   TRG_PAGE_IDS.support,
   TRG_PAGE_IDS.windowsLight,
 ]);
@@ -305,10 +292,6 @@ export function resolveGlobalAppConfig(
     [ENTRY_PAGE_IDS.instagram]: resolveInstagramPageConfig(
       overridePages?.[ENTRY_PAGE_IDS.instagram],
       base.pages?.[ENTRY_PAGE_IDS.instagram] ?? INSTAGRAM_PAGE_CONFIG
-    ) as unknown as Record<string, unknown>,
-    [ENTRY_PAGE_IDS.workspace]: resolveWorkspacePageConfig(
-      overridePages?.[ENTRY_PAGE_IDS.workspace],
-      base.pages?.[ENTRY_PAGE_IDS.workspace] ?? WORKSPACE_PAGE_CONFIG
     ) as unknown as Record<string, unknown>,
     [TRG_PAGE_IDS.support]: resolveSupportPageConfig(
       overridePages?.[TRG_PAGE_IDS.support],
@@ -967,18 +950,6 @@ function validateAppPagesPatch(
       );
       if (!res.ok) return res;
       pagesPatch[ENTRY_PAGE_IDS.instagram] = res.patch;
-    } else if (pageId === ENTRY_PAGE_IDS.workspace) {
-      const res = validateSimpleSectionsPage(
-        rawPage,
-        {
-          entryPopup: WORKSPACE_PAGE_CONFIG.entryPopup,
-          header: WORKSPACE_PAGE_CONFIG.header,
-          sections: WORKSPACE_PAGE_CONFIG.sections,
-        },
-        pageId
-      );
-      if (!res.ok) return res;
-      pagesPatch[ENTRY_PAGE_IDS.workspace] = res.patch;
     } else if (pageId === TRG_PAGE_IDS.support) {
       const res = validateSupportPagePatch(rawPage);
       if (!res.ok) return res;

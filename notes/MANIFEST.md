@@ -4,7 +4,8 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`14_*` prior, and `15_MANAGE_CLOUDFLARE_VERIFIED_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`15_*` prior, and `16_FINAL_POLISH_AND_MANAGE_PARITY_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `MANAGE-SCHEMA-PARITY-UPDATE/` | Active (`Phase 01`, `0/1`) | Scope-Locked forensic audit (`001`), 1-phase roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for `MS-01`–`MS-03`. |
 | Subfolder | `FINAL-PRODUCTION-POLISH-UPDATE/` | Completed (`Phase 01–02`, `2/2`) | Scope-Locked forensic audit (`001`), 2-phase roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for `P-01`–`P-04` (`2/2` completed). |
 | Subfolder | `POST-PHASE-04-PRODUCTION-FIXES/` | Completed (`Phase 01–03`, `3/3`) | Scope-Locked forensic audit (`001`), 3-phase roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for `F-01`–`F-09` (`3/3` completed). |
 | Subfolder | `PRODUCTION-BUGFIX-UPDATE/` | Completed (`Phase 01–04`, `4/4`) | Matched forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) resolving `BUG-01`–`BUG-10` and `DEMO-01`–`DEMO-05` (`4/4` completed). |

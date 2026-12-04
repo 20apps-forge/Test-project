@@ -1,11 +1,12 @@
 # 005 — Actual Implementation Status (`PUBLIC-READONLY-ADMIN-V2-UPDATE`)
 
-## 1. Currently Working Features (Baseline 29)
+## 1. Currently Working Features (Phase 02 Complete)
 - Standalone `admin/` Control Panel (`Phase 01–04` of `ADMIN-CONTROL-PANEL-UPDATE` complete).
-- Public app currently still includes `WorkspacePage` (`?view=workspace`), `SupportPage` ticket submission, and `ChatsPage` message/mute/read mutations.
+- Backend strict `/api/admin/*` write isolation, minimal public `/api/health`, `ETag`/`304` on `GET /api/config`, and 10-entry config rollback history (`Phase 01`).
+- Pure Read-Only Static-Like Public App (`src/`): `WorkspacePage` (`?view=workspace`) removed, `SupportPage` ticket submission form removed, `ChatsPage` & `InstagramEntryPage` composer/mute/read mutations removed, and `windowsLight` workspace controls removed (`Phase 02`).
 
 ## 2. Features Planned & Implemented (`Phase 01`–`Phase 04`)
 - [x] Strict `/api/admin/*` write isolation (`PATCH /api/admin/config`, `POST /api/admin/chats/profiles`, `/api/admin/chats/:id/*`, `/api/admin/tasks*`, `403 ADMIN_ONLY` on public writes), minimal public `/api/health` + full `/api/admin/health`, `ETag` + `304` on `GET /api/config`, and config rollback history (`GET /api/admin/config/history`, `POST /api/admin/config/rollback`) (`Phase 01`).
-- [ ] Remove `WorkspacePage` + all public mutations/admin details from `src/` (`Phase 02`).
+- [x] Remove `WorkspacePage` + all public mutations/admin details from `src/` (`Phase 02`).
 - [ ] `admin/` V2 Live Split Preview (`1440px`/`390px`), Sidebar Search, and 1-Click Rollback (`Phase 03`).
 - [ ] Full docs parity sync & `Baseline 30` freeze (`Phase 04`).

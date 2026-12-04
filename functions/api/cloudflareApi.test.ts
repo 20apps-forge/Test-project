@@ -65,16 +65,27 @@ test('Cloudflare Pages Function default onRequest handles /api/health, HEAD, OPT
   const healthRes = await invokePagesFunction(onRequest, '/api/health');
   assert.equal(healthRes.status, 200);
   assert.equal(healthRes.headers.get('cache-control'), 'no-store');
-  const health = (await healthRes.json()) as {
+  const health = (await healthRes.json()) as Record<string, unknown>;
+  assert.equal(health.ok, true);
+  assert.equal(health.service, 'messenger-clone-api');
+  assert.equal('runtime' in health, false);
+  assert.equal('storageMode' in health, false);
+  assert.equal('storageHealthy' in health, false);
+
+  const adminHealthRes = await invokePagesFunction(onRequest, '/api/admin/health');
+  assert.equal(adminHealthRes.status, 200);
+  const adminHealth = (await adminHealthRes.json()) as {
     ok: boolean;
     service: string;
     runtime: string;
     storageMode: string;
+    storageHealthy: boolean;
   };
-  assert.equal(health.ok, true);
-  assert.equal(health.service, 'messenger-clone-api');
-  assert.equal(health.runtime, 'cloudflare-pages-functions');
-  assert.equal(health.storageMode, 'memory');
+  assert.equal(adminHealth.ok, true);
+  assert.equal(adminHealth.service, 'messenger-clone-api');
+  assert.equal(adminHealth.runtime, 'cloudflare-pages-functions');
+  assert.equal(adminHealth.storageMode, 'memory');
+  assert.equal(adminHealth.storageHealthy, true);
 
   const chatsRes = await invokePagesFunction(onRequest, '/api/chats');
   assert.equal(chatsRes.status, 200);
@@ -93,8 +104,8 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
     },
   });
 
-  // PATCH /api/config
-  const patchConfigRes = await invokePagesFunction(handler, '/api/config', {
+  // PATCH /api/admin/config
+  const patchConfigRes = await invokePagesFunction(handler, '/api/admin/config', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -108,8 +119,8 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
   assert.equal(patchedConfig.config.routing.autoTrgRouting, true);
   assert.equal(patchedConfig.config.routing.autoTrgRoutingDelayMs, 2200);
 
-  // POST /api/chats/:id/messages + PATCH read/mute
-  const msgRes = await invokePagesFunction(handler, '/api/chats/4/messages', {
+  // POST /api/admin/chats/:id/messages + PATCH read/mute
+  const msgRes = await invokePagesFunction(handler, '/api/admin/chats/4/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: 'Edge Worker message' }),
@@ -118,20 +129,20 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
   const msgJson = (await msgRes.json()) as { item: { text: string } };
   assert.equal(msgJson.item.text, 'Edge Worker message');
 
-  const muteRes = await invokePagesFunction(handler, '/api/chats/4/mute', {
+  const muteRes = await invokePagesFunction(handler, '/api/admin/chats/4/mute', {
     method: 'PATCH',
   });
   assert.equal(muteRes.status, 200);
   assert.equal(((await muteRes.json()) as { chat: { isMuted: boolean } }).chat.isMuted, true);
 
-  const readRes = await invokePagesFunction(handler, '/api/chats/5/read', {
+  const readRes = await invokePagesFunction(handler, '/api/admin/chats/5/read', {
     method: 'PATCH',
   });
   assert.equal(readRes.status, 200);
   assert.equal(((await readRes.json()) as { chat: { isUnread: boolean } }).chat.isUnread, false);
 
   // POST /api/chats/profiles auto fallback
-  const profileRes = await invokePagesFunction(handler, '/api/chats/profiles', {
+  const profileRes = await invokePagesFunction(handler, '/api/admin/chats/profiles', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 404 }),
@@ -143,7 +154,7 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
   assert.equal(profileJson.profileConfig.sourceUsed, 'builtin-fallback');
 
   // POST + PATCH /api/workspace/tasks
-  const taskCreateRes = await invokePagesFunction(handler, '/api/workspace/tasks', {
+  const taskCreateRes = await invokePagesFunction(handler, '/api/admin/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Cloudflare Edge Task', linkedChatId: 4 }),
@@ -156,7 +167,7 @@ test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks,
 
   const taskCycleRes = await invokePagesFunction(
     handler,
-    `/api/workspace/tasks/${createdTask.task.id}`,
+    `/api/admin/tasks/${createdTask.task.id}`,
     { method: 'PATCH' }
   );
   assert.equal(taskCycleRes.status, 200);
@@ -173,7 +184,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const kvHealthRes = await invokePagesFunction(
     isolateA,
-    '/api/health',
+    '/api/admin/health',
     undefined,
     { APP_STATE_KV: sharedKv }
   );
@@ -186,7 +197,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   // Mutate in isolate A (including per-page config overrides)
   const patchRes = await invokePagesFunction(
     isolateA,
-    '/api/config',
+    '/api/admin/config',
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -208,7 +219,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const badPagePatchRes = await invokePagesFunction(
     isolateA,
-    '/api/config',
+    '/api/admin/config',
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -221,7 +232,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const taskRes = await invokePagesFunction(
     isolateA,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -261,7 +272,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const tasksBRes = await invokePagesFunction(
     isolateB,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     undefined,
     { APP_STATE_KV: sharedKv }
   );
@@ -289,7 +300,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const brokenKvHealth = await invokePagesFunction(
     brokenKvHandler,
-    '/api/health',
+    '/api/admin/health',
     undefined,
     { APP_STATE_KV: brokenKv }
   );
@@ -303,7 +314,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 
   const brokenKvWrite = await invokePagesFunction(
     brokenKvHandler,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -321,7 +332,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 test('Cloudflare Pages Function guards malformed JSON, oversized payloads, invalid IDs, and unknown routes', async () => {
   const handler = createPagesApiHandler();
 
-  const badJsonRes = await invokePagesFunction(handler, '/api/config', {
+  const badJsonRes = await invokePagesFunction(handler, '/api/admin/config', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: '{invalid-json',
@@ -329,7 +340,7 @@ test('Cloudflare Pages Function guards malformed JSON, oversized payloads, inval
   assert.equal(badJsonRes.status, 400);
   assert.equal(((await badJsonRes.json()) as { code: string }).code, 'INVALID_JSON');
 
-  const tooLargeRes = await invokePagesFunction(handler, '/api/chats/4/messages', {
+  const tooLargeRes = await invokePagesFunction(handler, '/api/admin/chats/4/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: 'a'.repeat(110_000) }),
@@ -454,7 +465,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
     const isolateA = createPagesApiHandler();
     const isolateB = createPagesApiHandler();
 
-    const healthA = await invokePagesFunction(isolateA, '/api/health', undefined, {
+    const healthA = await invokePagesFunction(isolateA, '/api/admin/health', undefined, {
       DB: d1,
     });
     assert.equal(healthA.status, 200);
@@ -489,7 +500,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
 
     const msgRes = await invokePagesFunction(
       isolateA,
-      '/api/chats/4/messages',
+      '/api/admin/chats/4/messages',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -573,7 +584,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     const neonUrl = 'postgresql://user:pass@ep-demo.us-east-2.aws.neon.tech/neondb';
 
     // 1. DB + DATABASE_URL + APP_STATE_KV present -> D1 wins
-    const d1First = await invokePagesFunction(handler, '/api/health', undefined, {
+    const d1First = await invokePagesFunction(handler, '/api/admin/health', undefined, {
       DB: d1,
       DATABASE_URL: neonUrl,
       APP_STATE_KV: sharedKv,
@@ -581,7 +592,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     assert.equal(((await d1First.json()) as { storageMode: string }).storageMode, 'cloudflare-d1');
 
     // 2. DATABASE_URL + APP_STATE_KV present (no D1) -> Neon Postgres wins
-    const neonSecond = await invokePagesFunction(handler, '/api/health', undefined, {
+    const neonSecond = await invokePagesFunction(handler, '/api/admin/health', undefined, {
       DATABASE_URL: neonUrl,
       APP_STATE_KV: sharedKv,
     });
@@ -589,7 +600,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
 
     const neonSaveRes = await invokePagesFunction(
       handler,
-      '/api/config',
+      '/api/admin/config',
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -614,7 +625,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     assert.equal(neonReloadJson.config.popup.continueLabel, 'Continue Neon');
 
     // 3. Invalid DATABASE_URL falls through cleanly to APP_STATE_KV -> memory
-    const kvFallback = await invokePagesFunction(handler, '/api/health', undefined, {
+    const kvFallback = await invokePagesFunction(handler, '/api/admin/health', undefined, {
       DATABASE_URL: 'invalid://url',
       APP_STATE_KV: sharedKv,
     });
@@ -649,7 +660,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
 
     const outageMsgRes = await invokePagesFunction(
       brokenD1Handler,
-      '/api/chats/4/messages',
+      '/api/admin/chats/4/messages',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -744,7 +755,7 @@ test('Edge createNeonPersistence executes stateless HTTP $1..$n queries and atom
 
     const healthRes = await invokePagesFunction(
       handler,
-      '/api/health',
+      '/api/admin/health',
       undefined,
       neonEnv
     );
@@ -756,7 +767,7 @@ test('Edge createNeonPersistence executes stateless HTTP $1..$n queries and atom
 
     const taskRes = await invokePagesFunction(
       handler,
-      '/api/workspace/tasks',
+      '/api/admin/tasks',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -773,7 +784,7 @@ test('Edge createNeonPersistence executes stateless HTTP $1..$n queries and atom
     });
     const listRes = await invokePagesFunction(
       isolate2,
-      '/api/workspace/tasks',
+      '/api/admin/tasks',
       undefined,
       neonEnv
     );
@@ -809,7 +820,7 @@ test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Co
   // Unauthenticated mutation -> 401
   const unauthRes = await invokePagesFunction(
     handler,
-    '/api/chats/4/mute',
+    '/api/admin/chats/4/mute',
     { method: 'PATCH' },
     secEnv
   );
@@ -983,7 +994,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
   });
   const blockedWrite = await invokePagesFunction(
     failReadHandler,
-    '/api/workspace/tasks',
+    '/api/admin/tasks',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1022,7 +1033,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
     for (let i = 1; i <= 105; i += 1) {
       const msgRes = await invokePagesFunction(
         handler,
-        '/api/chats/1/messages',
+        '/api/admin/chats/1/messages',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1035,7 +1046,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
     for (let i = 1; i <= 105; i += 1) {
       const taskRes = await invokePagesFunction(
         handler,
-        '/api/workspace/tasks',
+        '/api/admin/tasks',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1063,7 +1074,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
 
     const tasksRes = await invokePagesFunction(
       coldIsolate,
-      '/api/workspace/tasks',
+      '/api/admin/tasks',
       undefined,
       { DB: strictD1 }
     );
@@ -1114,6 +1125,64 @@ test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): Cloudflare Pages Function enforce
     env
   );
   assert.equal(resetRes.status, 200);
+});
+
+test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): Edge blocks public writes with 403 ADMIN_ONLY, serves ETag/304 on /api/config, and supports config rollback', async () => {
+  const handler = createPagesApiHandler();
+
+  const pubPatch = await invokePagesFunction(handler, '/api/config', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ site: { appName: 'Blocked' } }),
+  });
+  assert.equal(pubPatch.status, 403);
+  assert.equal(((await pubPatch.json()) as { code: string }).code, 'ADMIN_ONLY');
+
+  const pubTask = await invokePagesFunction(handler, '/api/workspace/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Blocked' }),
+  });
+  assert.equal(pubTask.status, 403);
+
+  const cfgRes = await invokePagesFunction(handler, '/api/config');
+  assert.equal(cfgRes.status, 200);
+  const etag = cfgRes.headers.get('etag');
+  assert.ok(etag && etag.startsWith('"cfg-'));
+  assert.equal(
+    cfgRes.headers.get('cache-control'),
+    'public, max-age=60, stale-while-revalidate=300'
+  );
+
+  const notModified = await invokePagesFunction(handler, '/api/config', {
+    headers: { 'If-None-Match': etag },
+  });
+  assert.equal(notModified.status, 304);
+
+  const patchRes = await invokePagesFunction(handler, '/api/admin/config', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ site: { appName: 'Edge V2 App' } }),
+  });
+  assert.equal(patchRes.status, 200);
+
+  const historyRes = await invokePagesFunction(handler, '/api/admin/config/history');
+  assert.equal(historyRes.status, 200);
+  const historyJson = (await historyRes.json()) as {
+    history: Array<{ id: string; config: { site: { appName: string } } }>;
+  };
+  assert.equal(historyJson.history.length, 1);
+
+  const rollbackRes = await invokePagesFunction(handler, '/api/admin/config/rollback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: historyJson.history[0]?.id }),
+  });
+  assert.equal(rollbackRes.status, 200);
+  const rollbackJson = (await rollbackRes.json()) as {
+    config: { site: { appName: string } };
+  };
+  assert.notEqual(rollbackJson.config.site.appName, 'Edge V2 App');
 });
 
 

@@ -53,8 +53,15 @@ export type ApiStorageMode =
   | 'cloudflare-d1'
   | 'custom';
 
+export interface ConfigHistoryEntry {
+  id: string;
+  savedAt: string;
+  config: GlobalAppConfig;
+}
+
 export interface ApiEngineStateSnapshot {
   appConfig: GlobalAppConfig;
+  configHistory?: ConfigHistoryEntry[];
   chats: ChatItem[];
   profileConfig: ProfileConfig;
   tasks: WorkspaceTask[];
@@ -131,7 +138,8 @@ function buildCorsHeaders(corsOrigin: string): Record<string, string> {
 function jsonResponse(
   body: unknown,
   status = 200,
-  corsOrigin = '*'
+  corsOrigin = '*',
+  extraHeaders: Record<string, string> = {}
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -139,6 +147,7 @@ function jsonResponse(
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       ...buildCorsHeaders(corsOrigin),
+      ...extraHeaders,
     },
   });
 }
@@ -156,6 +165,15 @@ function parsePositiveId(raw: string | undefined): number | null {
   if (!raw || !/^\d+$/.test(raw)) return null;
   const parsed = Number(raw);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function computeFnv1aHex(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 async function fetchRandomUserApi(
@@ -398,8 +416,11 @@ export function createApiEngine(
     return false;
   }
 
-  const respondJson = (body: unknown, status = 200) =>
-    jsonResponse(body, status, corsOrigin);
+  const respondJson = (
+    body: unknown,
+    status = 200,
+    extraHeaders: Record<string, string> = {}
+  ) => jsonResponse(body, status, corsOrigin, extraHeaders);
   const respondError = (status: number, error: string, code: string) =>
     errorResponse(status, error, code, corsOrigin);
 
@@ -407,6 +428,16 @@ export function createApiEngine(
     options.initialAppConfig,
     GLOBAL_APP_CONFIG
   );
+  let configHistory: ConfigHistoryEntry[] = [];
+
+  function pushConfigHistory(prevConfigSnapshot: GlobalAppConfig): void {
+    const entry: ConfigHistoryEntry = {
+      id: `cfg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      savedAt: new Date().toISOString(),
+      config: resolveGlobalAppConfig(prevConfigSnapshot, GLOBAL_APP_CONFIG),
+    };
+    configHistory = [entry, ...configHistory].slice(0, 10);
+  }
   const fetchRandomUsers =
     options.fetchRandomUsers ??
     ((count: number) =>
@@ -455,6 +486,24 @@ export function createApiEngine(
 
       if (snapshot.appConfig && typeof snapshot.appConfig === 'object') {
         appConfig = resolveGlobalAppConfig(snapshot.appConfig, GLOBAL_APP_CONFIG);
+      }
+      if (Array.isArray(snapshot.configHistory)) {
+        configHistory = snapshot.configHistory
+          .filter(
+            (entry): entry is ConfigHistoryEntry =>
+              Boolean(entry) &&
+              typeof entry === 'object' &&
+              typeof entry.id === 'string' &&
+              typeof entry.savedAt === 'string' &&
+              Boolean(entry.config) &&
+              typeof entry.config === 'object'
+          )
+          .slice(0, 10)
+          .map((entry) => ({
+            id: entry.id,
+            savedAt: entry.savedAt,
+            config: resolveGlobalAppConfig(entry.config, GLOBAL_APP_CONFIG),
+          }));
       }
       if (Array.isArray(snapshot.chats) && snapshot.chats.length > 0) {
         chats = snapshot.chats.map((chat) => ({ ...chat }));
@@ -507,6 +556,7 @@ export function createApiEngine(
     try {
       await persistence.save({
         appConfig,
+        configHistory,
         chats,
         profileConfig,
         tasks,
@@ -547,30 +597,128 @@ export function createApiEngine(
     );
     if (syncErr) return syncErr;
 
+    if (
+      (method === 'GET' || method === 'HEAD') &&
+      pathname === '/api/admin/health'
+    ) {
+      let storageHealthy = true;
+      if (persistence?.ping) {
+        try {
+          storageHealthy = await persistence.ping();
+        } catch {
+          storageHealthy = false;
+        }
+      }
+      const status = storageHealthy ? 200 : 503;
+      if (method === 'HEAD') {
+        return new Response(null, {
+          status,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            ...buildCorsHeaders(corsOrigin),
+          },
+        });
+      }
+      return respondJson(
+        {
+          ok: storageHealthy,
+          service: 'messenger-clone-api',
+          runtime: options.runtimeLabel ?? 'web-standard',
+          storageMode: resolvedStorageMode,
+          storageHealthy,
+          timestamp: new Date().toISOString(),
+        },
+        status
+      );
+    }
+
     if (pathname === '/api/config') {
       if (method === 'GET') {
-        return respondJson({ config: appConfig });
+        const etag = `"cfg-${computeFnv1aHex(JSON.stringify(appConfig))}"`;
+        const ifNoneMatch = request.headers.get('if-none-match');
+        if (ifNoneMatch) {
+          const tags = ifNoneMatch.split(',').map((t) => t.trim());
+          if (tags.includes('*') || tags.includes(etag) || tags.includes(`W/${etag}`)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: etag,
+                'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+                ...buildCorsHeaders(corsOrigin),
+              },
+            });
+          }
+        }
+        return respondJson({ config: appConfig }, 200, {
+          ETag: etag,
+          'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+        });
       }
       if (method === 'PATCH') {
-        const bodyRes = await readJsonBody(request, corsOrigin);
-        if (!bodyRes.ok) return bodyRes.response;
-        const payload =
-          '__nonObjectPayload' in bodyRes.value
-            ? bodyRes.value.__nonObjectPayload
-            : bodyRes.value;
-        const validation = validateAppConfigPatch(payload);
-        if (!validation.ok) {
-          return respondError(400, validation.error, 'INVALID_APP_CONFIG');
-        }
-        const prevConfig = appConfig;
-        appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
-        const persistErr = await persistState();
-        if (persistErr) {
-          appConfig = prevConfig;
-          return persistErr;
-        }
-        return respondJson({ config: appConfig });
+        return respondError(
+          403,
+          'Public config mutations are disabled; use /api/admin/config',
+          'ADMIN_ONLY'
+        );
       }
+    }
+
+    if (method === 'PATCH' && pathname === '/api/admin/config') {
+      const bodyRes = await readJsonBody(request, corsOrigin);
+      if (!bodyRes.ok) return bodyRes.response;
+      const payload =
+        '__nonObjectPayload' in bodyRes.value
+          ? bodyRes.value.__nonObjectPayload
+          : bodyRes.value;
+      const validation = validateAppConfigPatch(payload);
+      if (!validation.ok) {
+        return respondError(400, validation.error, 'INVALID_APP_CONFIG');
+      }
+      const prevConfig = appConfig;
+      const prevHistory = configHistory;
+      pushConfigHistory(prevConfig);
+      appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+      const persistErr = await persistState();
+      if (persistErr) {
+        appConfig = prevConfig;
+        configHistory = prevHistory;
+        return persistErr;
+      }
+      return respondJson({ config: appConfig });
+    }
+
+    if (method === 'GET' && pathname === '/api/admin/config/history') {
+      return respondJson({ history: configHistory });
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/config/rollback') {
+      const bodyRes = await readJsonBody(request, corsOrigin);
+      if (!bodyRes.ok) return bodyRes.response;
+      const rawId =
+        typeof bodyRes.value.id === 'string' ? bodyRes.value.id.trim() : '';
+      if (!rawId) {
+        return respondError(400, 'Rollback history id is required', 'INVALID_ROLLBACK_ID');
+      }
+      const targetEntry = configHistory.find((entry) => entry.id === rawId);
+      if (!targetEntry) {
+        return respondError(404, 'Config history snapshot not found', 'HISTORY_ENTRY_NOT_FOUND');
+      }
+      const prevConfig = appConfig;
+      const prevHistory = configHistory;
+      pushConfigHistory(prevConfig);
+      appConfig = resolveGlobalAppConfig(targetEntry.config, GLOBAL_APP_CONFIG);
+      const persistErr = await persistState();
+      if (persistErr) {
+        appConfig = prevConfig;
+        configHistory = prevHistory;
+        return persistErr;
+      }
+      return respondJson({
+        config: appConfig,
+        restoredFromId: targetEntry.id,
+        history: configHistory,
+      });
     }
 
     if (method === 'GET' && pathname === '/api/admin/schema') {
@@ -586,10 +734,13 @@ export function createApiEngine(
 
     if (method === 'POST' && pathname === '/api/admin/config/reset') {
       const prevConfig = appConfig;
+      const prevHistory = configHistory;
+      pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig({}, GLOBAL_APP_CONFIG);
       const persistErr = await persistState();
       if (persistErr) {
         appConfig = prevConfig;
+        configHistory = prevHistory;
         return persistErr;
       }
       return respondJson({ config: appConfig });
@@ -724,6 +875,14 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/chats/profiles') {
+      return respondError(
+        403,
+        'Public profile mutations are disabled; use /api/admin/chats/profiles',
+        'ADMIN_ONLY'
+      );
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/chats/profiles') {
       const bodyRes = await readJsonBody(request, corsOrigin);
       if (!bodyRes.ok) return bodyRes.response;
       const body = bodyRes.value;
@@ -847,8 +1006,41 @@ export function createApiEngine(
       return respondJson({ chats, profileConfig });
     }
 
-    const chatActionMatch = pathname.match(
+    const publicChatActionMatch = pathname.match(
       /^\/api\/chats\/([^/]+)\/(messages|read|mute)$/
+    );
+    if (publicChatActionMatch) {
+      const [, rawId, action] = publicChatActionMatch;
+      const chatId = parsePositiveId(rawId);
+
+      if (action === 'messages' && method === 'GET') {
+        if (!chatId) {
+          return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+        }
+        const chat = chats.find((c) => c.id === chatId);
+        if (!chat) {
+          return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+        }
+        return respondJson({
+          chatId,
+          items: messagesByChatId.get(chatId) ?? [],
+        });
+      }
+
+      if (
+        (action === 'messages' && method === 'POST') ||
+        ((action === 'read' || action === 'mute') && method === 'PATCH')
+      ) {
+        return respondError(
+          403,
+          'Public chat mutations are disabled; use /api/admin/chats/*',
+          'ADMIN_ONLY'
+        );
+      }
+    }
+
+    const chatActionMatch = pathname.match(
+      /^\/api\/admin\/chats\/([^/]+)\/(messages|read|mute)$/
     );
     if (chatActionMatch) {
       const [, rawId, action] = chatActionMatch;
@@ -966,7 +1158,18 @@ export function createApiEngine(
       }
     }
 
-    if (pathname === '/api/workspace/tasks') {
+    if (
+      pathname === '/api/workspace/tasks' ||
+      /^\/api\/workspace\/tasks\/[^/]+$/.test(pathname)
+    ) {
+      return respondError(
+        403,
+        'Public workspace task routes are disabled; use /api/admin/tasks',
+        'ADMIN_ONLY'
+      );
+    }
+
+    if (pathname === '/api/admin/tasks') {
       if (method === 'GET') {
         return respondJson({ tasks });
       }
@@ -1050,7 +1253,7 @@ export function createApiEngine(
       }
     }
 
-    const taskMatch = pathname.match(/^\/api\/workspace\/tasks\/([^/]+)$/);
+    const taskMatch = pathname.match(/^\/api\/admin\/tasks\/([^/]+)$/);
     if (taskMatch && (method === 'PATCH' || method === 'DELETE')) {
       const taskId = parsePositiveId(taskMatch[1]);
       if (!taskId) {
@@ -1261,9 +1464,6 @@ export function createApiEngine(
           {
             ok: storageHealthy,
             service: 'messenger-clone-api',
-            runtime: options.runtimeLabel ?? 'web-standard',
-            storageMode: resolvedStorageMode,
-            storageHealthy,
             timestamp: new Date().toISOString(),
           },
           status

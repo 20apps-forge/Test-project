@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AdminSchema, GlobalAppConfig } from '../types';
 
 interface ConfigSectionProps {
@@ -46,10 +46,15 @@ function SettingControl({
 }: SettingControlProps) {
   const pathStr = pathParts.join('.');
   const enumOpts = getEnumOptions(pathStr, schema);
-  const [jsonDraft, setJsonDraft] = useState(() =>
-    typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : ''
-  );
+  const serializedValue =
+    typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : '';
+  const [jsonDraft, setJsonDraft] = useState(serializedValue);
   const [jsonErr, setJsonErr] = useState(false);
+
+  useEffect(() => {
+    setJsonDraft(serializedValue);
+    setJsonErr(false);
+  }, [serializedValue]);
 
   const inputClass =
     'w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';

@@ -4,6 +4,12 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 02: Admin Control Center V2 UI Parity & `jsonDraft` Sync (`2026-12-04`)
+- **Scope Lock Verified (`admin/src/{types.ts,api.ts,App.tsx}`, `admin/src/components/{LiveDataSection.tsx,ConfigSection.tsx}`, `scripts/adminApp.test.ts` — Zero `src/**`, `server.ts`, or `functions/**` Changes):**
+  - Added `ProfileConfig` type (`admin/src/types.ts`) and `applyAdminChatProfiles` (`POST /api/admin/chats/profiles`) + `hasBlueDot`, `details`, `linkedChatId`, `title`, `priority` support (`admin/src/api.ts`).
+  - Added **USA Girls Profile Generator** bar, `hasBlueDot` chat toggle, and full Task editing/creation controls (`admin/src/components/LiveDataSection.tsx`, `admin/src/App.tsx`).
+  - Synced `jsonDraft` + `jsonErr` with `value` via `useEffect` (`admin/src/components/ConfigSection.tsx`) and added assertions in `scripts/adminApp.test.ts`.
+
 ## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 01: SQL `config_history` Persistence (`2026-12-04`)
 - **Scope Lock Verified (`src/core/db/{schema.ts,sqlStateStore.ts,sqlStateStore.test.ts}` — Zero `src/pages/**`, `src/components/**`, `admin/**`, or `kvStateStore.ts` Changes):**
   - Added `config_history` (`id`, `saved_at`, `config_json`, `sort_order`) as the 7th table in `SCHEMA_STATEMENTS` (`src/core/db/schema.ts`).

@@ -51,6 +51,14 @@ export interface ConfigHistoryEntry {
   config: GlobalAppConfig;
 }
 
+export interface ProfileConfig {
+  mode: 'default' | 'auto' | 'builtin';
+  scope: 'direct' | 'all';
+  sourceUsed?: string;
+  seed?: number;
+  updatedAt?: string;
+}
+
 export interface AdminChat {
   id: number;
   name: string;
@@ -73,8 +81,9 @@ export interface AdminTask {
   id: number;
   title: string;
   status: 'pending' | 'in_progress' | 'done';
-  priority?: string;
+  priority?: 'normal' | 'high';
   details?: string;
+  linkedChatId?: number;
 }
 
 export type AdminSection =
@@ -96,5 +105,6 @@ export interface SyncedAdminSnapshot {
   configHistory: ConfigHistoryEntry[];
   chats: AdminChat[];
   threadsByChatId: Record<string, AdminThreadItem[]>;
+  profileConfig: ProfileConfig | null;
   tasks: AdminTask[];
 }

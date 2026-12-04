@@ -15,6 +15,14 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   const indexCss = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'index.css'), 'utf8');
   const apiTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'api.ts'), 'utf8');
   const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
   const previewTsx = fs.readFileSync(
     path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
     'utf8'
@@ -52,8 +60,15 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   assert.ok(apiTs.includes('/api/admin/config/rollback'));
   assert.ok(apiTs.includes('/api/admin/config/reset'));
   assert.ok(apiTs.includes('/api/admin/chats/'));
+  assert.ok(apiTs.includes('/api/admin/chats/profiles'));
   assert.ok(apiTs.includes('/api/admin/tasks'));
   assert.ok(!apiTs.includes('/api/workspace/tasks'));
+
+  // Live Data parity (profiles, hasBlueDot, task details/priority/linkedChatId) & ConfigSection reset sync
+  assert.ok(liveDataTsx.includes('Apply Profiles'));
+  assert.ok(liveDataTsx.includes('hasBlueDot'));
+  assert.ok(liveDataTsx.includes('linkedChatId'));
+  assert.ok(configSectionTsx.includes('useEffect'));
 
   // Live Split Preview (1440px / 390px), Sidebar Search & Dark Theme
   assert.ok(previewTsx.includes('1440px'));

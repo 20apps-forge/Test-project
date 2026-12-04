@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   AdminApiError,
+  applyAdminChatProfiles,
   connectAndSync,
   createAdminTask,
   deleteAdminChatMessage,
@@ -38,6 +39,7 @@ import type {
   ConfigHistoryEntry,
   GlobalAppConfig,
   PreviewViewport,
+  ProfileConfig,
 } from './types';
 
 function deepClone<T>(obj: T): T {
@@ -55,6 +57,7 @@ export default function App() {
   const [configHistory, setConfigHistory] = useState<ConfigHistoryEntry[]>([]);
   const [chats, setChats] = useState<AdminChat[]>([]);
   const [threadsByChatId, setThreadsByChatId] = useState<Record<string, AdminThreadItem[]>>({});
+  const [profileConfig, setProfileConfig] = useState<ProfileConfig | null>(null);
   const [tasks, setTasks] = useState<AdminTask[]>([]);
   const [selectedChatId, setSelectedChatId] = useState(1);
 
@@ -104,6 +107,7 @@ export default function App() {
     setConfigHistory(snap.configHistory);
     setChats(snap.chats);
     setThreadsByChatId(snap.threadsByChatId);
+    setProfileConfig(snap.profileConfig);
     setTasks(snap.tasks);
     if (snap.chats.length > 0 && !snap.chats.some((c) => c.id === selectedChatId)) {
       setSelectedChatId(snap.chats[0].id);
@@ -253,7 +257,7 @@ export default function App() {
   } else if (activeSection === 'live-data') {
     sectionTitle = 'Live Data (Database)';
     sectionSubtitle =
-      'Inspect and mutate live Chats, Messages, and Admin Tasks directly via /api/admin/* endpoints.';
+      'Inspect and mutate live Chats, Messages, Profiles, and Admin Tasks directly via /api/admin/* endpoints.';
   } else if (activeSection === 'history') {
     sectionTitle = 'Config Rollback History';
     sectionSubtitle =
@@ -399,9 +403,27 @@ export default function App() {
             <LiveDataSection
               chats={chats}
               threadsByChatId={threadsByChatId}
+              profileConfig={profileConfig}
               tasks={tasks}
               selectedChatId={selectedChatId}
               onSelectChatId={setSelectedChatId}
+              onApplyProfiles={async (payload) => {
+                try {
+                  const res = await applyAdminChatProfiles(apiBaseUrl, authToken, payload);
+                  setChats(res.chats);
+                  setProfileConfig(res.profileConfig);
+                  setPreviewNonce(Date.now());
+                  setAlert({
+                    type: 'ok',
+                    message: `Applied ${res.profileConfig.mode}/${res.profileConfig.scope} profiles (${res.profileConfig.sourceUsed || 'ok'}).`,
+                  });
+                } catch (err) {
+                  setAlert({
+                    type: 'error',
+                    message: err instanceof Error ? err.message : 'Profile update failed',
+                  });
+                }
+              }}
               onPatchChat={async (chatId, patch) => {
                 try {
                   const res = await patchAdminChat(apiBaseUrl, authToken, chatId, patch);
@@ -467,9 +489,9 @@ export default function App() {
                   });
                 }
               }}
-              onCreateTask={async (title) => {
+              onCreateTask={async (payload) => {
                 try {
-                  const res = await createAdminTask(apiBaseUrl, authToken, title);
+                  const res = await createAdminTask(apiBaseUrl, authToken, payload);
                   setTasks((prev) => [res.task, ...prev]);
                   setAlert({ type: 'ok', message: `Task #${res.task.id} created.` });
                 } catch (err) {
@@ -479,13 +501,13 @@ export default function App() {
                   });
                 }
               }}
-              onPatchTaskStatus={async (taskId, status) => {
+              onPatchTask={async (taskId, patch) => {
                 try {
-                  const res = await patchAdminTask(apiBaseUrl, authToken, taskId, { status });
+                  const res = await patchAdminTask(apiBaseUrl, authToken, taskId, patch);
                   setTasks((prev) =>
                     prev.map((t) => (t.id === taskId ? { ...t, ...res.task } : t))
                   );
-                  setAlert({ type: 'ok', message: `Task #${taskId} status updated.` });
+                  setAlert({ type: 'ok', message: `Task #${taskId} updated.` });
                 } catch (err) {
                   setAlert({
                     type: 'error',

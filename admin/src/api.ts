@@ -6,6 +6,7 @@ import type {
   AdminThreadItem,
   ConfigHistoryEntry,
   GlobalAppConfig,
+  ProfileConfig,
   SyncedAdminSnapshot,
 } from './types';
 
@@ -135,6 +136,7 @@ export async function connectAndSync(
       apiFetch<{
         chats?: AdminChat[];
         threadsByChatId?: Record<string, AdminThreadItem[]>;
+        profileConfig?: ProfileConfig;
       }>(apiBaseUrl, authToken, '/api/chats'),
       apiFetch<{ tasks?: AdminTask[] }>(apiBaseUrl, authToken, '/api/admin/tasks'),
     ]);
@@ -146,6 +148,7 @@ export async function connectAndSync(
     configHistory: Array.isArray(historyRes.history) ? historyRes.history : [],
     chats: Array.isArray(chatsRes.chats) ? chatsRes.chats : [],
     threadsByChatId: chatsRes.threadsByChatId || {},
+    profileConfig: chatsRes.profileConfig || null,
     tasks: Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [],
   };
 }
@@ -210,11 +213,31 @@ export function rollbackConfigSnapshot(
   );
 }
 
+export function applyAdminChatProfiles(
+  apiBaseUrl: string,
+  authToken: string,
+  payload: {
+    mode: 'default' | 'auto' | 'builtin';
+    scope?: 'direct' | 'all';
+    seed?: number;
+  }
+): Promise<{ chats: AdminChat[]; profileConfig: ProfileConfig }> {
+  return apiFetch<{ chats: AdminChat[]; profileConfig: ProfileConfig }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/chats/profiles',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 export function patchAdminChat(
   apiBaseUrl: string,
   authToken: string,
   chatId: number,
-  patch: { name?: string; isUnread?: boolean; isMuted?: boolean }
+  patch: { name?: string; isUnread?: boolean; isMuted?: boolean; hasBlueDot?: boolean }
 ): Promise<{ chat: AdminChat }> {
   return apiFetch<{ chat: AdminChat }>(
     apiBaseUrl,
@@ -261,7 +284,7 @@ export function deleteAdminChatMessage(
 export function createAdminTask(
   apiBaseUrl: string,
   authToken: string,
-  title: string
+  payload: { title: string; details?: string; linkedChatId?: number }
 ): Promise<{ task: AdminTask }> {
   return apiFetch<{ task: AdminTask }>(
     apiBaseUrl,
@@ -269,7 +292,7 @@ export function createAdminTask(
     '/api/admin/tasks',
     {
       method: 'POST',
-      body: JSON.stringify({ title }),
+      body: JSON.stringify(payload),
     }
   );
 }
@@ -278,7 +301,12 @@ export function patchAdminTask(
   apiBaseUrl: string,
   authToken: string,
   taskId: number,
-  patch: { status?: AdminTask['status']; title?: string; priority?: string }
+  patch: {
+    status?: AdminTask['status'];
+    title?: string;
+    priority?: 'normal' | 'high';
+    details?: string | null;
+  }
 ): Promise<{ task: AdminTask }> {
   return apiFetch<{ task: AdminTask }>(
     apiBaseUrl,

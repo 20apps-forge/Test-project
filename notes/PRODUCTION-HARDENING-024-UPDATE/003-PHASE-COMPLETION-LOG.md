@@ -2,7 +2,7 @@
 
 **Track:** `PRODUCTION-HARDENING-024-UPDATE`  
 **Baseline:** `Baseline 35` (`7949e78`)  
-**Progress:** **`1 / 4` Phases Completed** (`3` Phases Remaining)
+**Progress:** **`2 / 4` Phases Completed** (`2` Phases Remaining)
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Metric | Value |
 | :--- | :--- |
-| **Completed Phases** | `1` (`Phase 01`) |
-| **Remaining Phases** | `3` (`Phase 02`, `Phase 03`, `Phase 04`) |
-| **Next Phase to Execute** | **Phase 02** — Admin Control Center V2 UI Parity & `jsonDraft` Fix (`AUDIT-02`, `AUDIT-03`, `AUDIT-04`) |
+| **Completed Phases** | `2` (`Phase 01`, `Phase 02`) |
+| **Remaining Phases** | `2` (`Phase 03`, `Phase 04`) |
+| **Next Phase to Execute** | **Phase 03** — Dead Code Hygiene & Root Build/Test Sync (`AUDIT-05`, `AUDIT-07`) |
 | **Scope-Lock Violations** | `0` |
 
 ---
@@ -23,17 +23,18 @@
 - **Status:** `Completed` (`2026-12-04`)
 - **Features & Fixes Implemented:**
   - Added `config_history` table (`id`, `saved_at`, `config_json`, `sort_order`) as the 7th statement in `SCHEMA_STATEMENTS` (`src/core/db/schema.ts`).
-  - Added `config_history` hydration in `load()` (with safe per-row JSON parsing and 10-entry cap) and persistence in both `executeSnapshotStatements()` and `writeSnapshotWithD1Batch()` (`src/core/db/sqlStateStore.ts`).
+  - Added `config_history` hydration in `load()` and persistence in both `executeSnapshotStatements()` and `writeSnapshotWithD1Batch()` (`src/core/db/sqlStateStore.ts`).
   - Updated `SCHEMA_STATEMENTS.length` assertion (`7`) and added `AUDIT-01` roundtrip + corrupt-row resilience test (`src/core/db/sqlStateStore.test.ts`).
 - **Scope-Lock Verification:** Public UI (`src/pages/**`, `src/components/**`), `admin/**`, and `kvStateStore.ts` remained `100%` untouched.
 
 ### Phase 02 — Admin Control Center V2 UI Parity & `jsonDraft` Fix (`AUDIT-02`, `AUDIT-03`, `AUDIT-04`)
-- **Status:** `Pending`
-- **Target Features / Fixes:**
-  - Add `applyAdminChatProfiles` in `admin/src/api.ts` and Profile Generator controls (`default`/`auto`/`builtin`, `direct`/`all`, `seed`) in `admin/src/components/LiveDataSection.tsx`.
-  - Add `hasBlueDot` toggle on chats and `details`, `linkedChatId`, `title`, `priority` editing on tasks.
-  - Sync `jsonDraft` state with `value` prop in `admin/src/components/ConfigSection.tsx`.
-- **Scope-Lock Guarantee:** Public app (`src/**`) and backend (`src/core/apiEngine.ts`) remain 100% unchanged.
+- **Status:** `Completed` (`2026-12-04`)
+- **Features & Fixes Implemented:**
+  - Added `ProfileConfig` type (`admin/src/types.ts`) and `applyAdminChatProfiles` (`POST /api/admin/chats/profiles`) + `hasBlueDot`, `details`, `linkedChatId`, `title`, `priority` support in `admin/src/api.ts`.
+  - Added **USA Girls Profile Generator** bar (`default`/`auto`/`builtin`, `direct`/`all`, `seed`), `hasBlueDot` toggle, and full Task editing/creation fields in `admin/src/components/LiveDataSection.tsx` and `admin/src/App.tsx`.
+  - Synced `jsonDraft` + `jsonErr` with `value` via `useEffect` in `admin/src/components/ConfigSection.tsx` so `Reset Defaults` and `Rollback` update JSON textareas cleanly.
+  - Updated `scripts/adminApp.test.ts` with parity assertions.
+- **Scope-Lock Verification:** Public app (`src/**`) and backend (`src/core/apiEngine.ts`) remained `100%` untouched.
 
 ### Phase 03 — Dead Code Hygiene & Root Build/Test Sync (`AUDIT-05`, `AUDIT-07`)
 - **Status:** `Pending`

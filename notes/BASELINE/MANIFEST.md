@@ -30,6 +30,5 @@
 | File | `23_PRE_PROD_HARDENING_BASELINE_FREEZE.md` | Prior Baseline (`2026-12-03T18:40`) | Prior pre-`PRODUCTION-HARDENING-019-UPDATE` freeze locking `PROD-01`–`PROD-14` + `DEMO-06` (`019` audit; superseded by `24_*`). |
 | File | `24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md` | Prior Baseline (`2026-12-03T19:16`) | Prior post-`PRODUCTION-HARDENING-019-UPDATE` baseline (`4/4` phases, `PROD-01`–`PROD-14` + `DEMO-06` resolved, `90/90` tests across `16` files; superseded by `25_*`). |
 | File | `25_PRE_AUDIT_020_HARDENING_BASELINE_FREEZE.md` | Prior Baseline (`2026-12-03T19:33`) | Prior pre-`PRODUCTION-HARDENING-020-UPDATE` freeze locking `AUDIT20-01`–`AUDIT20-17` (`020` audit; superseded by `26_*`). |
-| File | `26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md` | **Active Baseline (`2026-12-04T01:17`)** | **Active authoritative continuation baseline**: live-verified freeze post-`PRODUCTION-HARDENING-020-UPDATE` (`4/4` phases, all `17/17` findings `AUDIT20-01`–`AUDIT20-17` resolved, `98/98` unified tests across `16` files, `0` lint errors, `0` prod audit CVEs, `0` broken links across `251` Markdown files, clean Vite + Cloudflare Worker builds, `0` `/manage/` leaks, Playwright verified). |
-
-
+| File | `26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md` | Verified Production Baseline (`2026-12-04T01:17`) | Verified `Baseline 26`: post-`PRODUCTION-HARDENING-020-UPDATE` (`4/4` phases, `98/98` tests, `0` bugs). |
+| File | `27_PRE_ADMIN_CONTROL_PANEL_BASELINE_FREEZE.md` | **Active Pre-Update Baseline (`2026-12-04T16:05`)** | **Active pre-`ADMIN-CONTROL-PANEL-UPDATE` freeze** locking commit `95a7148e1c3d10f2d04de3f6284d80c66d6f0539` before implementing the standalone `admin/` Control Panel (`ADMIN-01`–`ADMIN-06`). |

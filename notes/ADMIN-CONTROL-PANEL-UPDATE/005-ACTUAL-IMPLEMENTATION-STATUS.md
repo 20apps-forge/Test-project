@@ -1,15 +1,14 @@
 # 005 — Actual Implementation Status (`ADMIN-CONTROL-PANEL-UPDATE`)
 
-## 1. Currently Working Features (Baseline 27 / `95a7148e`)
-- `GET /api/health` (`storageMode`, `storageHealthy`, `runtime`), `GET/PATCH /api/config`, `GET /api/chats`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/{read,mute}`, `GET/POST/PATCH/DELETE /api/workspace/tasks`.
-- Dynamic page discovery via `scripts/sync-pages.ts` -> `src/generated/pages.manifest.gen.ts` (`PAGE_MANIFESTS`, `INSTALLED_ENTRY_MANIFESTS`, `INSTALLED_TRG_MANIFESTS`).
+## 1. Currently Working Features (Baseline 27 + Phase 01)
+- `GET /api/health`, `GET/PATCH /api/config`, `GET /api/chats`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/{read,mute}`, `GET/POST/PATCH/DELETE /api/workspace/tasks`.
+- **Phase 01 (`ADMIN-01`, `ADMIN-02`, `ADMIN-05`):** `GET /api/admin/schema`, `POST /api/admin/config/reset`, `PATCH /api/admin/chats/:id`, `DELETE /api/admin/chats/:id/messages/:messageId`, and mandatory `API_AUTH_TOKEN` guard on `/api/admin/*` reads.
+- Dynamic page discovery via `scripts/sync-pages.ts` -> `src/generated/pages.manifest.gen.ts`.
 - Multi-DB persistence (`node:sqlite`, `pg`, `@neondatabase/serverless`, Cloudflare `D1`, `KV`, `memory`) via `sqlStateStore.ts`.
-- Dev-only `/manage/` Page Manager (`manage/`) isolated from production `dist/`.
 
-## 2. Features Planned in `ADMIN-CONTROL-PANEL-UPDATE` (Pending)
-- [ ] `GET /api/admin/schema` (manifest & default config discovery for decoupled admin clients).
-- [ ] `POST /api/admin/config/reset`, `PATCH /api/admin/chats/:id`, `DELETE /api/admin/chats/:id/messages/:messageId`.
-- [ ] Standalone `admin/` Control Panel SPA (`index.html`, `styles.css`, `app.js`) with zero `src/` coupling.
-- [ ] Token login + Overview/DB Health + Schema-driven `Global App Config` & `Pages (Auto-Synced)` editors.
-- [ ] Supabase-style `Live Data` tables (`Chats`, `Messages`, `Tasks`), JSON Inspector, and Light/Dark toggle.
-- [ ] `vite.config.ts` `/admin` dev server + `dist/admin` exclusion + `scripts/adminApp.test.ts` + docs parity.
+## 2. Features Remaining (`Phase 02`–`Phase 04`)
+- [ ] Standalone `admin/` Control Panel SPA (`index.html`, `styles.css`, `app.js`) with zero `src/` coupling (`Phase 02`).
+- [ ] Token login + Overview/DB Health + Schema-driven `Global App Config` & `Pages (Auto-Synced)` editors (`Phase 02`).
+- [ ] `vite.config.ts` `/admin` dev server + `dist/admin` exclusion (`Phase 02`).
+- [ ] Supabase-style `Live Data` tables (`Chats`, `Messages`, `Tasks`), JSON Inspector, and Light/Dark toggle (`Phase 03`).
+- [ ] `scripts/adminApp.test.ts` + `docs/`/`project/` parity sync + `Baseline 28` freeze (`Phase 03`–`Phase 04`).

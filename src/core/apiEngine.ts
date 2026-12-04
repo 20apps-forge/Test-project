@@ -29,6 +29,13 @@ import {
   resolveGlobalAppConfig,
   validateAppConfigPatch,
 } from '../App.Config';
+import {
+  DEFAULT_PAGES_CONFIG,
+  INSTALLED_ENTRY_PAGE_IDS,
+  INSTALLED_TRG_PAGE_IDS,
+  INSTALLED_TRG_ROUTE_IDS,
+  PAGE_MANIFESTS,
+} from '../generated/pages.manifest.gen';
 
 export type ServerThreadItem = ThreadItem;
 type WorkspaceTaskPriority = WorkspaceTask['priority'];
@@ -564,6 +571,148 @@ export function createApiEngine(
         }
         return respondJson({ config: appConfig });
       }
+    }
+
+    if (method === 'GET' && pathname === '/api/admin/schema') {
+      return respondJson({
+        manifests: PAGE_MANIFESTS,
+        entryPageIds: INSTALLED_ENTRY_PAGE_IDS,
+        trgPageIds: INSTALLED_TRG_PAGE_IDS,
+        trgRouteIds: INSTALLED_TRG_ROUTE_IDS,
+        defaultGlobalConfig: GLOBAL_APP_CONFIG,
+        defaultPagesConfig: DEFAULT_PAGES_CONFIG,
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/config/reset') {
+      const prevConfig = appConfig;
+      appConfig = resolveGlobalAppConfig({}, GLOBAL_APP_CONFIG);
+      const persistErr = await persistState();
+      if (persistErr) {
+        appConfig = prevConfig;
+        return persistErr;
+      }
+      return respondJson({ config: appConfig });
+    }
+
+    const adminChatMatch = pathname.match(/^\/api\/admin\/chats\/([^/]+)$/);
+    if (adminChatMatch && method === 'PATCH') {
+      const chatId = parsePositiveId(adminChatMatch[1]);
+      if (!chatId) {
+        return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+      }
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) {
+        return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+      }
+      const bodyRes = await readJsonBody(request, corsOrigin);
+      if (!bodyRes.ok) return bodyRes.response;
+      if ('__nonObjectPayload' in bodyRes.value) {
+        return respondError(
+          400,
+          'Chat patch payload must be a JSON object',
+          'INVALID_CHAT_PATCH'
+        );
+      }
+      const body = bodyRes.value;
+      let nextName: string | undefined;
+      let nextUnread: boolean | undefined;
+      let nextMuted: boolean | undefined;
+      let nextBlueDot: boolean | undefined;
+      let hasAnyField = false;
+
+      if (body.name !== undefined) {
+        if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120) {
+          return respondError(
+            400,
+            'Chat name must be between 1 and 120 characters',
+            'INVALID_CHAT_PATCH'
+          );
+        }
+        nextName = body.name.trim();
+        hasAnyField = true;
+      }
+      if (body.isUnread !== undefined) {
+        if (typeof body.isUnread !== 'boolean') {
+          return respondError(400, 'isUnread must be a boolean', 'INVALID_CHAT_PATCH');
+        }
+        nextUnread = body.isUnread;
+        hasAnyField = true;
+      }
+      if (body.isMuted !== undefined) {
+        if (typeof body.isMuted !== 'boolean') {
+          return respondError(400, 'isMuted must be a boolean', 'INVALID_CHAT_PATCH');
+        }
+        nextMuted = body.isMuted;
+        hasAnyField = true;
+      }
+      if (body.hasBlueDot !== undefined) {
+        if (typeof body.hasBlueDot !== 'boolean') {
+          return respondError(400, 'hasBlueDot must be a boolean', 'INVALID_CHAT_PATCH');
+        }
+        nextBlueDot = body.hasBlueDot;
+        hasAnyField = true;
+      }
+      if (!hasAnyField) {
+        return respondError(
+          400,
+          'At least one valid chat field (name, isUnread, isMuted, hasBlueDot) is required',
+          'INVALID_CHAT_PATCH'
+        );
+      }
+
+      const prevChatState = { ...chat };
+      if (nextName !== undefined) chat.name = nextName;
+      if (nextUnread !== undefined) chat.isUnread = nextUnread;
+      if (nextMuted !== undefined) chat.isMuted = nextMuted;
+      if (nextBlueDot !== undefined) chat.hasBlueDot = nextBlueDot;
+
+      const persistErr = await persistState();
+      if (persistErr) {
+        Object.assign(chat, prevChatState);
+        return persistErr;
+      }
+      return respondJson({ chat });
+    }
+
+    const adminDeleteMsgMatch = pathname.match(
+      /^\/api\/admin\/chats\/([^/]+)\/messages\/([^/]+)$/
+    );
+    if (adminDeleteMsgMatch && method === 'DELETE') {
+      const chatId = parsePositiveId(adminDeleteMsgMatch[1]);
+      if (!chatId) {
+        return respondError(400, 'Invalid chat ID', 'INVALID_CHAT_ID');
+      }
+      const messageId = parsePositiveId(adminDeleteMsgMatch[2]);
+      if (!messageId) {
+        return respondError(400, 'Invalid message ID', 'INVALID_MESSAGE_ID');
+      }
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) {
+        return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
+      }
+      const existing = messagesByChatId.get(chatId) ?? [];
+      const idx = existing.findIndex((m) => m.id === messageId);
+      if (idx === -1) {
+        return respondError(404, 'Message not found', 'MESSAGE_NOT_FOUND');
+      }
+      const prevItems = [...existing];
+      const prevChatState = { ...chat };
+      const nextItems = existing.filter((m) => m.id !== messageId);
+      messagesByChatId.set(chatId, nextItems);
+
+      const latestText = [...nextItems]
+        .reverse()
+        .find((m) => m.kind === 'text' && typeof m.text === 'string' && m.text.trim().length > 0);
+      chat.lastMsg = latestText?.text ?? 'No messages';
+
+      const persistErr = await persistState();
+      if (persistErr) {
+        messagesByChatId.set(chatId, prevItems);
+        Object.assign(chat, prevChatState);
+        return persistErr;
+      }
+      return respondJson({ deletedId: messageId, chat, items: nextItems });
     }
 
     if (method === 'GET' && pathname === '/api/chats') {
@@ -1122,7 +1271,11 @@ export function createApiEngine(
       }
 
       const isMutatingRequest = method !== 'GET' && method !== 'HEAD';
-      if (expectedAuthToken && (isMutatingRequest || options.requireAuthForReads)) {
+      const isAdminRoute = pathname.startsWith('/api/admin/');
+      if (
+        expectedAuthToken &&
+        (isMutatingRequest || options.requireAuthForReads || isAdminRoute)
+      ) {
         if (isAuthFailureRateLimited(request)) {
           return respondError(
             429,

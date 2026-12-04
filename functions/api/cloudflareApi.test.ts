@@ -1075,6 +1075,47 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
   }
 });
 
+test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): Cloudflare Pages Function enforces admin read auth and handles /api/admin/schema + config reset', async () => {
+  const handler = createPagesApiHandler();
+  const env: CloudflarePagesEnv = {
+    API_AUTH_TOKEN: 'cf-admin-secret',
+    REQUIRE_AUTH_FOR_READS: 'false',
+  };
+
+  // Public read succeeds, /api/admin/schema requires token
+  const publicConfig = await invokePagesFunction(handler, '/api/config', undefined, env);
+  assert.equal(publicConfig.status, 200);
+
+  const unauthAdminSchema = await invokePagesFunction(
+    handler,
+    '/api/admin/schema',
+    undefined,
+    env
+  );
+  assert.equal(unauthAdminSchema.status, 401);
+
+  const authAdminSchema = await invokePagesFunction(
+    handler,
+    '/api/admin/schema',
+    { headers: { Authorization: 'Bearer cf-admin-secret' } },
+    env
+  );
+  assert.equal(authAdminSchema.status, 200);
+  const schemaData = (await authAdminSchema.json()) as { entryPageIds: string[] };
+  assert.ok(schemaData.entryPageIds.includes('facebook-messenger'));
+
+  const resetRes = await invokePagesFunction(
+    handler,
+    '/api/admin/config/reset',
+    {
+      method: 'POST',
+      headers: { Authorization: 'Bearer cf-admin-secret' },
+    },
+    env
+  );
+  assert.equal(resetRes.status, 200);
+});
+
 
 
 

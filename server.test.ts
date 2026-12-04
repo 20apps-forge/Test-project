@@ -1158,5 +1158,93 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
   );
 });
 
+test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): /api/admin/schema, config reset, chat patch, message delete & admin read auth', async () => {
+  await withApiServer(
+    async (baseUrl) => {
+      // 1) ADMIN-05: GET /api/admin/schema requires token even when requireAuthForReads is false
+      const unauthSchema = await fetch(`${baseUrl}/api/admin/schema`);
+      assert.equal(unauthSchema.status, 401);
+
+      const authHeaders = {
+        Authorization: 'Bearer admin-phase01-secret',
+        'Content-Type': 'application/json',
+      };
+      const schemaRes = await fetch(`${baseUrl}/api/admin/schema`, {
+        headers: { Authorization: 'Bearer admin-phase01-secret' },
+      });
+      assert.equal(schemaRes.status, 200);
+      const schemaJson = (await schemaRes.json()) as {
+        manifests: Record<string, unknown>;
+        entryPageIds: string[];
+        trgPageIds: string[];
+        trgRouteIds: string[];
+      };
+      assert.ok(Array.isArray(schemaJson.entryPageIds));
+      assert.ok(schemaJson.entryPageIds.includes('facebook-messenger'));
+      assert.ok(Array.isArray(schemaJson.trgPageIds));
+      assert.ok(typeof schemaJson.manifests === 'object' && schemaJson.manifests !== null);
+
+      // 2) ADMIN-02: Update config then reset via POST /api/admin/config/reset
+      const patchRes = await fetch(`${baseUrl}/api/config`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ site: { appName: 'Custom Admin Test' } }),
+      });
+      assert.equal(patchRes.status, 200);
+
+      const resetRes = await fetch(`${baseUrl}/api/admin/config/reset`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-phase01-secret' },
+      });
+      assert.equal(resetRes.status, 200);
+      const resetJson = (await resetRes.json()) as {
+        config: { site: { appName: string } };
+      };
+      assert.notEqual(resetJson.config.site.appName, 'Custom Admin Test');
+
+      // 3) ADMIN-02: PATCH /api/admin/chats/:id & DELETE /api/admin/chats/:id/messages/:messageId
+      const chatPatch = await fetch(`${baseUrl}/api/admin/chats/1`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ name: 'Admin Updated Contact', isUnread: true, isMuted: true }),
+      });
+      assert.equal(chatPatch.status, 200);
+      const chatPatchJson = (await chatPatch.json()) as {
+        chat: { name: string; isUnread: boolean; isMuted: boolean };
+      };
+      assert.equal(chatPatchJson.chat.name, 'Admin Updated Contact');
+      assert.equal(chatPatchJson.chat.isUnread, true);
+      assert.equal(chatPatchJson.chat.isMuted, true);
+
+      const createdMsg = await fetch(`${baseUrl}/api/chats/1/messages`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ text: 'Temp admin delete target' }),
+      });
+      assert.equal(createdMsg.status, 201);
+      const createdMsgJson = (await createdMsg.json()) as { item: { id: number } };
+
+      const delMsg = await fetch(
+        `${baseUrl}/api/admin/chats/1/messages/${createdMsgJson.item.id}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer admin-phase01-secret' },
+        }
+      );
+      assert.equal(delMsg.status, 200);
+      const delMsgJson = (await delMsg.json()) as {
+        deletedId: number;
+        items: Array<{ id: number }>;
+      };
+      assert.equal(delMsgJson.deletedId, createdMsgJson.item.id);
+      assert.ok(!delMsgJson.items.some((m) => m.id === createdMsgJson.item.id));
+    },
+    {
+      apiAuthToken: 'admin-phase01-secret',
+      requireAuthForReads: false,
+    }
+  );
+});
+
 
 

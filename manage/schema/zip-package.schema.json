@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dev.vib.tools/ha4k/Test-project/manage/schema/zip-package.schema.json",
+  "title": "PageZipPackageSpec",
+  "description": "Frozen structure for /manage/ page ZIP packages.",
+  "type": "object",
+  "required": ["manifest", "requiredFiles"],
+  "properties": {
+    "manifest": {
+      "$ref": "./page.manifest.schema.json"
+    },
+    "requiredFiles": {
+      "type": "array",
+      "const": ["page.manifest.json", "Page.tsx"]
+    },
+    "optionalDirectories": {
+      "type": "array",
+      "const": ["assets/photos/", "assets/videos/", "assets/audio/"]
+    },
+    "targetInstallPath": {
+      "type": "string",
+      "pattern": "^src/pages/(entry|trg)/[a-zA-Z0-9][a-zA-Z0-9_-]*/$"
+    }
+  }
+}

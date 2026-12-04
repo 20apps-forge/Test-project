@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dev.vib.tools/ha4k/Test-project/manage/schema/page.manifest.schema.json",
+  "title": "PageManifestJson",
+  "description": "Frozen schema (schemaVersion: 1) for src/pages/{entry,trg}/<folderName>/page.manifest.json matching src/core/pageManifest.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "pageId",
+    "group",
+    "folderName",
+    "routeIds",
+    "meta",
+    "assets",
+    "config"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "pageId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*$",
+      "description": "Globally unique alphanumeric/hyphen slug."
+    },
+    "group": {
+      "type": "string",
+      "enum": ["entry", "trg"],
+      "description": "Must match parent directory src/pages/entry/ or src/pages/trg/."
+    },
+    "folderName": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$",
+      "description": "Exact directory name containing page.manifest.json and Page.tsx."
+    },
+    "routeIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*$"
+      },
+      "description": "Globally unique route slugs across all installed entry and trg pages."
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "label", "description"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "providerName": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "responseEta": { "type": "string", "minLength": 1 }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["photos", "videos", "audio"],
+      "properties": {
+        "photos": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "videos": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "audio": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": ["pageId"],
+      "properties": {
+        "pageId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*$",
+          "description": "Must match top-level pageId."
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

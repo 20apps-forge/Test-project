@@ -4,7 +4,7 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`12_*` prior, and `13_POST_PHASE_04_VERIFIED_BASELINE_FREEZE.md` **active authoritative baseline**). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*` historical, `01_*`–`13_*` prior, and `14_POST_FIXES_VERIFIED_BASELINE_FREEZE.md` **active authoritative baseline**). |
 | Subfolder | `POST-PHASE-04-PRODUCTION-FIXES/` | Completed (`Phase 01–03`, `3/3`) | Scope-Locked forensic audit (`001`), 3-phase roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) for `F-01`–`F-09` (`3/3` completed). |
 | Subfolder | `PRODUCTION-BUGFIX-UPDATE/` | Completed (`Phase 01–04`, `4/4`) | Matched forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), completion ledger (`003`), error registry (`004`), actual status (`005`), and exact code patch spec (`006`) resolving `BUG-01`–`BUG-10` and `DEMO-01`–`DEMO-05` (`4/4` completed). |
 | Subfolder | `JSON-PAGE-MANAGER-UPDATE/` | Completed (`Phase 01–06`, `6/6`) | Complete pre-implementation forensic audit (`001`), 6-phase Scope-Locked roadmap (`002`), phase completion ledger (`003`), error-handling registry (`004`), actual status (`005`), and exact code patch spec (`006`) for JSON-manifest page packages & dev-only `/manage/` tool (`6/6` completed). |

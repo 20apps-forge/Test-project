@@ -102,7 +102,7 @@ function escapeHtml(s) {
 }
 
 const FORBIDDEN_MANIFEST_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const PROTECTED_CORE_PAGE_IDS = new Set(['workspace-control']);
+const PROTECTED_CORE_PAGE_IDS = new Set([]);
 const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
 const VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const ALLOWED_MANIFEST_ROOT_KEYS = new Set([

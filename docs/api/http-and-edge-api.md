@@ -1,6 +1,6 @@
 # HTTP & Cloudflare Edge API Reference
 
-All 15 API route handlers are implemented once inside `src/core/apiEngine.ts` using Web Standard `Request`/`Response` primitives and exposed identically through:
+All public, `/api/admin/*`, and disabled-guard API route handlers are implemented once inside `src/core/apiEngine.ts` using Web Standard `Request`/`Response` primitives and exposed identically through:
 - **Local / Node.js Adapter:** `server.ts` (`app.use('/api', express.raw({ type: '*/*', limit: '100kb' }))`)
 - **Cloudflare Pages Functions Adapter:** `functions/api/[[path]].ts` (`export const onRequest`)
 
@@ -13,7 +13,7 @@ All 15 API route handlers are implemented once inside `src/core/apiEngine.ts` us
 - **Auth & Rate Limiting:** When `API_AUTH_TOKEN` is set, mutating routes (and all non-health routes when `REQUIRE_AUTH_FOR_READS=true`) require constant-time verified `Authorization: Bearer <token>` or `X-API-Key` (`401 UNAUTHORIZED`). Mutating routes enforce per-IP sliding-window rate limits (`429 RATE_LIMITED`; Express derives IP from `req.ip` with opt-in `TRUST_PROXY`, while Cloudflare Edge reads `CF-Connecting-IP`).
 - **Response Headers:** Every API JSON response sets `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`.
 - **Error Envelope (`ApiErrorBody`):** `{ "error": "<human-readable message>", "code": "<MACHINE_CODE>" }`.
-- **Persistence:** Zero-config `memory` fallback by default, or normalized `db0` SQL persistence via `node:sqlite` / `pg` / `neon` on Node.js (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`) and `DB` (`Cloudflare D1`), `DATABASE_URL` (`Neon`), or `APP_STATE_KV` on Cloudflare Pages Functions.
+- **Persistence:** Zero-config `memory` fallback by default, or normalized `db0` SQL persistence (`7` tables incl. `config_history`) via `node:sqlite` / `pg` / `neon` on Node.js (`DB_DRIVER`, `SQLITE_PATH`, `DATABASE_URL`) and `DB` (`Cloudflare D1`), `DATABASE_URL` (`Neon`), or `APP_STATE_KV` on Cloudflare Pages Functions.
 
 ---
 
@@ -40,7 +40,7 @@ All 15 API route handlers are implemented once inside `src/core/apiEngine.ts` us
 | `GET /api/admin/health` | — | `200` (or `503`) `{ ok: storageHealthy, service, runtime, storageMode, storageHealthy, timestamp }` | `401 UNAUTHORIZED`, `503`, `500 INTERNAL_ERROR` |
 | `GET /api/admin/schema` | — | `200` `{ manifests, entryPageIds, trgPageIds, trgRouteIds, defaultGlobalConfig, defaultPagesConfig }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
 | `PATCH /api/admin/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` (pushes previous config to 10-entry rollback history) | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `401 UNAUTHORIZED`, `413`, `415`, `429`, `503` |
-| `GET /api/admin/config/history` | — | `200` `{ history: ConfigHistoryEntry[] }` (up to 10 snapshots) | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
+| `GET /api/admin/config/history` | — | `200` `{ history: ConfigHistoryEntry[] }` (up to 10 snapshots persisted across SQL & KV) | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
 | `POST /api/admin/config/rollback` | `{ id: string }` | `200` `{ config: GlobalAppConfig, restoredFromId: string, history: ConfigHistoryEntry[] }` | `400 INVALID_ROLLBACK_ID`, `404 HISTORY_ENTRY_NOT_FOUND`, `401 UNAUTHORIZED`, `429`, `503` |
 | `POST /api/admin/config/reset` | — | `200` `{ config: GlobalAppConfig }` | `401 UNAUTHORIZED`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
 | `POST /api/admin/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `401`, `413`, `415`, `429`, `503` |
@@ -58,7 +58,7 @@ Unhandled routes matching `/api/*` return `404` `{ error: 'API route not found',
 
 ---
 
-## Profile Endpoint (`POST /api/chats/profiles`) Notes
+## Profile Endpoint (`POST /api/admin/chats/profiles`) Notes
 
 1. `mode: 'default'` restores baseline `CHAT_LIST` names and avatars (`sourceUsed: 'baseline-default'`) while keeping user-sent non-missed-call message previews.
 2. `mode: 'builtin'` generates deterministic local USA Girls names and local `/src/globalAsset/.../avatars/girl-*.jpg` portraits (`sourceUsed: 'builtin-local'`).

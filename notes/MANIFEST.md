@@ -4,8 +4,8 @@
 | :--- | :--- | :--- | :--- |
 | File | `README.md` | Governance Setup | Purpose, usage timing, and update instructions for `notes/`. |
 | File | `MANIFEST.md` | Governance Setup | Inventory of all files and subdirectories inside `notes/`. |
-| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*`–`34_*` prior, and `35_PRE_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` **active pre-update freeze**). |
-| Subfolder | `PRODUCTION-HARDENING-024-UPDATE/` | **Planned (`Phase 01–04`, `0/4`)** | Baseline 35-locked forensic audit & Scope Lock (`001`), 4-phase A–Z roadmap (`002`), completion ledger (`003`), error-handling registry (`004`), actual status tracker (`005`), and exact `BEFORE -> AFTER` code patch spec (`006`) for `AUDIT-01`–`AUDIT-08` (`0/4` completed). |
+| Subfolder | `BASELINE/` | Baseline Freeze | Immutable baseline snapshots (`00_*`–`35_*` prior, and `36_POST_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` **active baseline freeze**). |
+| Subfolder | `PRODUCTION-HARDENING-024-UPDATE/` | **Completed (`Phase 01–04`, `4/4`)** | Baseline 35-locked forensic audit & Scope Lock (`001`), 4-phase A–Z roadmap (`002`), completion ledger (`003`), error-handling registry (`004`), actual status tracker (`005`), and exact `BEFORE -> AFTER` code patch spec (`006`) for `AUDIT-01`–`AUDIT-08` (`4/4` completed; frozen at `Baseline 36`). |
 | Subfolder | `ADMIN-V2-REACT-CLOUDFLARE-UPDATE/` | Completed (`Phase 01–04`, `4/4`) | Baseline 32-locked forensic audit & Scope Lock (`001`), 4-phase A–Z roadmap (`002`), completion ledger (`003`), error-handling registry (`004`), actual status tracker (`005`), and exact code patch spec (`006`) for React + Vite + Tailwind CSS v4 + Cloudflare-ready `admin/` (`ADM-V2-01`–`ADM-V2-05`). |
 | Subfolder | `PUBLIC-READONLY-ADMIN-V2-UPDATE/` | Completed (`Phase 01–04`, `4/4`) | Baseline 29-locked forensic audit & Scope Lock (`001`), 4-phase A–Z roadmap (`002`), completion ledger (`003`), error-handling registry (`004`), actual status tracker (`005`), and exact code patch spec (`006`) for Pure Read-Only Public App + Admin V2 (`PUB-01`–`PUB-06`, `4/4` completed; frozen at `Baseline 30/31`). |
 | Subfolder | `ADMIN-CONTROL-PANEL-UPDATE/` | Completed (`Phase 01–04`, `4/4`) | Baseline 27-locked forensic audit & Scope Lock (`001`), 4-phase A–Z roadmap (`002`), completion ledger (`003`), error-handling registry (`004`), actual status tracker (`005`), and exact code patch spec (`006`) for standalone `admin/` Control Panel (`ADMIN-01`–`ADMIN-06`, `4/4` completed; frozen at `Baseline 28`). |
@@ -27,9 +27,9 @@
 | Subfolder | `GLOBAL-APP-CONFIG-UPDATE/` | Completed (`Phase 01–04`) | Forensic audit (`001`), 4-phase Scope-Locked roadmap (`002`), and completion log (`003`) for Unique Page IDs, Database-ready `src/App.Config.ts`, `TrgPageRenderer`, and `/api/config`. |
 | File | `001-FORENSIC-AUDIT-REPORT.md` | Pre-Phase 01 | Source-verified bug audit and security/resilience findings before refactoring. |
 | File | `002-PHASE-ROADMAP.md` | Pre-Phase 01 | Phased migration & bugfix roadmap (`Phase 01` to `Phase 06`) with Scope Locks. |
-| File | `003-PHASE-COMPLETION-LOG.md` | Ongoing (`Phase 01–06`+) | Chronological log of completed phases, files modified, and test/browser proof. |
-| File | `004-ERROR-HANDLING.md` | Ongoing (`Phase 01–05`) | Registry of implemented error handling and pending resilience tasks. |
-| File | `005-ACTUAL-IMPLEMENTATION-STATUS.md` | Ongoing (`Phase 01–06`+) | Ground-truth tracker of actually working features vs static/pending items. |
+| File | `003-PHASE-COMPLETION-LOG.md` | Historical (`Baseline 01–26`) | Historical chronological log (`Baseline 01–26`; superseded by active track `003-*` ledgers). |
+| File | `004-ERROR-HANDLING.md` | Ongoing (`Phase 01–05`) | Historical error handling registry (superseded by active track `004-*` registries). |
+| File | `005-ACTUAL-IMPLEMENTATION-STATUS.md` | Historical (`Baseline 01–26`) | Historical ground-truth tracker (`Baseline 01–26`; superseded by active track `005-*` trackers). |
 | File | `006-ARCHITECTURE-AND-UI-SPEC.md` | Pre-Phase 01 | Express + Vite full-stack architecture and `src/components/ui/` design contract. |
 | File | `006-CLOUDFLARE-PAGES-SETUP.md` | Cloudflare Setup | Scope Lock, artifact inventory, and forensic audit proof for Cloudflare Pages & Functions readiness. |
 | File | `007-DEVELOPER-DOCS-AUDIT.md` | Developer Docs Engine | Forensic developer documentation audit & `docs/` restructuring scope log. |

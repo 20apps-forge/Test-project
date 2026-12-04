@@ -1,10 +1,10 @@
 # `005` — Actual Implementation Status Tracker (`PRODUCTION-HARDENING-024-UPDATE`)
 
-**Baseline:** `Baseline 35` (`7949e78`)
+**Baseline:** `Baseline 35` (`7949e78`) → **Completed at `Baseline 36`**
 
 ---
 
-## 1. Actually Working in Production Right Now (Post-Phase 03)
+## 1. Actually Working in Production Right Now (`Baseline 36`)
 
 - **Public Read-Only SPA (`src/`):** `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`, `GET /api/config` (`ETag`/`304`), `GET /api/chats`, `GET /api/chats/:id/messages`, URL query overrides + `popstate` sync (dead `ChatComposer.tsx` & empty `WorkspacePage` asset dirs removed).
 - **Admin Control Center V2 (`admin/`):** React 19 + Vite 8 + Tailwind CSS v4 SPA with Auth Gate, Overview cards, Schema-driven Config editors (with `jsonDraft` reset/rollback sync), Live Split Preview (`1440px`/`390px`), Config History & 1-click Rollback UI, **USA Girls Profile Generator (`default`/`auto`/`builtin`)**, **Full Chats (`hasBlueDot`) & Tasks (`title`/`priority`/`details`/`linkedChatId`) CRUD**, JSON Inspector, Cloudflare Pages config (`wrangler.toml`, `public/_headers`), and root `npm run lint` typecheck coverage (`lint:admin`).
@@ -13,7 +13,7 @@
 
 ---
 
-## 2. Features Added / Fixed Per Phase
+## 2. Features Added / Fixed Per Phase (`4 / 4` Completed)
 
 | Phase | Feature / Fix | Status |
 | :--- | :--- | :---: |
@@ -22,7 +22,7 @@
 | **Phase 02** | Full Task (`title`, `priority`, `details`, `linkedChatId`) & Chat (`hasBlueDot`) controls in `admin/` (`AUDIT-03`) | `Completed` |
 | **Phase 02** | `ConfigSection` `jsonDraft` + `jsonErr` sync on `Reset Defaults` / `Rollback` (`AUDIT-04`) | `Completed` |
 | **Phase 03** | Removal of unused `ChatComposer.tsx` & orphaned `WorkspacePage` asset dirs; root `lint`/`build` includes `admin/` (`AUDIT-05`, `AUDIT-07`) | `Completed` |
-| **Phase 04** | Full `docs/`, `notes/003`, `notes/005`, `project/changelog/` sync & `Baseline 36` freeze (`AUDIT-06`, `AUDIT-08`) | `Pending` |
+| **Phase 04** | Full `docs/`, `notes/` manifests, `project/changelog/` sync & `Baseline 36` freeze (`AUDIT-06`, `AUDIT-08`) | `Completed` |
 
 ---
 

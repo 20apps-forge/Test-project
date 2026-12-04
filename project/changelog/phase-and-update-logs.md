@@ -4,6 +4,11 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 04: Docs Parity Sync & `Baseline 36` Freeze (`2026-12-04`)
+- **Scope Lock Verified (`docs/**`, `notes/{MANIFEST,BASELINE/MANIFEST,BASELINE/36_*,PRODUCTION-HARDENING-024-UPDATE/*}.md`, `project/changelog/phase-and-update-logs.md` — Zero Runtime Code Changes):**
+  - Synced `docs/api/http-and-edge-api.md` & `docs/coverage-and-qa-report.md` (`7`-table SQL `config_history`, `admin/` Control Center V2, `lint:admin`/`build:admin`, and `AUDIT-06` intentional read-only demo controls).
+  - Updated manifests and froze `notes/BASELINE/36_POST_PRODUCTION_HARDENING_024_BASELINE_FREEZE.md` (`4/4` phases completed).
+
 ## 0. `PRODUCTION-HARDENING-024-UPDATE` — Phase 03: Dead Code Hygiene & Root Build/Test Sync (`2026-12-04`)
 - **Scope Lock Verified (`src/components/entryPages/ChatsPage/sections/{ChatComposer.tsx,index.ts}`, `src/globalAsset/entryPages/WorkspacePage/**`, `package.json` — Zero Active Public UI or `admin/src/**` Changes):**
   - Deleted unused `ChatComposer.tsx` and removed its export from `sections/index.ts`; deleted orphaned `WorkspacePage/{audio,photos,videos}/.gitkeep` directories (`AUDIT-05`).

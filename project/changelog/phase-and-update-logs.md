@@ -4,6 +4,13 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. Baseline 30 — Post-`PUBLIC-READONLY-ADMIN-V2-UPDATE` Full Completion & Freeze (`2026-12-04`)
+- **Track Completed (`4 / 4` Phases):**
+  - **Phase 01 (`Backend Strict Read-Only Public API & Admin-Only Isolation`):** Slimmed public `GET /api/health`, added full `GET /api/admin/health`, added `ETag` + `Cache-Control: public, max-age=60, stale-while-revalidate=300` + `304` on `GET /api/config`, isolated all writes/tasks under `/api/admin/*` (`403 ADMIN_ONLY` on public writes), and added 10-entry config history + `POST /api/admin/config/rollback`.
+  - **Phase 02 (`Pure Read-Only Static-Like Public App`):** Deleted `WorkspacePage` (`11` files), cleared `PROTECTED_CORE_PAGE_IDS` in `manage/app.js`, converted `apiClient.ts` & `workspaceStore.ts` to read-only, and stripped all composers, ticket forms, mute/read mutations, and workspace controls from `src/`.
+  - **Phase 03 (`Advanced admin/ Control Center V2`):** Switched all `admin/app.js` mutations and telemetry to `/api/admin/*`, added **Live Split Preview** (`1440px` Desktop / `390px` Mobile with auto-reload), **Sidebar Search**, **1-Click Config Rollback History**, and updated `scripts/adminApp.test.ts`.
+  - **Phase 04 (`Docs Parity Sync & Baseline 30 Freeze`):** Synced `README.md`, `AGENTS.md`, `docs/api/http-and-edge-api.md`, `project/changelog/phase-and-update-logs.md`, `notes/BASELINE/MANIFEST.md`, `notes/PUBLIC-READONLY-ADMIN-V2-UPDATE/{003,005}*.md`, and froze `notes/BASELINE/30_PUBLIC_READONLY_ADMIN_V2_BASELINE_FREEZE.md`.
+
 ## 0. Baseline 26 — Post-`PRODUCTION-HARDENING-020-UPDATE` Full Verification & Freeze (`2026-12-04`)
 - **Scope Lock (Verification & Governance Docs Only — Zero Source/Config/`docs/` Edits):**
   - **Frozen Snapshot:** `notes/BASELINE/26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md` (active authoritative continuation baseline, superseding `Baseline 25`).

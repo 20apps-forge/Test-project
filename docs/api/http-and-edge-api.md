@@ -19,27 +19,40 @@ All 15 API route handlers are implemented once inside `src/core/apiEngine.ts` us
 
 ## Endpoint Catalog
 
+### Public Read-Only Endpoints
+
 | Method & Path | Request Body | Success Status & Shape | Error Codes |
 | :--- | :--- | :--- | :--- |
 | `OPTIONS /api/*` | — | `204 No Content` (`Allow`, `Access-Control-Allow-*`) | — |
 | `HEAD /api/health` | — | `200 OK` (or `503` if storage ping fails; empty body, `Cache-Control: no-store`) | `503`, `500 INTERNAL_ERROR` |
-| `GET /api/health` | — | `200` (or `503`) `{ ok: storageHealthy, service: 'messenger-clone-api', runtime, storageMode, storageHealthy, timestamp }` | `503`, `500 INTERNAL_ERROR` |
-| `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` | `401 UNAUTHORIZED` (when `REQUIRE_AUTH_FOR_READS=true`), `500 INTERNAL_ERROR` |
-| `PATCH /api/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `401 UNAUTHORIZED`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
+| `GET /api/health` | — | `200` (or `503`) `{ ok, service: 'messenger-clone-api', timestamp }` (minimal public liveness) | `503`, `500 INTERNAL_ERROR` |
+| `GET /api/config` | — | `200` `{ config: GlobalAppConfig }` with `ETag` & `Cache-Control: public, max-age=60, stale-while-revalidate=300` (`304` on `If-None-Match`) | `401 UNAUTHORIZED` (when `REQUIRE_AUTH_FOR_READS=true`), `500 INTERNAL_ERROR` |
 | `GET /api/chats` | — | `200` `{ chats: ChatItem[], threadsByChatId: Record<number, ThreadItem[]>, profileConfig: ProfileConfig }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
-| `POST /api/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `400 INVALID_JSON`, `401 UNAUTHORIZED`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
 | `GET /api/chats/:id/messages` | — | `200` `{ chatId: number, items: ThreadItem[] }` | `400 INVALID_CHAT_ID`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND` |
-| `POST /api/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `PATCH /api/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `PATCH /api/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `GET /api/workspace/tasks` | — | `200` `{ tasks: WorkspaceTask[] }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
-| `POST /api/workspace/tasks` | `{ title: string, linkedChatId?: number, details?: string }` (`title` `1..200` chars, `details` `<=2000` chars) | `201` `{ task: WorkspaceTask }` | `400 INVALID_TASK_TITLE`, `400 INVALID_TASK_DETAILS`, `400 INVALID_LINKED_CHAT_ID`, `401 UNAUTHORIZED`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `PATCH /api/workspace/tasks/:id` | Optional `{ title?: string, status?: WorkspaceTaskStatus, priority?: 'normal'\|'high', details?: string \| null }` (empty body cycles status; atomic validation rejects unknown keys) | `200` `{ task: WorkspaceTask }` | `400 INVALID_TASK_ID`, `400 INVALID_TASK_PATCH`, `400 INVALID_TASK_TITLE`, `400 INVALID_TASK_STATUS`, `400 INVALID_TASK_PRIORITY`, `400 INVALID_TASK_DETAILS`, `401 UNAUTHORIZED`, `404 TASK_NOT_FOUND`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `DELETE /api/workspace/tasks/:id` | — | `200` `{ deletedId: number, tasks: WorkspaceTask[] }` | `400 INVALID_TASK_ID`, `401 UNAUTHORIZED`, `404 TASK_NOT_FOUND`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `GET /api/admin/schema` | — | `200` `{ manifests, entryPageIds, trgPageIds, trgRouteIds, defaultGlobalConfig, defaultPagesConfig }` | `401 UNAUTHORIZED` (always enforced when `API_AUTH_TOKEN` is set), `500 INTERNAL_ERROR` |
+
+### Disabled Public Write / Task Paths
+- `PATCH /api/config`, `POST /api/chats/profiles`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/read`, `PATCH /api/chats/:id/mute`, and `/api/workspace/tasks*` return `403 ADMIN_ONLY`.
+
+### Admin-Only Endpoints (`/api/admin/*`)
+
+| Method & Path | Request Body | Success Status & Shape | Error Codes |
+| :--- | :--- | :--- | :--- |
+| `GET /api/admin/health` | — | `200` (or `503`) `{ ok: storageHealthy, service, runtime, storageMode, storageHealthy, timestamp }` | `401 UNAUTHORIZED`, `503`, `500 INTERNAL_ERROR` |
+| `GET /api/admin/schema` | — | `200` `{ manifests, entryPageIds, trgPageIds, trgRouteIds, defaultGlobalConfig, defaultPagesConfig }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
+| `PATCH /api/admin/config` | `PartialGlobalAppConfig` JSON | `200` `{ config: GlobalAppConfig }` (pushes previous config to 10-entry rollback history) | `400 INVALID_APP_CONFIG`, `400 INVALID_JSON`, `401 UNAUTHORIZED`, `413`, `415`, `429`, `503` |
+| `GET /api/admin/config/history` | — | `200` `{ history: ConfigHistoryEntry[] }` (up to 10 snapshots) | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
+| `POST /api/admin/config/rollback` | `{ id: string }` | `200` `{ config: GlobalAppConfig, restoredFromId: string, history: ConfigHistoryEntry[] }` | `400 INVALID_ROLLBACK_ID`, `404 HISTORY_ENTRY_NOT_FOUND`, `401 UNAUTHORIZED`, `429`, `503` |
 | `POST /api/admin/config/reset` | — | `200` `{ config: GlobalAppConfig }` | `401 UNAUTHORIZED`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `PATCH /api/admin/chats/:id` | `{ name?: string, isUnread?: boolean, isMuted?: boolean, hasBlueDot?: boolean }` | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_CHAT_PATCH`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND`, `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
-| `DELETE /api/admin/chats/:id/messages/:messageId` | — | `200` `{ deletedId: number, chat: ChatItem, items: ThreadItem[] }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE_ID`, `401 UNAUTHORIZED`, `404 CHAT_NOT_FOUND`, `404 MESSAGE_NOT_FOUND`, `429 RATE_LIMITED`, `503 STORAGE_WRITE_FAILED` |
+| `POST /api/admin/chats/profiles` | `{ mode: 'default'\|'auto'\|'builtin', scope?: 'direct'\|'all', seed?: number }` | `200` `{ chats: ChatItem[], profileConfig: ProfileConfig }` | `400 INVALID_PROFILE_MODE`, `400 INVALID_PROFILE_SCOPE`, `401`, `413`, `415`, `429`, `503` |
+| `PATCH /api/admin/chats/:id` | `{ name?: string, isUnread?: boolean, isMuted?: boolean, hasBlueDot?: boolean }` | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_CHAT_PATCH`, `401`, `404`, `415`, `429`, `503` |
+| `POST /api/admin/chats/:id/messages` | `{ text: string }` (`1..2000` trimmed chars) | `201` `{ item: ThreadItem, chat: ChatItem }` | `400 INVALID_CHAT_ID`, `400 INVALID_MESSAGE`, `401`, `404`, `415`, `429`, `503` |
+| `PATCH /api/admin/chats/:id/read` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401`, `404`, `429`, `503` |
+| `PATCH /api/admin/chats/:id/mute` | — | `200` `{ chat: ChatItem }` | `400 INVALID_CHAT_ID`, `401`, `404`, `429`, `503` |
+| `DELETE /api/admin/chats/:id/messages/:messageId` | — | `200` `{ deletedId: number, chat: ChatItem, items: ThreadItem[] }` | `400`, `401`, `404`, `429`, `503` |
+| `GET /api/admin/tasks` | — | `200` `{ tasks: WorkspaceTask[] }` | `401 UNAUTHORIZED`, `500 INTERNAL_ERROR` |
+| `POST /api/admin/tasks` | `{ title: string, linkedChatId?: number, details?: string }` | `201` `{ task: WorkspaceTask }` | `400`, `401`, `415`, `429`, `503` |
+| `PATCH /api/admin/tasks/:id` | Optional `{ title?, status?, priority?, details? }` | `200` `{ task: WorkspaceTask }` | `400`, `401`, `404`, `415`, `429`, `503` |
+| `DELETE /api/admin/tasks/:id` | — | `200` `{ deletedId: number, tasks: WorkspaceTask[] }` | `400`, `401`, `404`, `429`, `503` |
 
 Unhandled routes matching `/api/*` return `404` `{ error: 'API route not found', code: 'NOT_FOUND' }`.
 

@@ -14,24 +14,23 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 ## Key Features
 
 - **Self-Contained Page Packages & JSON Manifests (`src/pages/{entry,trg}/`, `scripts/sync-pages.ts`, `src/generated/`):** Each page lives in a self-contained folder with `page.manifest.json` + `Page.tsx` + `assets/`. Running `npm run pages:sync` (auto-hooked on `dev`, `build`, `cf:build`, and `test`) generates Web-Standard `pages.manifest.gen.ts` and React `pages.ui.gen.ts`, with automatic active-page removal fallback and `page_configs` SQL reconciliation.
-- **Standalone Admin Control Panel (`admin/`, zero `src/` coupling):** Decoupled Vercel/SaaS-style Light/Dark Control Panel served at `/admin` in Vite dev mode (and excluded from main `dist/`) that authenticates via `API_AUTH_TOKEN`, auto-discovers all installed pages from `GET /api/admin/schema`, and manages `Global App Config`, per-page configs, `Chats`, `Messages`, `Workspace Tasks`, and raw JSON snapshots live from the database.
+- **Standalone Admin Control Center V2 (`admin/`, zero `src/` coupling):** Decoupled Vercel/SaaS-style Light/Dark Control Center served at `/admin` in Vite dev mode (and excluded from main `dist/`) that authenticates via `API_AUTH_TOKEN`, auto-discovers all installed pages from `GET /api/admin/schema`, manages `Global App Config`, per-page configs, `Chats`, `Messages`, `Admin Tasks`, and raw JSON snapshots live via `/api/admin/*`, and includes **Live Split Preview** (`Desktop 1440px` / `Mobile 390px` with auto-reload), **Sidebar Search**, and **1-Click Config Rollback History** (last 10 snapshots).
+- **Pure Read-Only Static-Like Public App (`src/`):** Public `entryPages` (`ChatsPage`, `InstagramEntryPage`) and `trgPages` (`SupportPage`, `windowsLight`) render strictly from database configuration (`GET /api/config`, `GET /api/chats`, `GET /api/chats/:id/messages`) with `ETag`/`304` caching (`Cache-Control: public, max-age=60, stale-while-revalidate=300`) and zero public workspace controls, zero user dynamic inputs, and zero public DB mutations (`403 ADMIN_ONLY` on public write attempts).
 - **Dev-Only & Standalone `/manage/` Page Manager (`manage/`, excluded from app production & exports):** Browser-based session editor served locally when `NODE_ENV !== 'production'` at `/manage/` (and optionally deployable as an isolated standalone Cloudflare Pages project via `manage/CLOUDFLARE-DEPLOY.md`) for importing projects, editing JSON manifests, installing/removing pages, previewing `/`, and exporting clean `.zip` archives without `manage/`.
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
-- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside live `?view=&entry=&trg=&chat=` URL history sync (`replaceState` + `popstate`), timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`: `sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, or `memory`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
-- **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, 2 notice models, and workspace decision telemetry).
+- **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all installed pure-JSON per-page `page.config.tsx` files (`pages`) alongside live `?view=&entry=&trg=&chat=` URL history sync (`replaceState` + `popstate`) and timed `autoTrgRouting`, managed exclusively from the standalone `admin/` Control Center via `PATCH /api/admin/config`.
+- **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across read-only `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, and 2 static-like notice models).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
 - **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, pooled `PostgreSQL`, stateless HTTP `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, stateless HTTP `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
 - **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional constant-time `API_AUTH_TOKEN` (including `requireAuthForReads` for private deployments) & trusted-IP rate-limiter pruning, `forceSyncOnRead` for stateless Edge multi-isolate freshness, D1 `page_configs` batch reconciliation, strict `tsc` linting (`app` + `functions/`), and **90 automated unit, SQL, HTTP, Edge Worker, and `/manage/` sandbox tests across 16 test files** (`npm test`).
 
-### Demo / Simulated Controls (`DEMO-01`–`DEMO-06`)
+### Read-Only Public Surface
 
-The following UI controls are intentionally simulated for demo/UX preview purposes and are labeled with `(Demo)` tooltips or static indicators in the interface:
-- **Voice / Video Call Buttons** (`ChatArea.tsx`, `InstagramEntryPage`): Log a simulated call message in the thread instead of opening WebRTC audio/video.
-- **Composer Media / Sticker / GIF / Emoji Buttons** (`ChatComposer.tsx`, `InstagramEntryPage`): Insert text placeholders (`[🎤 Voice clip]`, `[📷 Photo]`, `[✨ Sticker]`, `[🎬 GIF]`, `😊`) rather than uploading binary media.
-- **`TopNav` Center Tabs** (`Video`, `Friends`, `Marketplace`, `Gaming`): Toggle active visual tab state only.
-- **`WindowsLightPage` (`DemoDesk`)**: Static Lorem-Ipsum target page mockup for routing/popup testing.
-- **`SupportPage` Help Topics**: Static overview cards paired with a live ticket submission form backed by `/api/workspace/tasks`.
-- **`ChatInfoPanel` -> `Customize chat` Accordion (`DEMO-06`)**: Static accent label (`Theme accent: Classic Blue`) paired with a shortcut to `Workspace Control` rather than a live theme customizer.
+Public `entryPages` and `trgPages` are intentionally **100% read-only and config-driven**:
+- `TopNav` center tabs (`Video`, `Friends`, `Marketplace`, `Gaming`) toggle local visual tab state only.
+- `ChatsPage` and `InstagramEntryPage` display config/DB-backed conversations and threads without message composers, mute toggles, or write endpoints.
+- `SupportPage` displays read-only help topics and category tabs without public ticket forms.
+- `WindowsLightPage` (`DemoDesk`) displays static-like mockup notices with local-only visual feedback and zero database mutations.
 
 ---
 
@@ -91,19 +90,23 @@ npm test
 
 ## API Endpoints
 
+### Public Read-Only Endpoints
 - `OPTIONS /api/*` — Preflight & capability headers (`204 No Content`)
-- `HEAD /api/health` / `GET /api/health` — Runtime telemetry (`{ ok, service, runtime, storageMode, storageHealthy, timestamp }`)
-- `GET /api/config` / `PATCH /api/config` — Read or validate/persist runtime `GlobalAppConfig`
-- `GET /api/chats` — Conversation list, per-chat timelines, and active `profileConfig`
-- `POST /api/chats/profiles` — Apply `default`, `auto`, or `builtin` USA Girls chat profiles
-- `GET /api/chats/:id/messages` — Messages/events for a single conversation
-- `POST /api/chats/:id/messages` — Send a new message (`1–2000` characters)
-- `PATCH /api/chats/:id/read` — Mark a conversation as read
-- `PATCH /api/chats/:id/mute` — Toggle mute status on a conversation
-- `GET /api/workspace/tasks` — List workspace follow-up tasks
-- `POST /api/workspace/tasks` — Create a workspace task or support ticket (`{ title, linkedChatId?, details? }`)
-- `PATCH /api/workspace/tasks/:id` — Update task `{ title?, status?, priority?, details? }` or cycle task status (`pending` -> `in_progress` -> `done`)
-- `DELETE /api/workspace/tasks/:id` — Delete a workspace task by ID
+- `HEAD /api/health` / `GET /api/health` — Minimal public liveness probe (`{ ok, service, timestamp }`)
+- `GET /api/config` — Read runtime `GlobalAppConfig` with `ETag` + `Cache-Control: public, max-age=60, stale-while-revalidate=300` (`304 Not Modified` on `If-None-Match`)
+- `GET /api/chats` — Read-only conversation list, per-chat timelines, and active `profileConfig`
+- `GET /api/chats/:id/messages` — Read-only messages/events for a single conversation
+
+### Admin-Only Endpoints (`/api/admin/*`)
+All mutating routes and privileged telemetry live exclusively under `/api/admin/*` (public write attempts to `/api/config`, `/api/chats/*`, or `/api/workspace/tasks*` return `403 ADMIN_ONLY`):
+- `GET /api/admin/health` — Full storage & runtime telemetry (`{ ok, service, runtime, storageMode, storageHealthy, timestamp }`)
+- `GET /api/admin/schema` — Installed page manifests, route IDs, and factory defaults for `admin/`
+- `PATCH /api/admin/config` — Validate and persist `GlobalAppConfig` patches (automatically records rollback snapshot)
+- `GET /api/admin/config/history` / `POST /api/admin/config/rollback` — List last 10 config snapshots or restore one in 1 click
+- `POST /api/admin/config/reset` — Reset `GlobalAppConfig` & page configs to factory defaults
+- `POST /api/admin/chats/profiles` — Apply `default`, `auto`, or `builtin` USA Girls chat profiles
+- `PATCH /api/admin/chats/:id`, `PATCH /api/admin/chats/:id/{read,mute}`, `POST /api/admin/chats/:id/messages`, `DELETE /api/admin/chats/:id/messages/:messageId` — Admin chat and message mutations
+- `GET / POST / PATCH / DELETE /api/admin/tasks` & `/api/admin/tasks/:id` — Admin task CRUD
 
 ---
 

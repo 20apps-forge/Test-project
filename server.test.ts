@@ -41,14 +41,25 @@ test('GET /api/health, HEAD, OPTIONS, and /api/chats return valid baseline paylo
 
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
-    const healthJson = (await healthRes.json()) as {
+    const healthJson = (await healthRes.json()) as Record<string, unknown>;
+    assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.service, 'messenger-clone-api');
+    assert.equal('runtime' in healthJson, false);
+    assert.equal('storageMode' in healthJson, false);
+    assert.equal('storageHealthy' in healthJson, false);
+
+    const adminHealthRes = await fetch(`${baseUrl}/api/admin/health`);
+    assert.equal(adminHealthRes.status, 200);
+    const adminHealthJson = (await adminHealthRes.json()) as {
       ok: boolean;
       runtime: string;
       storageMode: string;
+      storageHealthy: boolean;
     };
-    assert.equal(healthJson.ok, true);
-    assert.equal(healthJson.runtime, 'express-node');
-    assert.equal(healthJson.storageMode, 'memory');
+    assert.equal(adminHealthJson.ok, true);
+    assert.equal(adminHealthJson.runtime, 'express-node');
+    assert.equal(adminHealthJson.storageMode, 'memory');
+    assert.equal(adminHealthJson.storageHealthy, true);
 
     const chatsRes = await fetch(`${baseUrl}/api/chats`);
     assert.equal(chatsRes.status, 200);
@@ -60,7 +71,7 @@ test('GET /api/health, HEAD, OPTIONS, and /api/chats return valid baseline paylo
     assert.equal(chatsJson.threadsByChatId['4']?.length, 6);
     assert.equal(chatsJson.threadsByChatId['1']?.length, 1);
 
-    const heshamMsgs = await fetch(`${baseUrl}/api/chats/1/messages`);
+    const heshamMsgs = await fetch(`${baseUrl}/api/admin/chats/1/messages`);
     assert.equal(heshamMsgs.status, 200);
     const heshamJson = (await heshamMsgs.json()) as {
       items: Array<{ kind: string; text?: string }>;
@@ -77,7 +88,7 @@ test('API validates invalid IDs, blank messages, and unknown routes with JSON er
     const badIdJson = (await badId.json()) as { code: string };
     assert.equal(badIdJson.code, 'INVALID_CHAT_ID');
 
-    const blankMsg = await fetch(`${baseUrl}/api/chats/4/messages`, {
+    const blankMsg = await fetch(`${baseUrl}/api/admin/chats/4/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: '   ' }),
@@ -91,9 +102,9 @@ test('API validates invalid IDs, blank messages, and unknown routes with JSON er
   });
 });
 
-test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task state and details', async () => {
+test('POST /api/admin/tasks and PATCH /api/admin/tasks/:id persist task state and details', async () => {
   await withServer(async (baseUrl) => {
-    const createRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+    const createRes = await fetch(`${baseUrl}/api/admin/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -114,7 +125,7 @@ test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task 
     assert.equal(created.task.status, 'pending');
 
     // Invalid details (> 2000 chars) returns 400 INVALID_TASK_DETAILS
-    const tooLongDetailsRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+    const tooLongDetailsRes = await fetch(`${baseUrl}/api/admin/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -129,7 +140,7 @@ test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task 
     );
 
     const patchRes = await fetch(
-      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      `${baseUrl}/api/admin/tasks/${created.task.id}`,
       { method: 'PATCH' }
     );
     assert.equal(patchRes.status, 200);
@@ -144,7 +155,7 @@ test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task 
 
     // Rich PATCH updating title, priority, and details
     const editRes = await fetch(
-      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      `${baseUrl}/api/admin/tasks/${created.task.id}`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -165,7 +176,7 @@ test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task 
 
     // DELETE /api/workspace/tasks/:id removes the task
     const delRes = await fetch(
-      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      `${baseUrl}/api/admin/tasks/${created.task.id}`,
       { method: 'DELETE' }
     );
     assert.equal(delRes.status, 200);
@@ -181,16 +192,16 @@ test('POST /api/workspace/tasks and PATCH /api/workspace/tasks/:id persist task 
 
     // Second DELETE returns 404 TASK_NOT_FOUND
     const delMissingRes = await fetch(
-      `${baseUrl}/api/workspace/tasks/${created.task.id}`,
+      `${baseUrl}/api/admin/tasks/${created.task.id}`,
       { method: 'DELETE' }
     );
     assert.equal(delMissingRes.status, 404);
   });
 });
 
-test('POST /api/chats/:id/messages and PATCH read/mute persist chat updates', async () => {
+test('POST /api/admin/chats/:id/messages and PATCH read/mute persist chat updates', async () => {
   await withServer(async (baseUrl) => {
-    const sendRes = await fetch(`${baseUrl}/api/chats/4/messages`, {
+    const sendRes = await fetch(`${baseUrl}/api/admin/chats/4/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'Phase 05 test message' }),
@@ -204,14 +215,14 @@ test('POST /api/chats/:id/messages and PATCH read/mute persist chat updates', as
     assert.equal(sent.item.sender, 'me');
     assert.equal(sent.chat.lastMsg, 'Phase 05 test message');
 
-    const muteRes = await fetch(`${baseUrl}/api/chats/4/mute`, {
+    const muteRes = await fetch(`${baseUrl}/api/admin/chats/4/mute`, {
       method: 'PATCH',
     });
     assert.equal(muteRes.status, 200);
     const muted = (await muteRes.json()) as { chat: { isMuted: boolean } };
     assert.equal(muted.chat.isMuted, true);
 
-    const readRes = await fetch(`${baseUrl}/api/chats/5/read`, {
+    const readRes = await fetch(`${baseUrl}/api/admin/chats/5/read`, {
       method: 'PATCH',
     });
     assert.equal(readRes.status, 200);
@@ -220,9 +231,9 @@ test('POST /api/chats/:id/messages and PATCH read/mute persist chat updates', as
   });
 });
 
-test('POST /api/chats/profiles supports builtin mode, reload persistence, and baseline default reset', async () => {
+test('POST /api/admin/chats/profiles supports builtin mode, reload persistence, and baseline default reset', async () => {
   await withServer(async (baseUrl) => {
-    const applyRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+    const applyRes = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 101 }),
@@ -258,7 +269,7 @@ test('POST /api/chats/profiles supports builtin mode, reload persistence, and ba
     assert.equal(reloaded.chats.find((c) => c.id === 4)?.name, chat4.name);
 
     // Verify reset to default restores Ahmed Mahmoud HAmmad
-    const resetRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+    const resetRes = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'default', scope: 'direct' }),
@@ -277,11 +288,11 @@ test('POST /api/chats/profiles supports builtin mode, reload persistence, and ba
   });
 });
 
-test('POST /api/chats/profiles auto mode uses live API when healthy and degrades cleanly to builtin-fallback on failure', async () => {
+test('POST /api/admin/chats/profiles auto mode uses live API when healthy and degrades cleanly to builtin-fallback on failure', async () => {
   // 1) Live API healthy path
   await withServer(
     async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/api/chats/profiles`, {
+      const res = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 202 }),
@@ -315,7 +326,7 @@ test('POST /api/chats/profiles auto mode uses live API when healthy and degrades
   // 2) Live API failure / timeout path -> MUST still return 200 with builtin-fallback
   await withServer(
     async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/api/chats/profiles`, {
+      const res = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 303 }),
@@ -339,9 +350,9 @@ test('POST /api/chats/profiles auto mode uses live API when healthy and degrades
   );
 });
 
-test('POST /api/chats/profiles validates invalid mode and scope with 400 JSON errors', async () => {
+test('POST /api/admin/chats/profiles validates invalid mode and scope with 400 JSON errors', async () => {
   await withServer(async (baseUrl) => {
-    const badMode = await fetch(`${baseUrl}/api/chats/profiles`, {
+    const badMode = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'invalid-mode', scope: 'direct' }),
@@ -350,7 +361,7 @@ test('POST /api/chats/profiles validates invalid mode and scope with 400 JSON er
     const badModeJson = (await badMode.json()) as { code: string };
     assert.equal(badModeJson.code, 'INVALID_PROFILE_MODE');
 
-    const badScope = await fetch(`${baseUrl}/api/chats/profiles`, {
+    const badScope = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'builtin', scope: 'invalid-scope' }),
@@ -385,7 +396,7 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
     assert.equal(initialJson.config.routing.autoTrgRoutingDelayMs, 5000);
     assert.equal(initialJson.config.popup.enabled, true);
 
-    const patchRes = await fetch(`${baseUrl}/api/config`, {
+    const patchRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -429,7 +440,7 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
     assert.equal(reloadedJson.config.routing.activeEntryPageId, 'instagram-direct');
 
     // Invalid unregistered Page ID -> 400 INVALID_APP_CONFIG
-    const badRes = await fetch(`${baseUrl}/api/config`, {
+    const badRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -444,7 +455,7 @@ test('GET and PATCH /api/config return defaults, persist valid updates, and reje
 
 test('GET and PATCH /api/config support per-page config overrides, persistence, and 400 validation', async () => {
   await withServer(async (baseUrl) => {
-    const patchRes = await fetch(`${baseUrl}/api/config`, {
+    const patchRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -488,7 +499,7 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
       'Authorize'
     );
 
-    const badPageIdRes = await fetch(`${baseUrl}/api/config`, {
+    const badPageIdRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -498,7 +509,7 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
     assert.equal(badPageIdRes.status, 400);
     assert.equal(((await badPageIdRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
 
-    const badEmptyFieldRes = await fetch(`${baseUrl}/api/config`, {
+    const badEmptyFieldRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -521,7 +532,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
     // 1. First server boot: mutate config (including pages), messages, tasks, and profiles
     await withServer(
       async (baseUrl) => {
-        const healthRes = await fetch(`${baseUrl}/api/health`);
+        const healthRes = await fetch(`${baseUrl}/api/admin/health`);
         assert.equal(healthRes.status, 200);
         const healthJson = (await healthRes.json()) as {
           ok: boolean;
@@ -532,7 +543,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
         assert.equal(healthJson.runtime, 'express-node');
         assert.equal(healthJson.storageMode, 'sqlite');
 
-        const patchRes = await fetch(`${baseUrl}/api/config`, {
+        const patchRes = await fetch(`${baseUrl}/api/admin/config`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -549,14 +560,14 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
         });
         assert.equal(patchRes.status, 200);
 
-        const msgRes = await fetch(`${baseUrl}/api/chats/4/messages`, {
+        const msgRes = await fetch(`${baseUrl}/api/admin/chats/4/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: 'SQLite restart verification message' }),
         });
         assert.equal(msgRes.status, 201);
 
-        const taskRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        const taskRes = await fetch(`${baseUrl}/api/admin/tasks`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title: 'Persist SQLite Task', linkedChatId: 4 }),
@@ -566,12 +577,12 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
         createdTaskId = taskJson.task.id;
 
         const patchTaskRes = await fetch(
-          `${baseUrl}/api/workspace/tasks/${createdTaskId}`,
+          `${baseUrl}/api/admin/tasks/${createdTaskId}`,
           { method: 'PATCH' }
         );
         assert.equal(patchTaskRes.status, 200);
 
-        const profileRes = await fetch(`${baseUrl}/api/chats/profiles`, {
+        const profileRes = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 404 }),
@@ -592,7 +603,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
     // 2. Second server boot reading env config from scratch on the same SQLite file
     await withServer(
       async (baseUrl) => {
-        const healthRes = await fetch(`${baseUrl}/api/health`);
+        const healthRes = await fetch(`${baseUrl}/api/admin/health`);
         const healthJson = (await healthRes.json()) as { storageMode: string };
         assert.equal(healthJson.storageMode, 'sqlite');
 
@@ -642,7 +653,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
           transformedChat4Name
         );
 
-        const tasksRes = await fetch(`${baseUrl}/api/workspace/tasks`);
+        const tasksRes = await fetch(`${baseUrl}/api/admin/tasks`);
         const tasksJson = (await tasksRes.json()) as {
           tasks: Array<{ id: number; title: string; status: string }>;
         };
@@ -650,7 +661,7 @@ test('SQLite persistence survives full createApiApp restart via DB_DRIVER and SQ
         assert.equal(persistedTask?.title, 'Persist SQLite Task');
         assert.equal(persistedTask?.status, 'in_progress');
 
-        const badConfigRes = await fetch(`${baseUrl}/api/config`, {
+        const badConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -766,7 +777,7 @@ test('concurrent mutating POST/PATCH requests serialize cleanly without lost upd
         const [taskResponses, msgResponses] = await Promise.all([
           Promise.all(
             taskTitles.map((title) =>
-              fetch(`${baseUrl}/api/workspace/tasks`, {
+              fetch(`${baseUrl}/api/admin/tasks`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ title, linkedChatId: 1 }),
@@ -775,7 +786,7 @@ test('concurrent mutating POST/PATCH requests serialize cleanly without lost upd
           ),
           Promise.all(
             msgTexts.map((text) =>
-              fetch(`${baseUrl}/api/chats/1/messages`, {
+              fetch(`${baseUrl}/api/admin/chats/1/messages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text }),
@@ -791,7 +802,7 @@ test('concurrent mutating POST/PATCH requests serialize cleanly without lost upd
           assert.equal(res.status, 201);
         }
 
-        const tasksRes = await fetch(`${baseUrl}/api/workspace/tasks`);
+        const tasksRes = await fetch(`${baseUrl}/api/admin/tasks`);
         const tasksJson = (await tasksRes.json()) as {
           tasks: Array<{ id: number; title: string }>;
         };
@@ -804,7 +815,7 @@ test('concurrent mutating POST/PATCH requests serialize cleanly without lost upd
         const uniqueTaskIds = new Set(tasksJson.tasks.map((t) => t.id));
         assert.equal(uniqueTaskIds.size, tasksJson.tasks.length);
 
-        const msgsRes = await fetch(`${baseUrl}/api/chats/1/messages`);
+        const msgsRes = await fetch(`${baseUrl}/api/admin/chats/1/messages`);
         const msgsJson = (await msgsRes.json()) as {
           items: Array<{ id: number; text?: string }>;
         };
@@ -841,7 +852,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       );
 
       // Unauthenticated mutating request must return 401 UNAUTHORIZED
-      const unauthRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const unauthRes = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'Blocked Task' }),
@@ -853,7 +864,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       );
 
       // Authenticated mutating request with wrong Content-Type must return 415 UNSUPPORTED_MEDIA_TYPE
-      const wrongMediaRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const wrongMediaRes = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer secret-token-123',
@@ -868,7 +879,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       );
 
       // Authenticated valid mutating requests succeed up to rateLimitMaxMutatingPerMinute (2), then 3rd returns 429
-      const ok1 = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const ok1 = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer secret-token-123',
@@ -879,7 +890,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       });
       assert.equal(ok1.status, 201);
 
-      const ok2 = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const ok2 = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           'X-Api-Key': 'secret-token-123',
@@ -890,7 +901,7 @@ test('Phase 03 security headers, CORS origin, Content-Type 415, API_AUTH_TOKEN 4
       });
       assert.equal(ok2.status, 201);
 
-      const rateLimited = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const rateLimited = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer secret-token-123',
@@ -953,7 +964,7 @@ test('Phase 02 (PROD-04, PROD-05): Express blocks spoofed IP rate-limit bypass a
   await withServer(
     async (baseUrl) => {
       // Unauthenticated request must still be blocked even though apiAuthToken: undefined was passed
-      const unauth = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const unauth = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'Should Fail 401' }),
@@ -961,7 +972,7 @@ test('Phase 02 (PROD-04, PROD-05): Express blocks spoofed IP rate-limit bypass a
       assert.equal(unauth.status, 401);
 
       // Wrong token of different length must also fail 401
-      const wrongToken = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const wrongToken = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer short',
@@ -973,7 +984,7 @@ test('Phase 02 (PROD-04, PROD-05): Express blocks spoofed IP rate-limit bypass a
 
       // Rotating spoofed CF-Connecting-IP, X-Forwarded-For, and X-Messenger-Client-IP must NOT bypass rate limit (2/min)
       for (let i = 1; i <= 2; i += 1) {
-        const res = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        const res = await fetch(`${baseUrl}/api/admin/tasks`, {
           method: 'POST',
           headers: {
             Authorization: 'Bearer env-secret-token-999',
@@ -987,7 +998,7 @@ test('Phase 02 (PROD-04, PROD-05): Express blocks spoofed IP rate-limit bypass a
         assert.equal(res.status, 201);
       }
 
-      const blocked = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const blocked = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer env-secret-token-999',
@@ -1064,7 +1075,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
       assert.equal(healthRes.headers.get('access-control-allow-origin'), null);
 
       // AUDIT20-14: Express 413 error middleware includes Cache-Control: no-store
-      const tooLargeRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const tooLargeRes = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer phase01-secret',
@@ -1079,7 +1090,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
       // AUDIT20-07: Non-empty JSON body with literally NO Content-Type header returns 415
       const missingCtStatus = await new Promise<{ status: number; code: string }>(
         (resolve, reject) => {
-          const parsedUrl = new URL(`${baseUrl}/api/workspace/tasks`);
+          const parsedUrl = new URL(`${baseUrl}/api/admin/tasks`);
           const req = http.request(
             {
               hostname: parsedUrl.hostname,
@@ -1110,7 +1121,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
       assert.equal(missingCtStatus.code, 'UNSUPPORTED_MEDIA_TYPE');
 
       // AUDIT20-08: Non-existent linkedChatId is rejected with 400 INVALID_LINKED_CHAT_ID
-      const badLinkedRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const badLinkedRes = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer phase01-secret',
@@ -1126,7 +1137,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
 
       // AUDIT20-01: Repeated failed auth attempts trigger 429 RATE_LIMITED (brute-force protection)
       for (let i = 1; i <= 5; i += 1) {
-        const failRes = await fetch(`${baseUrl}/api/workspace/tasks`, {
+        const failRes = await fetch(`${baseUrl}/api/admin/tasks`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer wrong-guess-${i}`,
@@ -1136,7 +1147,7 @@ test('Phase 01 (AUDIT20-01, 04, 05, 07, 08, 14): auth brute-force 429, safe CORS
         });
         assert.equal(failRes.status, 401);
       }
-      const throttledAuth = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      const throttledAuth = await fetch(`${baseUrl}/api/admin/tasks`, {
         method: 'POST',
         headers: {
           Authorization: 'Bearer wrong-guess-6',
@@ -1185,7 +1196,7 @@ test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): /api/admin/schema, config reset, 
       assert.ok(typeof schemaJson.manifests === 'object' && schemaJson.manifests !== null);
 
       // 2) ADMIN-02: Update config then reset via POST /api/admin/config/reset
-      const patchRes = await fetch(`${baseUrl}/api/config`, {
+      const patchRes = await fetch(`${baseUrl}/api/admin/config`, {
         method: 'PATCH',
         headers: authHeaders,
         body: JSON.stringify({ site: { appName: 'Custom Admin Test' } }),
@@ -1216,7 +1227,7 @@ test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): /api/admin/schema, config reset, 
       assert.equal(chatPatchJson.chat.isUnread, true);
       assert.equal(chatPatchJson.chat.isMuted, true);
 
-      const createdMsg = await fetch(`${baseUrl}/api/chats/1/messages`, {
+      const createdMsg = await fetch(`${baseUrl}/api/admin/chats/1/messages`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ text: 'Temp admin delete target' }),
@@ -1244,6 +1255,97 @@ test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): /api/admin/schema, config reset, 
       requireAuthForReads: false,
     }
   );
+});
+
+test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): public writes return 403 ADMIN_ONLY, GET /api/config returns ETag/304, and /api/admin/config/history + rollback work', async () => {
+  await withServer(async (baseUrl) => {
+    // 1) Public write routes return 403 ADMIN_ONLY
+    const pubConfigPatch = await fetch(`${baseUrl}/api/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site: { appName: 'Hack' } }),
+    });
+    assert.equal(pubConfigPatch.status, 403);
+    assert.equal(((await pubConfigPatch.json()) as { code: string }).code, 'ADMIN_ONLY');
+
+    const pubTasksGet = await fetch(`${baseUrl}/api/workspace/tasks`);
+    assert.equal(pubTasksGet.status, 403);
+    assert.equal(((await pubTasksGet.json()) as { code: string }).code, 'ADMIN_ONLY');
+
+    const pubTasksPost = await fetch(`${baseUrl}/api/workspace/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Public Task' }),
+    });
+    assert.equal(pubTasksPost.status, 403);
+
+    const pubMsgPost = await fetch(`${baseUrl}/api/chats/1/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Public Message' }),
+    });
+    assert.equal(pubMsgPost.status, 403);
+
+    const pubMutePatch = await fetch(`${baseUrl}/api/chats/1/mute`, { method: 'PATCH' });
+    assert.equal(pubMutePatch.status, 403);
+
+    const pubReadPatch = await fetch(`${baseUrl}/api/chats/1/read`, { method: 'PATCH' });
+    assert.equal(pubReadPatch.status, 403);
+
+    const pubProfilesPost = await fetch(`${baseUrl}/api/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'builtin', scope: 'direct' }),
+    });
+    assert.equal(pubProfilesPost.status, 403);
+
+    // 2) Public GET /api/config returns ETag + Cache-Control and honors If-None-Match -> 304
+    const cfgRes1 = await fetch(`${baseUrl}/api/config`);
+    assert.equal(cfgRes1.status, 200);
+    const etag = cfgRes1.headers.get('etag');
+    assert.ok(etag && etag.startsWith('"cfg-'));
+    assert.equal(
+      cfgRes1.headers.get('cache-control'),
+      'public, max-age=60, stale-while-revalidate=300'
+    );
+
+    const cfgRes304 = await fetch(`${baseUrl}/api/config`, {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(cfgRes304.status, 304);
+
+    // 3) Admin config patch records history & rollback restores previous snapshot
+    const initialBody = (await cfgRes1.json()) as { config: { site: { appName: string } } };
+    const originalName = initialBody.config.site.appName;
+
+    const adminPatch = await fetch(`${baseUrl}/api/admin/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site: { appName: 'Updated V2 Name' } }),
+    });
+    assert.equal(adminPatch.status, 200);
+
+    const histRes = await fetch(`${baseUrl}/api/admin/config/history`);
+    assert.equal(histRes.status, 200);
+    const histJson = (await histRes.json()) as {
+      history: Array<{ id: string; savedAt: string; config: { site: { appName: string } } }>;
+    };
+    assert.equal(histJson.history.length, 1);
+    assert.equal(histJson.history[0]?.config.site.appName, originalName);
+
+    const rollbackRes = await fetch(`${baseUrl}/api/admin/config/rollback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: histJson.history[0]?.id }),
+    });
+    assert.equal(rollbackRes.status, 200);
+    const rollbackJson = (await rollbackRes.json()) as {
+      config: { site: { appName: string } };
+      restoredFromId: string;
+    };
+    assert.equal(rollbackJson.config.site.appName, originalName);
+    assert.equal(rollbackJson.restoredFromId, histJson.history[0]?.id);
+  });
 });
 
 

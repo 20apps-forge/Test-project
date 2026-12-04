@@ -874,5 +874,64 @@ test('Cloudflare Pages Function enforces API_AUTH_TOKEN, CORS_ALLOWED_ORIGIN, Co
   );
 });
 
+test('Cloudflare Pages Function keys D1 and KV engine caches by env security options on shared bindings', async () => {
+  const { d1, close } = createMockD1Database();
+  const { kv } = createMockKvNamespace();
+  const handler = createPagesApiHandler();
+
+  try {
+    // Same D1 binding without auth -> 200 on GET /api/config
+    const d1Public = await invokePagesFunction(handler, '/api/config', undefined, {
+      DB: d1,
+    });
+    assert.equal(d1Public.status, 200);
+
+    // Same D1 binding WITH API_AUTH_TOKEN + REQUIRE_AUTH_FOR_READS -> must NOT reuse cached unauthenticated engine
+    const d1ProtectedUnauth = await invokePagesFunction(
+      handler,
+      '/api/config',
+      undefined,
+      {
+        DB: d1,
+        API_AUTH_TOKEN: 'd1-secret-token',
+        REQUIRE_AUTH_FOR_READS: 'true',
+      }
+    );
+    assert.equal(d1ProtectedUnauth.status, 401);
+
+    const d1ProtectedAuth = await invokePagesFunction(
+      handler,
+      '/api/config',
+      { headers: { Authorization: 'Bearer d1-secret-token' } },
+      {
+        DB: d1,
+        API_AUTH_TOKEN: 'd1-secret-token',
+        REQUIRE_AUTH_FOR_READS: 'true',
+      }
+    );
+    assert.equal(d1ProtectedAuth.status, 200);
+
+    // Same KV binding without auth -> 200, then with auth -> 401 when unauthenticated
+    const kvPublic = await invokePagesFunction(handler, '/api/config', undefined, {
+      APP_STATE_KV: kv,
+    });
+    assert.equal(kvPublic.status, 200);
+
+    const kvProtectedUnauth = await invokePagesFunction(
+      handler,
+      '/api/config',
+      undefined,
+      {
+        APP_STATE_KV: kv,
+        API_AUTH_TOKEN: 'kv-secret-token',
+        REQUIRE_AUTH_FOR_READS: 'true',
+      }
+    );
+    assert.equal(kvProtectedUnauth.status, 401);
+  } finally {
+    close();
+  }
+});
+
 
 

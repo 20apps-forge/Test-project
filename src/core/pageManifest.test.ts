@@ -99,4 +99,64 @@ test('validatePageManifest accepts valid JSON manifest and rejects malformed man
   assert.equal(validatePageManifest({ ...valid, schemaVersion: 2 }).ok, false);
   assert.equal(validatePageManifest({ ...valid, pageId: 'bad id!' }).ok, false);
   assert.equal(validatePageManifest({ ...valid, group: 'other' }).ok, false);
+  assert.equal(
+    validatePageManifest({ ...valid, folderName: '../badFolder' }).ok,
+    false
+  );
+  assert.equal(validatePageManifest({ ...valid, routeIds: [] }).ok, false);
+  assert.equal(
+    validatePageManifest({ ...valid, routeIds: ['demo-page', 'demo-page'] }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      config: { ...SAMPLE_CONFIG, pageId: 'mismatched-page-id' },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({ ...valid, extraRootProp: true }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      meta: { ...valid.meta, extraMetaProp: 'x' },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      meta: { ...valid.meta, category: '   ' },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      assets: { ...valid.assets, extraAssetMap: {} },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      config: JSON.parse(
+        '{"pageId":"demo-page","nested":{"__proto__":{"polluted":true}}}'
+      ),
+    }).ok,
+    false
+  );
+  assert.equal(
+    validatePageManifest({
+      ...valid,
+      config: {
+        ...SAMPLE_CONFIG,
+        nested: { constructor: { prototype: {} } },
+      },
+    }).ok,
+    false
+  );
 });

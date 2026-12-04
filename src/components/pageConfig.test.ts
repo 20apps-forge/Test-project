@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { ENTRY_PAGE_IDS, TRG_PAGE_IDS } from '../App.Config';
 import {
   INSTALLED_ENTRY_MANIFESTS,
   INSTALLED_TRG_MANIFESTS,
@@ -81,6 +82,8 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
     WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.title,
     'DemoDesk — Lorem Ipsum Notice Banner'
   );
+});
+
 test('all installed page.manifest.json manifests are valid, unique, and 100% JSON-serializable', () => {
   const allManifests = [...INSTALLED_ENTRY_MANIFESTS, ...INSTALLED_TRG_MANIFESTS];
   assert.ok(allManifests.length >= 5, 'Expected at least 5 installed manifests');
@@ -98,6 +101,37 @@ test('all installed page.manifest.json manifests are valid, unique, and 100% JSO
     }
     assert.deepEqual(JSON.parse(JSON.stringify(manifest)), manifest);
   }
+
+  const sample = allManifests[0];
+  assert.equal(
+    validatePageManifest({ ...sample, routeIds: [] }).ok,
+    false,
+    'Empty routeIds must be rejected'
+  );
+  assert.equal(
+    validatePageManifest({
+      ...sample,
+      routeIds: [sample.routeIds[0], sample.routeIds[0]],
+    }).ok,
+    false,
+    'Duplicate routeIds inside manifest must be rejected'
+  );
+  assert.equal(
+    validatePageManifest({
+      ...sample,
+      folderName: 'Invalid/Folder',
+    }).ok,
+    false,
+    'Invalid folderName characters must be rejected'
+  );
+  assert.equal(
+    validatePageManifest({
+      ...sample,
+      config: { ...sample.config, pageId: 'wrong-page-id' },
+    }).ok,
+    false,
+    'Mismatched config.pageId must be rejected'
+  );
 });
 
 test('per-page resolvers merge valid partial overrides and safely reject invalid values', () => {

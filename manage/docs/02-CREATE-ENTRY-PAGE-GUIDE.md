@@ -66,10 +66,9 @@ export function WhatsAppEntryPage({
 export default WhatsAppEntryPage;
 ```
 
-## Step 4: Wire Typed IDs (If Exposing as Selectable Entry Provider)
-1. Add the new ID to `ENTRY_PAGE_IDS` and `PROVIDER_ENTRY_PAGE_IDS` in `src/App.Config.ts` (`ProviderEntryPageId` is derived automatically).
-2. Add default page config handling to `PAGES_CONFIG` (exposed via `GLOBAL_APP_CONFIG.pages`) in `src/App.Config.ts`.
-3. Ensure `src/runner/entryRouting.tsx` recognizes the page ID in `EntryPageRenderer`.
+## Step 4: Dynamic Discovery & Optional `App.Config.ts` Defaults
+1. **Automatic discovery via `npm run pages:sync`:** Once synced, `ENTRY_PAGE_REGISTRY` (`src/runner/entryRouting.tsx`), `ENTRY_PAGE_COMPONENTS` (`src/generated/pages.ui.gen.ts`), `DEFAULT_PAGES_CONFIG`, `GLOBAL_APP_CONFIG.pages`, `VALID_PROVIDER_ENTRY_IDS`, and `sqlStateStore.ts` (`resolvePageGroup`) all pick up your new `entry` page automatically—no manual switch/case edit is required in `EntryPageRenderer`.
+2. **Optional static defaults in `src/App.Config.ts`:** Only edit `src/App.Config.ts` if you want to make the new page the default `routing.activeEntryPageId` or expose a static TypeScript constant in `ENTRY_PAGE_IDS` / `PROVIDER_ENTRY_PAGE_IDS`.
 
 ## Step 5: Sync & Verify
 ```bash

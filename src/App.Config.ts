@@ -52,6 +52,8 @@ import {
   validateConfigPatchAgainstShape,
 } from './core/pageManifest';
 
+export const APP_CONFIG_SCHEMA_VERSION = 1 as const;
+
 /**
  * Unique Page IDs for all files under `src/entryPages/`.
  */
@@ -528,7 +530,7 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       if (!isProviderEntryPageId(input.routing.activeEntryPageId)) {
         return {
           ok: false,
-          error: `routing.activeEntryPageId must be one of: ${PROVIDER_ENTRY_PAGE_IDS.join(', ')}.`,
+          error: `routing.activeEntryPageId must be one of: ${Array.from(VALID_PROVIDER_ENTRY_IDS).join(', ')}.`,
         };
       }
       routingPatch.activeEntryPageId = input.routing.activeEntryPageId;
@@ -537,7 +539,7 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       if (!isTrgRouteId(input.routing.activeTrgPageId)) {
         return {
           ok: false,
-          error: `routing.activeTrgPageId must be one of: ${Object.values(TRG_ROUTE_IDS).join(', ')}.`,
+          error: `routing.activeTrgPageId must be one of: ${Array.from(VALID_TRG_ROUTE_IDS).join(', ')}.`,
         };
       }
       routingPatch.activeTrgPageId = input.routing.activeTrgPageId;

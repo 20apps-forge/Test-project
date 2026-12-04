@@ -4,6 +4,68 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. Baseline 22 — Post-`POST-AUDIT-018-HARDENING-UPDATE` Full Verification & Freeze (`2026-12-03`)
+- **Scope Lock (Verification & Governance Docs Only — Zero Source/Config Edits):**
+  - **Frozen Snapshot:** `notes/BASELINE/22_POST_AUDIT_018_HARDENING_VERIFIED_BASELINE_FREEZE.md` (active authoritative continuation baseline, superseding `Baseline 21`).
+  - **Updated Governance Logs:** `notes/BASELINE/{README,MANIFEST}.md`, `notes/{MANIFEST,003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md`, and `project/changelog/phase-and-update-logs.md`.
+  - **Live Verification Gate:** `404` pre-freeze tracked files (`3,787,950 B`), `228` Markdown files (`0` broken relative links), `node --check manage/{app,zip}.js` (OK), `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`73/73` across `14` test files), `scripts/manageApp.test.ts` (`7/7`), `npm run lint` (`0` errors), `npm run build` (`626ms`, `22` `dist/` files), `npm run cf:build` (`530ms`, `378,804 B` Worker with `0` `node:`/`react` imports), and strict `/manage/` isolation (`0` runtime imports, excluded from `dist/` & `.wrangler/functions-dist/`).
+
+## 0. Post-Audit-018 Hardening Update — Phase 03: `/manage/` Frozen Schema Docs, Guides & Root `README.md` 100% Parity Sync (`2026-12-03`)
+- **Scope Lock (Documentation-Only — `manage/schema/*.md`, `manage/docs/{02,03,05}-*.md`, `README.md` & Governance Docs Only — Zero `src/**`, `functions/**`, `server.ts`, `manage/*.{html,js,css}`, `scripts/**`, or `package.json` Changes):**
+  - **Findings Resolved (`3 / 3` phases complete — all `AUDIT-01`–`AUDIT-06` resolved):** `AUDIT-05`, `AUDIT-06`.
+  - **Updated:**
+    - `manage/schema/entry-page.props.schema.md`: Synced `pagesConfig?: Partial<AppPagesConfig>` and required `onOpenEntryPopup: (sourceTrigger?: string) => void` with `src/runner/entryRouting.tsx`.
+    - `manage/schema/trg-page.props.schema.md`: Corrected `TrgPageRenderer.tsx` `onDecision` line reference (`L55` → `L49`).
+    - `manage/schema/db-page-configs.schema.md` & `manage/schema/MANIFEST.md`: Updated `sqlStateStore.ts` line references (`L22–35, L100–105`) and dynamic `ENTRY_PAGE_IDS` / `INSTALLED_ENTRY_PAGE_IDS` / `PAGE_MANIFESTS` group parity description.
+    - `manage/docs/{02-CREATE-ENTRY-PAGE-GUIDE,03-CREATE-TRG-PAGE-GUIDE,05-AI-AGENT-WORKFLOW-AND-CHECKLIST}.md`: Documented automatic dynamic component/route/DB discovery via `npm run pages:sync` and clarified optional `src/App.Config.ts` default/trigger updates.
+    - `README.md`: Added standalone `/manage/` Cloudflare Pages deploy reference (`manage/CLOUDFLARE-DEPLOY.md`), updated exact verified test counts (`73` app tests across `14` files + `7` standalone `/manage/` tests), corrected `page.manifest.json`, and added `storageHealthy` to `/api/health`.
+  - **Verified:** `8/8` modified markdown files checked (`0` broken relative links), `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`73/73`), `scripts/manageApp.test.ts` (`7/7`), `npm run lint` (`0` errors), `npm run build` (`787ms`), `npm run cf:build` (`577ms`, Worker compiled cleanly).
+
+## 0. Post-Audit-018 Hardening Update — Phase 02: `/manage/` Standalone Security, Validation & Error-Handling Hardening (`2026-12-03`)
+- **Scope Lock (`manage/app.js`, `manage/index.html`, standalone `scripts/manageApp.test.ts` & Governance Docs Only — Zero `src/**`, `functions/**`, `server.ts`, `package.json`, `manage/schema/**`, `manage/docs/**`, or `README.md` Changes):**
+  - **Findings Resolved (`2 / 3` phases complete):** `AUDIT-01` (`/manage/`), `AUDIT-03`.
+  - **Updated / Added:**
+    - `manage/app.js`: Added `normalizeSafeRelativePath()` blocking `..`, `.`, `//`, and `\0` across project/ZIP/page imports; aligned `validateManifestObject()` 100% with `manage/schema/page.manifest.schema.json` (`additionalProperties: false`, untrimmed slug/folderName regexes, intra-manifest unique `routeIds`, optional `meta.*`, recursive `hasForbiddenKeyDeep()` prototype guard); made `regenerateCodegenFiles()` return `boolean` gating `handleManualRegenerate()`, `commitPageDetail()`, `doDeletePage()`, `installPageEntries()` (with rollback), and `exportCleanZip()`; wrapped all 4 file-input `change` listeners in `try/catch/finally` with toast/log + `.value = ''`; hardened `loadPreviewFrame()` to permit only relative `/` (non-`//`) or `http:`/`https:` URLs.
+    - `manage/index.html`: Wired the manual regenerate button to `onclick="handleManualRegenerate()"`.
+    - `scripts/manageApp.test.ts`: Added standalone `node:vm` sandbox verification suite (`7/7` passing) without violating `/manage/` isolation.
+  - **Verified:** `node --check manage/{app,zip}.js` OK, `npx --yes tsx --test scripts/manageApp.test.ts` (`7/7`), `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`73/73`), `npm run lint` (`0` errors), `npm run build` (`487ms`), `npm run cf:build` (`537ms`, Worker compiled cleanly, `0` `/manage/` leaks).
+
+## 0. Post-Audit-018 Hardening Update — Phase 01: Core Manifest Validator, Dynamic `TRG_PAGE_LIST` & Backend/Edge Resilience (`2026-12-03`)
+- **Scope Lock (`src/core/pageManifest.ts`, `src/trgCore/trgRouting.ts`, `src/core/db/sqlStateStore.ts`, `functions/api/{kvStateStore,[[path]]}.ts`, `src/App.Config.ts`, test suites & Governance Docs Only — Zero UI, `server.ts`, `manage/*`, or `README.md` Changes):**
+  - **Findings Resolved (`1 / 3` phases complete):** `AUDIT-01` (core), `AUDIT-02`, `AUDIT-04`.
+  - **Updated:**
+    - `src/core/pageManifest.ts`: Added `ALLOWED_MANIFEST_ROOT_KEYS`, `ALLOWED_MANIFEST_META_KEYS`, `OPTIONAL_MANIFEST_META_STRINGS`, `ALLOWED_MANIFEST_ASSETS_KEYS`, `findUnknownKey()`, and recursive `hasForbiddenKeyDeep()` enforcing `additionalProperties: false`, optional `meta.*` validation, and prototype-pollution rejection inside `validatePageManifest()`.
+    - `src/trgCore/trgRouting.ts`: Exported `mergeInstalledTargetManifests()` and moved dynamic `INSTALLED_TRG_MANIFESTS` merging *before* `TRG_PAGE_LIST` evaluation so newly installed target pages appear immediately in all target selectors.
+    - `src/core/db/sqlStateStore.ts` & `functions/api/kvStateStore.ts`: Propagated real DB/KV I/O read failures out of `load()` (while keeping malformed JSON handling safe) so `apiEngine.ts` retries hydration automatically after transient outages.
+    - `functions/api/[[path]].ts`: Keyed `d1EnginesByBinding` and `kvEnginesByBinding` by both binding object and resolved env security options (`buildSecurityCacheKey` / `getOrCreateBindingEngine`, bounded to `8` entries per binding).
+    - `src/App.Config.ts`: Updated `validateAppConfigPatch()` error strings to print dynamic `VALID_PROVIDER_ENTRY_IDS` and `VALID_TRG_ROUTE_IDS`.
+    - `src/core/pageManifest.test.ts`, `src/trgCore/trgRouting.test.ts`, `src/core/db/sqlStateStore.test.ts`, `functions/api/cloudflareApi.test.ts`: Added unit & integration coverage (`73/73` tests passing across `14` files).
+  - **Verified:** `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`73/73`), `npm run lint` (`0` errors), `npm run build` (`529ms`), `npm run cf:build` (`515ms`, Worker compiled with `0` `node:`/`react` imports).
+
+## 0. Baseline 20 — Post-`MANAGE-FULL-PARITY-UPDATE` Full Verification & Freeze (`2026-12-03`)
+- **Scope Lock (Verification & Governance Docs Only — Zero Source/Config Edits):**
+  - **Frozen Snapshot:** `notes/BASELINE/20_MANAGE_FULL_PARITY_VERIFIED_BASELINE_FREEZE.md` (active authoritative continuation baseline, superseding `Baseline 19`).
+  - **Updated Governance Logs:** `notes/BASELINE/{README,MANIFEST}.md`, `notes/{MANIFEST,003-PHASE-COMPLETION-LOG,005-ACTUAL-IMPLEMENTATION-STATUS}.md`, and `project/changelog/phase-and-update-logs.md`.
+  - **Live Verification Gate:** `npm run pages:sync` (`3 entry + 2 trg`), `npm test` (`70/70` across `14` test files), `npm run lint` (`0` errors), `npm run build` (`523ms`, `22` `dist/` files), `npm run cf:build` (`525ms`, Worker compiled with `0` `node:`/`react` imports), `node --check manage/{app,zip}.js` (OK), and strict `/manage/` isolation (`0` runtime imports, excluded from `dist/` & `.wrangler/functions-dist/`).
+
+## 1. Manage Full Parity Update — Phase 02: `/manage/` Package Installer Guards & Docs/Schema Sync (`2026-12-03`)
+- **Scope Lock (`manage/app.js`, `manage/schema/db-page-configs.schema.md`, `manage/docs/{01,04,06}*.md`, & Governance Docs Only — Zero `src/*`, `scripts/*`, `server.ts`, or `functions/*` Changes):**
+  - **Findings Resolved (`2` runtime + `2` doc parity):** `MP-02`, `MP-03`, `MP-04` (doc), `MP-05` (docs) (`2 / 2` phases complete; all `5 / 5` findings `MP-01`–`MP-05` resolved).
+  - **Updated:**
+    - `manage/app.js`: Enforced required `Page.tsx` existence in `parseManifestsFromSessionFiles()` and `installPageEntries()`, added safe `JSON.parse()` `try/catch` handling on page import, and added duplicate `(group, folderName)` collision rejection in `installPageEntries()` and `regenerateCodegenFiles()` (`seenFolders`).
+    - `manage/schema/db-page-configs.schema.md`: Synced `resolvePageGroup(pageId)` contract with `INSTALLED_ENTRY_PAGE_IDS` & `PAGE_MANIFESTS[pageId]?.group === 'entry'`.
+    - `manage/docs/{01-PAGES-ARCHITECTURE,04-ASSETS-CONFIG-AND-VALIDATION,06-TROUBLESHOOTING-AND-FAQ}.md`: Standardized CLI command references to `npm run pages:sync` (noting `npm run sync:pages` as alias) and updated directory/collision checklist items.
+  - **Verified:** `node --check manage/app.js` OK, `npm run pages:sync` OK, `npm test` (`70/70` passing), `npm run lint` (`0` errors), and `npm run cf:build` (`532ms` + Cloudflare Worker compiled cleanly).
+
+## 1. Manage Full Parity Update — Phase 01: Core Manifest Schema Validator, Dynamic DB `page_group` & Renderer Prop Parity (`2026-12-03`)
+- **Scope Lock (`src/core/pageManifest.ts`, `src/core/db/sqlStateStore.ts`, `src/runner/entryRouting.tsx`, `src/trgCore/TrgPageRenderer.tsx`, `src/core/pageManifest.test.ts`, `src/components/pageConfig.test.ts`, `src/core/db/sqlStateStore.test.ts`, & Governance Docs Only — Zero `/manage/*`, `src/pages/*`, `server.ts`, or `functions/*` Changes):**
+  - **Findings Resolved (`3` code-side):** `MP-01`, `MP-04` (code), `MP-05` (code) (`1 / 2` phases complete).
+  - **Updated:**
+    - `src/core/pageManifest.ts`: Added `VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/`, untrimmed `VALID_PAGE_ID_RE` check on `pageId` and `routeIds`, non-empty `routeIds.length > 0` check, duplicate `routeId` rejection inside `validatePageManifest()`, and `raw.config.pageId === raw.pageId` parity enforcement.
+    - `src/core/db/sqlStateStore.ts`: Imported `INSTALLED_ENTRY_PAGE_IDS` and `PAGE_MANIFESTS` from `src/generated/pages.manifest.gen.ts` and updated `VALID_ENTRY_PAGE_ID_SET` / `resolvePageGroup(pageId)` so dynamically installed `entry` pages persist in `page_configs` with `page_group = 'entry'`.
+    - `src/runner/entryRouting.tsx` & `src/trgCore/TrgPageRenderer.tsx`: Widened `pagesConfig` prop types from narrow `Pick<AppPagesConfig, ...>` to `Partial<AppPagesConfig>`.
+    - `src/core/pageManifest.test.ts`, `src/components/pageConfig.test.ts`, & `src/core/db/sqlStateStore.test.ts`: Added unit & SQL persistence tests for `MP-01` and `MP-04` (`70/70` tests passing).
+
 ## 1. Production Bugfix Update — Phase 04: Demo-Only Feature Labeling, Docs Sync & `Baseline 12` Freeze (`2026-12-04`)
 - **Scope Lock (`src/components/entryPages/ChatsPage/**`, `src/pages/entry/InstagramEntryPage/Page.tsx`, `README.md`, `notes/**`, `project/changelog/phase-and-update-logs.md` — Zero Backend, DB, or Routing Logic Changes):**
   - **Findings Resolved:** `DEMO-01`–`DEMO-05`, `BUG-10` (`4 / 4` phases complete).

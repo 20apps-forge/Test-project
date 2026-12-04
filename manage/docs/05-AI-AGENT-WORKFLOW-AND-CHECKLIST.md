@@ -19,9 +19,9 @@
 3. **Create Package Files:**
    - `src/pages/<group>/<FolderName>/page.manifest.json`
    - `src/pages/<group>/<FolderName>/Page.tsx` (with **both** named export and `export default`)
-4. **Wire Routing & Config (If User-Selectable):**
-   - For `entry` providers: update `ENTRY_PAGE_IDS` / `ProviderEntryPageId` / `pages` in `src/App.Config.ts` and `src/runner/entryRouting.tsx`.
-   - For `trg` pages: update `TRG_PAGE_IDS` / `TrgPageId` in `src/App.Config.ts`, `TRG_PAGE_REGISTRY` in `src/trgCore/trgRouting.ts`, and `src/trgCore/TrgPageRenderer.tsx`.
+4. **Dynamic Wiring & Optional `App.Config.ts` Overrides:**
+   - Running `npm run pages:sync` automatically wires new `entry` and `trg` pages into `ENTRY_PAGE_COMPONENTS` / `TRG_PAGE_COMPONENTS`, `ENTRY_PAGE_REGISTRY` / `TRG_PAGE_REGISTRY` / `TRG_PAGE_LIST`, `DEFAULT_PAGES_CONFIG`, `GLOBAL_APP_CONFIG.pages`, `VALID_PROVIDER_ENTRY_IDS` / `VALID_TRG_ROUTE_IDS`, and DB `page_configs` (`resolvePageGroup`).
+   - Only edit `src/App.Config.ts` if you need to change default `routing.activeEntryPageId` / `routing.activeTrgPageId`, add `routing.triggerTargetMap` mappings, or export new static TypeScript constants.
 5. **Run Codegen & Verification:**
    ```bash
    npm run pages:sync

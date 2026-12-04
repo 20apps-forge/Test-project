@@ -1,10 +1,7 @@
 import { TRG_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
 import { AppPagesConfig } from '../App.Config';
 import { ChatItem } from '../data/mockChats';
-import {
-  SUPPORT_TRG_PAGE_ID,
-  WINDOWS_LIGHT_TRG_PAGE_ID,
-} from '../trgpages';
+import { SUPPORT_TRG_PAGE_ID } from '../trgpages';
 import { resolveTargetPage, TrgPageId } from './trgRouting';
 
 export interface TrgPageRendererProps {
@@ -12,10 +9,7 @@ export interface TrgPageRendererProps {
   fallbackTrgPageId?: TrgPageId;
   activeChat: ChatItem | null;
   entryProviderLabel: string;
-  pagesConfig?: Pick<
-    AppPagesConfig,
-    typeof SUPPORT_TRG_PAGE_ID | typeof WINDOWS_LIGHT_TRG_PAGE_ID
-  >;
+  pagesConfig?: Partial<AppPagesConfig>;
   onSelectTrgPage: (id: TrgPageId) => void;
   onSubmitTicket: (
     title: string,

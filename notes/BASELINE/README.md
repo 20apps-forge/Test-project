@@ -12,9 +12,14 @@ Stores immutable reference snapshots of verified project baselines:
 - `07_PAGE_CONFIG_VERIFIED_BASELINE_FREEZE.md`: Prior `PAGE-CONFIG-UPDATE` baseline (`2026-12-03T08:10:00-08:00`, preserved for audit history; superseded by `08_*`).
 - `08_DATABASE_VERIFIED_BASELINE_FREEZE.md`: Prior post-`DATABASE-UPDATE` (`Option-01 db0`, `4/4` phases complete) baseline (`2026-12-03T10:52:00-08:00`, preserved for audit history; superseded by `09_*`).
 - `09_PRE_PRODUCTION_AUDIT_BASELINE_FREEZE.md`: Prior pre-`PRODUCTION-READY-UPDATE` baseline (`2026-12-03T12:48:00-08:00`, preserved for audit history; superseded by `10_*`).
-- `10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-03T13:58:00-08:00`) locking the completed `PRODUCTION-READY-UPDATE` (`Phase 01–06`, `18/18` findings `F-01`–`F-18` resolved, `65/65` tests passing across `13` suites).
+- `10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-03T13:58:00-08:00`, superseded by `11_*`–`19_*`).
+- `18_PRODUCTION_READY_BASELINE_FREEZE.md`: Prior post-`MANAGE-DOCS-PARITY-UPDATE` baseline (`2026-12-04T07:11:41+06:00`, superseded by `19_*`).
+- `19_PRE_MANAGE_FULL_PARITY_BASELINE_FREEZE.md`: Prior pre-`MANAGE-FULL-PARITY-UPDATE` baseline (`2026-12-03T17:38:00-08:00`, superseded by `20_*`).
+- `20_MANAGE_FULL_PARITY_VERIFIED_BASELINE_FREEZE.md`: Prior post-`MANAGE-FULL-PARITY-UPDATE` baseline (`2026-12-03T17:53:00-08:00`, superseded by `21_*`).
+- `21_PRE_AUDIT_018_HARDENING_BASELINE_FREEZE.md`: Prior pre-`POST-AUDIT-018-HARDENING-UPDATE` baseline (`2026-12-03T18:07:00-08:00`, superseded by `22_*`).
+- `22_POST_AUDIT_018_HARDENING_VERIFIED_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-03T18:29:00-08:00`) freezing the live-verified post-`POST-AUDIT-018-HARDENING-UPDATE` (`3/3` phases, all `AUDIT-01`–`AUDIT-06` resolved) repository (`73/73` app tests + `7/7` `/manage/` tests, `0` lint errors, `0` broken links, clean Vite + Cloudflare Worker builds, `0` `/manage/` leaks).
 
 ## When To Use This Folder
-- Read `10_PRODUCTION_READY_VERIFIED_BASELINE_FREEZE.md` **first** before planning or starting any future update or bugfix.
+- Read `22_POST_AUDIT_018_HARDENING_VERIFIED_BASELINE_FREEZE.md` **first** before planning any future updates or audits.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
-- Do **not** overwrite existing freeze snapshots when adding new features; log new changes in `../003-PHASE-COMPLETION-LOG.md` and `../PRODUCTION-READY-UPDATE/003-PHASE-COMPLETION-LOG.md`.
+- Do **not** overwrite existing freeze snapshots when adding new features; log new changes in `../003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

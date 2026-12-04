@@ -132,6 +132,16 @@ test('sqlStateStore persists App.Config pages, messages, and tasks across engine
       'Open Saved Desk'
     );
 
+    const pageGroupRows = await db2.sql`SELECT page_id, page_group FROM page_configs ORDER BY page_id ASC`;
+    const groupMap = Object.fromEntries(
+      (pageGroupRows.rows ?? []).map((r) => [String(r.page_id), String(r.page_group)])
+    );
+    assert.equal(groupMap[ENTRY_PAGE_IDS.chats], 'entry');
+    assert.equal(groupMap[ENTRY_PAGE_IDS.instagram], 'entry');
+    assert.equal(groupMap[ENTRY_PAGE_IDS.workspace], 'entry');
+    assert.equal(groupMap[TRG_PAGE_IDS.support], 'trg');
+    assert.equal(groupMap[TRG_PAGE_IDS.windowsLight], 'trg');
+
     const chatsRes = await engine2.handleRequest(
       new Request('http://localhost/api/chats')
     );
@@ -264,7 +274,7 @@ test('sqlStateStore handles corrupt JSON rows, future page_configs rows, unsuppo
     await db.dispose();
   }
 
-  // Verify load() returns null, ping() returns false, and save() rejects when underlying DB fails
+  // Verify ping() returns false, while load() and save() reject when underlying DB fails
   const brokenDb = {
     connector: 'node-sqlite' as const,
     dialect: 'sqlite' as const,
@@ -297,7 +307,7 @@ test('sqlStateStore handles corrupt JSON rows, future page_configs rows, unsuppo
     brokenDb as unknown as Parameters<typeof createSqlStateStore>[0]
   );
   assert.equal(await brokenStore.ping?.(), false);
-  assert.equal(await brokenStore.load(), null);
+  await assert.rejects(brokenStore.load(), /DB down/);
   await assert.rejects(
     brokenStore.save({
       appConfig: (await import('../../App.Config')).GLOBAL_APP_CONFIG,
@@ -387,6 +397,68 @@ test('apiEngine caches read hydration across GETs and returns 503 on storage out
     new Request('http://localhost/api/health', { method: 'HEAD' })
   );
   assert.equal(unhealthyHead.status, 503);
+});
+
+test('apiEngine retries persistence hydration automatically after a transient initial load outage', async () => {
+  let failRead = true;
+  let loadAttempts = 0;
+
+  const flakyPersistence = {
+    async ping() {
+      return !failRead;
+    },
+    async load() {
+      loadAttempts += 1;
+      if (failRead) {
+        throw new Error('Transient DB startup outage');
+      }
+      return {
+        tasks: [
+          {
+            id: 77,
+            title: 'Recovered Persisted Task',
+            status: 'in_progress' as const,
+            priority: 'high' as const,
+          },
+        ],
+      };
+    },
+    async save() {
+      // no-op
+    },
+  };
+
+  const engine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'sqlite',
+    persistence: flakyPersistence,
+  });
+
+  // First GET during transient outage falls back gracefully to seeded defaults
+  const firstRes = await engine.handleRequest(
+    new Request('http://localhost/api/workspace/tasks')
+  );
+  assert.equal(firstRes.status, 200);
+  const firstBody = (await firstRes.json()) as { tasks: Array<{ id: number }> };
+  assert.ok(!firstBody.tasks.some((t) => t.id === 77));
+  assert.equal(loadAttempts, 1);
+
+  // Storage recovers -> next GET retries load() and hydrates real persisted task
+  failRead = false;
+  const secondRes = await engine.handleRequest(
+    new Request('http://localhost/api/workspace/tasks')
+  );
+  assert.equal(secondRes.status, 200);
+  const secondBody = (await secondRes.json()) as {
+    tasks: Array<{ id: number; title: string }>;
+  };
+  assert.equal(secondBody.tasks.length, 1);
+  assert.equal(secondBody.tasks[0]?.title, 'Recovered Persisted Task');
+  assert.equal(loadAttempts, 2);
+
+  // Subsequent GETs remain cached once hydration succeeded
+  await engine.handleRequest(new Request('http://localhost/api/workspace/tasks'));
+  assert.equal(loadAttempts, 2);
 });
 
 test('createPgPoolConnector (pg.Pool) and createNodeNeonHttpConnector (neon HTTP) execute $1..$n SQL and transactions', async () => {

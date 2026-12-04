@@ -1,0 +1,581 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import vm from 'node:vm';
+
+interface MockClassList {
+  add: (cls: string) => void;
+  remove: (cls: string) => void;
+  toggle: (cls: string, force?: boolean) => void;
+  contains: (cls: string) => boolean;
+}
+
+interface MockElement {
+  id: string;
+  tagName: string;
+  className: string;
+  textContent: string;
+  innerHTML: string;
+  value: string;
+  src: string;
+  href: string;
+  download: string;
+  scrollTop: number;
+  scrollHeight: number;
+  style: Record<string, string>;
+  dataset: Record<string, string>;
+  children: MockElement[];
+  listeners: Record<string, Array<(e: unknown) => unknown>>;
+  classList: MockClassList;
+  appendChild: (child: MockElement) => MockElement;
+  remove: () => void;
+  addEventListener: (type: string, fn: (e: unknown) => unknown) => void;
+  click: () => void;
+  focus: () => void;
+}
+
+function createMockElement(id = '', tagName = 'div'): MockElement {
+  const classes = new Set<string>();
+  const el: MockElement = {
+    id,
+    tagName,
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    src: '',
+    href: '',
+    download: '',
+    scrollTop: 0,
+    scrollHeight: 0,
+    style: {},
+    dataset: {},
+    children: [],
+    listeners: {},
+    classList: {
+      add: (c) => {
+        classes.add(c);
+      },
+      remove: (c) => {
+        classes.delete(c);
+      },
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (classes.has(c)) classes.delete(c);
+          else classes.add(c);
+        } else if (force) {
+          classes.add(c);
+        } else {
+          classes.delete(c);
+        }
+      },
+      contains: (c) => classes.has(c),
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    remove() {
+      // no-op in sandbox
+    },
+    addEventListener(type, fn) {
+      if (!this.listeners[type]) this.listeners[type] = [];
+      this.listeners[type].push(fn);
+    },
+    click() {
+      // tracked via wrapper when needed
+    },
+    focus() {
+      // no-op
+    },
+  };
+  return el;
+}
+
+interface ManageSandbox {
+  ctx: Record<string, unknown>;
+  elements: Map<string, MockElement>;
+  toasts: Array<{ type: string; html: string }>;
+  logs: Array<{ type: string; html: string }>;
+  downloads: Array<{ download: string; entries: Array<[string, unknown]> }>;
+  run: <T = unknown>(code: string) => T;
+}
+
+function createManageSandbox(pathname = '/manage/'): ManageSandbox {
+  const elements = new Map<string, MockElement>();
+  const toasts: Array<{ type: string; html: string }> = [];
+  const logs: Array<{ type: string; html: string }> = [];
+  const downloads: Array<{ download: string; entries: Array<[string, unknown]> }> = [];
+  let lastWrittenEntries: Array<[string, unknown]> = [];
+
+  const getEl = (id: string): MockElement => {
+    let el = elements.get(id);
+    if (!el) {
+      el = createMockElement(id);
+      if (id === 'toastContainer') {
+        el.appendChild = (child: MockElement) => {
+          toasts.push({
+            type: child.className.replace(/^toast\s+/, ''),
+            html: child.innerHTML,
+          });
+          el!.children.push(child);
+          return child;
+        };
+      }
+      if (id === 'logsPanel') {
+        el.appendChild = (child: MockElement) => {
+          logs.push({
+            type: child.className.replace(/^log-line\s+/, ''),
+            html: child.innerHTML,
+          });
+          el!.children.push(child);
+          return child;
+        };
+      }
+      elements.set(id, el);
+    }
+    return el;
+  };
+
+  const mockDocument = {
+    getElementById: (id: string) => getEl(id),
+    querySelectorAll: () => [],
+    createElement: (tag: string) => {
+      const el = createMockElement('', tag);
+      if (tag === 'a') {
+        el.click = () => {
+          downloads.push({ download: el.download, entries: lastWrittenEntries });
+        };
+      }
+      return el;
+    },
+  };
+
+  const zipSource = fs.readFileSync(path.resolve(process.cwd(), 'manage/zip.js'), 'utf8');
+  const appSource = fs.readFileSync(path.resolve(process.cwd(), 'manage/app.js'), 'utf8');
+
+  const sandboxUrl = Object.assign(
+    function SandboxURL(input: string, base?: string) {
+      return new URL(input, base);
+    },
+    {
+      createObjectURL: () => 'blob:mock-export',
+      revokeObjectURL: () => undefined,
+    },
+  );
+
+  const ctx: Record<string, unknown> = {
+    console,
+    document: mockDocument,
+    URL: sandboxUrl,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    DataView,
+    ArrayBuffer,
+    Blob,
+    Map,
+    Set,
+    Date,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    Promise,
+    setTimeout: () => 0,
+    clearTimeout: () => undefined,
+    fetch: () => Promise.reject(new Error('offline')),
+    location: { pathname },
+  };
+  ctx.window = ctx;
+
+  vm.createContext(ctx);
+  vm.runInContext(zipSource, ctx, { filename: 'manage/zip.js' });
+
+  const realZip = ctx.PageManagerZip as {
+    writeZip: (entries: Array<[string, unknown]>) => Blob;
+    readZip: (buf: ArrayBuffer) => Promise<Map<string, Uint8Array>>;
+    decodeUtf8: (bytes: Uint8Array) => string;
+  };
+  ctx.PageManagerZip = {
+    ...realZip,
+    writeZip(entries: Array<[string, unknown]>) {
+      lastWrittenEntries = entries;
+      return realZip.writeZip(entries);
+    },
+  };
+
+  vm.runInContext(appSource, ctx, { filename: 'manage/app.js' });
+
+  return {
+    ctx,
+    elements,
+    toasts,
+    logs,
+    downloads,
+    run: <T = unknown>(code: string) => vm.runInContext(code, ctx) as T,
+  };
+}
+
+function buildValidManifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const pageId = typeof overrides.pageId === 'string' ? overrides.pageId : 'sample-entry';
+  return {
+    schemaVersion: 1,
+    pageId,
+    group: 'entry',
+    folderName: 'SampleEntry',
+    routeIds: [pageId],
+    meta: {
+      title: 'Sample Entry',
+      label: 'Sample',
+      description: 'Valid sample entry manifest.',
+      providerName: 'Sample Provider',
+      category: 'Test',
+      responseEta: 'Under 5 min',
+    },
+    assets: {
+      photos: { hero: 'assets/photos/hero.png' },
+      videos: {},
+      audio: {},
+    },
+    config: {
+      pageId,
+      brandTitle: 'Sample Brand',
+      ctaLabel: 'Continue',
+    },
+    ...overrides,
+  };
+}
+
+describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => {
+  it('validates all real repository page manifests against validateManifestObject', () => {
+    const sb = createManageSandbox();
+    const validate = sb.ctx.validateManifestObject as (m: unknown) => string | null;
+
+    const groups = ['entry', 'trg'] as const;
+    let checked = 0;
+    for (const group of groups) {
+      const groupDir = path.resolve(process.cwd(), 'src/pages', group);
+      for (const entry of fs.readdirSync(groupDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const manifestPath = path.join(groupDir, entry.name, 'page.manifest.json');
+        const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        assert.equal(validate(parsed), null, `Expected real manifest ${manifestPath} to be valid`);
+        checked++;
+      }
+    }
+    assert.ok(checked >= 5, `Expected at least 5 real manifests, checked ${checked}`);
+  });
+
+  it('enforces strict page.manifest.schema.json parity in validateManifestObject (AUDIT-01)', () => {
+    const sb = createManageSandbox();
+    const validate = sb.ctx.validateManifestObject as (m: unknown) => string | null;
+
+    assert.equal(validate(buildValidManifest()), null);
+
+    // Unknown root, meta, and assets properties
+    assert.match(
+      String(validate(buildValidManifest({ extraRoot: true }))),
+      /Unknown manifest property "extraRoot"/,
+    );
+    assert.match(
+      String(
+        validate(
+          buildValidManifest({
+            meta: {
+              title: 'Sample',
+              label: 'Sample',
+              description: 'Desc',
+              unknownMeta: 'bad',
+            },
+          }),
+        ),
+      ),
+      /Unknown manifest meta property "unknownMeta"/,
+    );
+    assert.match(
+      String(
+        validate(
+          buildValidManifest({
+            assets: { photos: {}, videos: {}, audio: {}, fonts: {} },
+          }),
+        ),
+      ),
+      /Unknown manifest assets property "fonts"/,
+    );
+
+    // Whitespace-padded pageId & routeIds
+    assert.match(
+      String(
+        validate(
+          buildValidManifest({
+            pageId: ' sample-entry ',
+            config: { pageId: ' sample-entry ' },
+          }),
+        ),
+      ),
+      /Invalid pageId/,
+    );
+    assert.match(
+      String(validate(buildValidManifest({ routeIds: [' sample-entry '] }))),
+      /routeIds must be a non-empty array of valid route slugs/,
+    );
+
+    // Duplicate routeIds inside a single manifest
+    assert.match(
+      String(validate(buildValidManifest({ routeIds: ['dup-route', 'dup-route'] }))),
+      /Duplicate routeId "dup-route" inside manifest/,
+    );
+
+    // Path traversal folderName rejected; valid folderName accepted
+    for (const badFolder of ['../../evil', '../escape', 'a/b', ' space', '-leading']) {
+      assert.match(
+        String(validate(buildValidManifest({ folderName: badFolder }))),
+        /Invalid folderName/,
+        `Expected folderName "${badFolder}" to be rejected`,
+      );
+    }
+    assert.equal(validate(buildValidManifest({ folderName: 'Valid_Folder-2' })), null);
+
+    // Optional meta fields must be non-empty strings when provided
+    assert.match(
+      String(
+        validate(
+          buildValidManifest({
+            meta: { title: 'A', label: 'B', description: 'C', category: '   ' },
+          }),
+        ),
+      ),
+      /meta\.category must be a non-empty string/,
+    );
+    assert.match(
+      String(
+        validate(
+          buildValidManifest({
+            meta: { title: 'A', label: 'B', description: 'C', responseEta: 42 },
+          }),
+        ),
+      ),
+      /meta\.responseEta must be a non-empty string/,
+    );
+
+    // Prototype-pollution keys nested inside config (real JSON.parse payload)
+    const protoManifest = JSON.parse(
+      JSON.stringify(buildValidManifest()).replace(
+        '"ctaLabel":"Continue"',
+        '"nested":{"__proto__":{"polluted":true}}',
+      ),
+    );
+    assert.match(
+      String(validate(protoManifest)),
+      /config contains forbidden prototype key/,
+    );
+
+    const ctorManifest = buildValidManifest({
+      config: {
+        pageId: 'sample-entry',
+        items: [{ constructor: { prototype: {} } }],
+      },
+    });
+    assert.match(
+      String(validate(ctorManifest)),
+      /config contains forbidden prototype key/,
+    );
+  });
+
+  it('sanitizes relative paths and blocks traversal/null-byte sequences (AUDIT-03)', () => {
+    const sb = createManageSandbox();
+    const normalize = sb.ctx.normalizeSafeRelativePath as (p: unknown) => string | null;
+
+    assert.equal(normalize('src\\pages\\entry\\Meta\\Page.tsx'), 'src/pages/entry/Meta/Page.tsx');
+    assert.equal(normalize('///src/App.tsx'), 'src/App.tsx');
+    assert.equal(normalize('page.manifest.json'), 'page.manifest.json');
+
+    for (const unsafe of [
+      '',
+      '/',
+      '../evil.ts',
+      'src/../../etc/passwd',
+      './Page.tsx',
+      'src/./Page.tsx',
+      'src//Page.tsx',
+      'src/pages/Page.tsx\0.png',
+      'src/pages/..',
+      null,
+      123,
+    ]) {
+      assert.equal(normalize(unsafe), null, `Expected unsafe path ${JSON.stringify(unsafe)} to return null`);
+    }
+  });
+
+  it('returns boolean status from regenerateCodegenFiles and gates manual regenerate + export (AUDIT-03)', () => {
+    const sb = createManageSandbox();
+    const m1 = buildValidManifest({ pageId: 'alpha', folderName: 'Alpha', routeIds: ['alpha'] });
+    const m2 = buildValidManifest({ pageId: 'beta', folderName: 'Beta', routeIds: ['alpha'] }); // duplicate routeId
+
+    sb.ctx.__m1 = m1;
+    sb.ctx.__m2 = m2;
+    sb.run(`
+      session.files.set('src/pages/entry/Alpha/page.manifest.json', JSON.stringify(__m1));
+      session.files.set('src/pages/entry/Alpha/Page.tsx', 'export default function Alpha() { return null; }');
+      session.files.set('manage/secret.js', 'should-be-excluded');
+      session.manifests = [__m1];
+    `);
+
+    sb.toasts.length = 0;
+    sb.run('window.handleManualRegenerate()');
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
+    assert.equal(sb.toasts.some((t) => t.type === 'error'), false);
+
+    // Export succeeds and excludes manage/
+    sb.downloads.length = 0;
+    sb.run('window.exportCleanZip()');
+    assert.equal(sb.downloads.length, 1);
+    assert.equal(
+      sb.downloads[0].entries.some(([rel]) => rel.startsWith('manage/')),
+      false,
+      'manage/ must be excluded from exported ZIP',
+    );
+
+    // Introduce duplicate routeId collision -> regenerateCodegenFiles() returns false, no success toast, export aborted
+    sb.toasts.length = 0;
+    sb.downloads.length = 0;
+    sb.run('session.manifests = [__m1, __m2];');
+    assert.equal(sb.run<boolean>('regenerateCodegenFiles()'), false);
+
+    sb.toasts.length = 0;
+    sb.run('window.handleManualRegenerate()');
+    assert.equal(sb.toasts.some((t) => t.type === 'error'), true);
+    assert.equal(
+      sb.toasts.some((t) => t.type === 'success'),
+      false,
+      'Must NOT emit false success toast when codegen fails',
+    );
+
+    sb.run('window.exportCleanZip()');
+    assert.equal(sb.downloads.length, 0, 'exportCleanZip must abort when codegen fails');
+  });
+
+  it('rejects unsafe paths in installPageEntries and rolls back if codegen fails (AUDIT-03)', async () => {
+    const sb = createManageSandbox();
+    const validManifest = buildValidManifest({
+      pageId: 'gamma-page',
+      folderName: 'GammaPage',
+      routeIds: ['gamma-route'],
+    });
+    const installPageEntries = sb.ctx.installPageEntries as (m: Map<string, unknown>) => Promise<void>;
+
+    // 1. Unsafe traversal path rejected before mutating session.files
+    sb.toasts.length = 0;
+    const evilMap = new Map<string, unknown>([
+      ['page.manifest.json', JSON.stringify(validManifest)],
+      ['Page.tsx', 'export default function Gamma() { return null; }'],
+      ['../../outside.ts', 'evil'],
+    ]);
+    await installPageEntries(evilMap);
+    assert.equal(sb.run<number>('session.files.size'), 0);
+    assert.equal(sb.toasts.some((t) => t.type === 'error' && t.html.includes('Unsafe path rejected')), true);
+
+    // 2. Valid package installs cleanly
+    sb.toasts.length = 0;
+    const goodMap = new Map<string, unknown>([
+      ['GammaPage/page.manifest.json', JSON.stringify(validManifest)],
+      ['GammaPage/Page.tsx', 'export default function Gamma() { return null; }'],
+    ]);
+    await installPageEntries(goodMap);
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/GammaPage/page.manifest.json')"), true);
+    assert.equal(sb.run<boolean>("session.files.has('src/generated/pages.manifest.gen.ts')"), true);
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
+
+    // 3. Rollback when regenerateCodegenFiles() returns false during installPageEntries
+    const deltaManifest = buildValidManifest({
+      pageId: 'delta-page',
+      folderName: 'DeltaPage',
+      routeIds: ['delta-route'],
+    });
+    sb.toasts.length = 0;
+    const prevAddedLen = sb.run<number>('session.added.length');
+    sb.run(`
+      const __origRegen = regenerateCodegenFiles;
+      regenerateCodegenFiles = () => {
+        showToast('error', 'Simulated codegen abort');
+        return false;
+      };
+      globalThis.__restoreRegen = () => { regenerateCodegenFiles = __origRegen; };
+    `);
+    const deltaMap = new Map<string, unknown>([
+      ['DeltaPage/page.manifest.json', JSON.stringify(deltaManifest)],
+      ['DeltaPage/Page.tsx', 'export default function Delta() { return null; }'],
+    ]);
+    await installPageEntries(deltaMap);
+    sb.run('globalThis.__restoreRegen()');
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/DeltaPage/page.manifest.json')"), false);
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/DeltaPage/Page.tsx')"), false);
+    assert.equal(sb.run<number>('session.added.length'), prevAddedLen);
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), false);
+  });
+
+  it('validates preview iframe URLs and blocks javascript:/data:/protocol-relative URLs (AUDIT-03)', () => {
+    const sb = createManageSandbox();
+    const input = sb.elements.get('previewUrlInput')!;
+    const frame = sb.elements.get('previewFrame')!;
+    const loadPreview = sb.ctx.loadPreviewFrame as () => void;
+
+    input.value = '/workspace';
+    loadPreview();
+    assert.equal(frame.src, '/workspace');
+
+    input.value = 'https://example.pages.dev/demo';
+    loadPreview();
+    assert.equal(frame.src, 'https://example.pages.dev/demo');
+
+    for (const blocked of [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '//evil.example.com/phish',
+      'not-a-valid-url',
+    ]) {
+      const prevSrc: string = frame.src;
+      sb.toasts.length = 0;
+      input.value = blocked;
+      loadPreview();
+      assert.equal(frame.src, prevSrc, `Blocked URL "${blocked}" must not overwrite frame.src`);
+      assert.equal(sb.toasts.some((t) => t.type === 'error'), true);
+    }
+  });
+
+  it('catches corrupt ZIP errors in file input listeners and resets input value (AUDIT-03)', async () => {
+    const sb = createManageSandbox();
+    for (const inputId of ['projectZipInput', 'pageZipInput'] as const) {
+      const inputEl = sb.elements.get(inputId)!;
+      const listeners = inputEl.listeners.change || [];
+      assert.equal(listeners.length, 1, `Expected 1 change listener on ${inputId}`);
+
+      sb.toasts.length = 0;
+      const fakeEvent = {
+        target: {
+          value: 'C:\\fakepath\\corrupt.zip',
+          files: [
+            {
+              name: 'corrupt.zip',
+              arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+            },
+          ],
+        },
+      };
+
+      await listeners[0](fakeEvent);
+      assert.equal(fakeEvent.target.value, '', `${inputId} must reset target.value in finally`);
+      assert.equal(
+        sb.toasts.some((t) => t.type === 'error'),
+        true,
+        `${inputId} must display an error toast when ZIP parsing fails`,
+      );
+    }
+  });
+});

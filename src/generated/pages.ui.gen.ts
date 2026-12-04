@@ -9,12 +9,12 @@ import TrgPage_0 from '../pages/trg/SupportPage/Page';
 import TrgPage_1 from '../pages/trg/windowsLight/Page';
 
 export const ENTRY_PAGE_COMPONENTS: Record<string, ComponentType<any>> = {
-  'facebook-messenger': EntryPage_0,
-  'instagram-direct': EntryPage_1,
-  'workspace-control': EntryPage_2,
+  "facebook-messenger": EntryPage_0,
+  "instagram-direct": EntryPage_1,
+  "workspace-control": EntryPage_2,
 };
 
 export const TRG_PAGE_COMPONENTS: Record<string, ComponentType<any>> = {
-  'support-center': TrgPage_0,
-  'windows-light-page': TrgPage_1,
+  "support-center": TrgPage_0,
+  "windows-light-page": TrgPage_1,
 };

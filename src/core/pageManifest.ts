@@ -230,6 +230,58 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   return true;
 }
 
+const VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+
+const ALLOWED_MANIFEST_ROOT_KEYS = new Set([
+  'schemaVersion',
+  'pageId',
+  'group',
+  'folderName',
+  'routeIds',
+  'meta',
+  'assets',
+  'config',
+]);
+
+const ALLOWED_MANIFEST_META_KEYS = new Set([
+  'title',
+  'label',
+  'description',
+  'providerName',
+  'category',
+  'responseEta',
+]);
+
+const OPTIONAL_MANIFEST_META_STRINGS = [
+  'providerName',
+  'category',
+  'responseEta',
+] as const;
+
+const ALLOWED_MANIFEST_ASSETS_KEYS = new Set(['photos', 'videos', 'audio']);
+
+function findUnknownKey(
+  obj: Record<string, unknown>,
+  allowed: ReadonlySet<string>
+): string | null {
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return key;
+  }
+  return null;
+}
+
+function hasForbiddenKeyDeep(value: unknown, depth = 0): boolean {
+  if (depth > 32 || value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasForbiddenKeyDeep(item, depth + 1));
+  }
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (FORBIDDEN_KEYS.has(k)) return true;
+    if (hasForbiddenKeyDeep(v, depth + 1)) return true;
+  }
+  return false;
+}
+
 /**
  * Validates a raw `page.manifest.json` object before codegen or `/manage/` install.
  */
@@ -237,10 +289,17 @@ export function validatePageManifest(raw: unknown): ManifestValidationResult {
   if (!isPlainJsonObject(raw)) {
     return { ok: false, error: 'Manifest must be a JSON object.' };
   }
+  const unknownRootKey = findUnknownKey(raw, ALLOWED_MANIFEST_ROOT_KEYS);
+  if (unknownRootKey) {
+    return {
+      ok: false,
+      error: `Unknown manifest property "${unknownRootKey}".`,
+    };
+  }
   if (raw.schemaVersion !== 1) {
     return { ok: false, error: 'Manifest schemaVersion must be 1.' };
   }
-  if (typeof raw.pageId !== 'string' || !VALID_PAGE_ID_RE.test(raw.pageId.trim())) {
+  if (typeof raw.pageId !== 'string' || !VALID_PAGE_ID_RE.test(raw.pageId)) {
     return {
       ok: false,
       error: 'Manifest pageId must be an alphanumeric/hyphen slug.',
@@ -249,20 +308,45 @@ export function validatePageManifest(raw: unknown): ManifestValidationResult {
   if (raw.group !== 'entry' && raw.group !== 'trg') {
     return { ok: false, error: 'Manifest group must be "entry" or "trg".' };
   }
-  if (typeof raw.folderName !== 'string' || !raw.folderName.trim()) {
-    return { ok: false, error: 'Manifest folderName must be a non-empty string.' };
-  }
   if (
-    !Array.isArray(raw.routeIds) ||
-    raw.routeIds.some((r) => typeof r !== 'string' || !VALID_PAGE_ID_RE.test(r.trim()))
+    typeof raw.folderName !== 'string' ||
+    !VALID_FOLDER_NAME_RE.test(raw.folderName)
   ) {
     return {
       ok: false,
-      error: 'Manifest routeIds must be an array of valid route slugs.',
+      error:
+        'Manifest folderName must be a non-empty alphanumeric/hyphen/underscore folder name.',
     };
+  }
+  if (
+    !Array.isArray(raw.routeIds) ||
+    raw.routeIds.length === 0 ||
+    raw.routeIds.some((r) => typeof r !== 'string' || !VALID_PAGE_ID_RE.test(r))
+  ) {
+    return {
+      ok: false,
+      error: 'Manifest routeIds must be a non-empty array of valid route slugs.',
+    };
+  }
+  const seenRouteIds = new Set<string>();
+  for (const r of raw.routeIds) {
+    if (seenRouteIds.has(r)) {
+      return {
+        ok: false,
+        error: `Duplicate routeId "${r}" inside manifest.`,
+      };
+    }
+    seenRouteIds.add(r);
   }
   if (!isPlainJsonObject(raw.meta)) {
     return { ok: false, error: 'Manifest meta must be an object.' };
+  }
+  const unknownMetaKey = findUnknownKey(raw.meta, ALLOWED_MANIFEST_META_KEYS);
+  if (unknownMetaKey) {
+    return {
+      ok: false,
+      error: `Unknown manifest meta property "${unknownMetaKey}".`,
+    };
   }
   const { title, label, description } = raw.meta;
   if (
@@ -278,8 +362,24 @@ export function validatePageManifest(raw: unknown): ManifestValidationResult {
       error: 'Manifest meta.title, meta.label, and meta.description must be non-empty strings.',
     };
   }
+  for (const optKey of OPTIONAL_MANIFEST_META_STRINGS) {
+    const optVal = raw.meta[optKey];
+    if (optVal !== undefined && (typeof optVal !== 'string' || !optVal.trim())) {
+      return {
+        ok: false,
+        error: `Manifest meta.${optKey} must be a non-empty string when provided.`,
+      };
+    }
+  }
   if (!isPlainJsonObject(raw.assets)) {
     return { ok: false, error: 'Manifest assets must be an object.' };
+  }
+  const unknownAssetsKey = findUnknownKey(raw.assets, ALLOWED_MANIFEST_ASSETS_KEYS);
+  if (unknownAssetsKey) {
+    return {
+      ok: false,
+      error: `Unknown manifest assets property "${unknownAssetsKey}".`,
+    };
   }
   if (
     !isStringRecord(raw.assets.photos) ||
@@ -293,6 +393,18 @@ export function validatePageManifest(raw: unknown): ManifestValidationResult {
   }
   if (!isPlainJsonObject(raw.config)) {
     return { ok: false, error: 'Manifest config must be a JSON object.' };
+  }
+  if (hasForbiddenKeyDeep(raw.config)) {
+    return {
+      ok: false,
+      error: 'Manifest config contains forbidden prototype key.',
+    };
+  }
+  if (raw.config.pageId !== raw.pageId) {
+    return {
+      ok: false,
+      error: 'Manifest config.pageId must match top-level pageId.',
+    };
   }
 
   return {

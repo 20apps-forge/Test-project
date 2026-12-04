@@ -38,9 +38,38 @@ export function createPagesApiHandler(
     ...engineOptions,
   });
   const memoryEnginesBySecurityKey = new Map<string, ApiEngine>();
-  const d1EnginesByBinding = new WeakMap<object, ApiEngine>();
+  const d1EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
   const neonEnginesByUrl = new Map<string, ApiEngine>();
-  const kvEnginesByBinding = new WeakMap<object, ApiEngine>();
+  const kvEnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
+
+  function buildSecurityCacheKey(opts: CreateApiEngineOptions): string {
+    return `${opts.apiAuthToken ?? ''}|${opts.requireAuthForReads ?? ''}|${opts.forceSyncOnRead ?? ''}|${opts.corsOrigin ?? ''}|${opts.rateLimitMaxMutatingPerMinute ?? ''}`;
+  }
+
+  function getOrCreateBindingEngine(
+    bindingCache: WeakMap<object, Map<string, ApiEngine>>,
+    binding: object,
+    secKey: string,
+    createEngine: () => ApiEngine
+  ): ApiEngine {
+    let bySecurity = bindingCache.get(binding);
+    if (!bySecurity) {
+      bySecurity = new Map<string, ApiEngine>();
+      bindingCache.set(binding, bySecurity);
+    }
+    let engine = bySecurity.get(secKey);
+    if (!engine) {
+      engine = createEngine();
+      if (bySecurity.size >= 8) {
+        const oldestKey = bySecurity.keys().next().value;
+        if (typeof oldestKey === 'string') {
+          bySecurity.delete(oldestKey);
+        }
+      }
+      bySecurity.set(secKey, engine);
+    }
+    return engine;
+  }
 
   function parseOptionalBool(raw: unknown): boolean | undefined {
     if (typeof raw !== 'string') return undefined;
@@ -94,6 +123,7 @@ export function createPagesApiHandler(
 
   return async (context) => {
     const resolvedOptions = resolveEnvEngineOptions(context.env);
+    const secKey = buildSecurityCacheKey(resolvedOptions);
     const hasCustomEnvSecurity = Boolean(
       resolvedOptions.apiAuthToken ||
         resolvedOptions.requireAuthForReads !== undefined ||
@@ -108,23 +138,25 @@ export function createPagesApiHandler(
 
     const d1Binding = context.env?.DB;
     if (isD1DatabaseLike(d1Binding)) {
-      let d1Engine = d1EnginesByBinding.get(d1Binding);
-      if (!d1Engine) {
-        d1Engine = createApiEngine({
-          runtimeLabel: 'cloudflare-pages-functions',
-          storageLabel: 'cloudflare-d1',
-          ...resolvedOptions,
-          persistence: createD1Persistence(d1Binding),
-        });
-        d1EnginesByBinding.set(d1Binding, d1Engine);
-      }
+      const d1Engine = getOrCreateBindingEngine(
+        d1EnginesByBinding,
+        d1Binding,
+        secKey,
+        () =>
+          createApiEngine({
+            runtimeLabel: 'cloudflare-pages-functions',
+            storageLabel: 'cloudflare-d1',
+            ...resolvedOptions,
+            persistence: createD1Persistence(d1Binding),
+          })
+      );
       return d1Engine.handleRequest(context.request);
     }
 
     const rawDatabaseUrl = context.env?.DATABASE_URL;
     if (isValidPostgresConnectionUrl(rawDatabaseUrl)) {
       const normalizedUrl = rawDatabaseUrl.trim();
-      const cacheKey = `${normalizedUrl}|${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.requireAuthForReads ?? ''}|${resolvedOptions.forceSyncOnRead ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
+      const cacheKey = `${normalizedUrl}|${secKey}`;
       let neonEngine = neonEnginesByUrl.get(cacheKey);
       if (!neonEngine) {
         try {
@@ -155,21 +187,22 @@ export function createPagesApiHandler(
 
     const kvBinding = context.env?.APP_STATE_KV;
     if (isKvNamespaceLike(kvBinding)) {
-      let kvEngine = kvEnginesByBinding.get(kvBinding);
-      if (!kvEngine) {
-        kvEngine = createApiEngine({
-          runtimeLabel: 'cloudflare-pages-functions',
-          storageLabel: 'cloudflare-kv',
-          ...resolvedOptions,
-          persistence: createKvStateStore(kvBinding),
-        });
-        kvEnginesByBinding.set(kvBinding, kvEngine);
-      }
+      const kvEngine = getOrCreateBindingEngine(
+        kvEnginesByBinding,
+        kvBinding,
+        secKey,
+        () =>
+          createApiEngine({
+            runtimeLabel: 'cloudflare-pages-functions',
+            storageLabel: 'cloudflare-kv',
+            ...resolvedOptions,
+            persistence: createKvStateStore(kvBinding),
+          })
+      );
       return kvEngine.handleRequest(context.request);
     }
 
     if (hasCustomEnvSecurity) {
-      const secKey = `${resolvedOptions.apiAuthToken ?? ''}|${resolvedOptions.requireAuthForReads ?? ''}|${resolvedOptions.forceSyncOnRead ?? ''}|${resolvedOptions.corsOrigin ?? ''}|${resolvedOptions.rateLimitMaxMutatingPerMinute ?? ''}`;
       let secEngine = memoryEnginesBySecurityKey.get(secKey);
       if (!secEngine) {
         secEngine = createApiEngine({

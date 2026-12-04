@@ -21,8 +21,17 @@ let detailPageId = null;
 let detailFlatRows = [];
 let deleteTargetId = null;
 
+function normalizeSafeRelativePath(rawPath) {
+  if (typeof rawPath !== 'string' || rawPath.includes('\0')) return null;
+  const normalized = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalized) return null;
+  const segments = normalized.split('/');
+  if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) return null;
+  return normalized;
+}
+
 function shouldExcludePath(relPath) {
-  const norm = relPath.replace(/^\/+/, '');
+  const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
   return EXCLUDED_EXPORT_PREFIXES.some((prefix) => norm.startsWith(prefix));
 }
 
@@ -92,10 +101,53 @@ function escapeHtml(s) {
   }[c]));
 }
 
+const FORBIDDEN_MANIFEST_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
+const VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+const ALLOWED_MANIFEST_ROOT_KEYS = new Set([
+  'schemaVersion',
+  'pageId',
+  'group',
+  'folderName',
+  'routeIds',
+  'meta',
+  'assets',
+  'config',
+]);
+const ALLOWED_MANIFEST_META_KEYS = new Set([
+  'title',
+  'label',
+  'description',
+  'providerName',
+  'category',
+  'responseEta',
+]);
+const OPTIONAL_MANIFEST_META_STRINGS = ['providerName', 'category', 'responseEta'];
+const ALLOWED_MANIFEST_ASSETS_KEYS = new Set(['photos', 'videos', 'audio']);
+
+function findUnknownKey(obj, allowed) {
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return key;
+  }
+  return null;
+}
+
+function hasForbiddenKeyDeep(value, depth = 0) {
+  if (depth > 32 || value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasForbiddenKeyDeep(item, depth + 1));
+  }
+  for (const [k, v] of Object.entries(value)) {
+    if (FORBIDDEN_MANIFEST_KEYS.has(k)) return true;
+    if (hasForbiddenKeyDeep(v, depth + 1)) return true;
+  }
+  return false;
+}
+
 function isStringRecordMap(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
   for (const [k, v] of Object.entries(obj)) {
-    if (k === '__proto__' || k === 'constructor' || k === 'prototype') return false;
+    if (FORBIDDEN_MANIFEST_KEYS.has(k)) return false;
     if (typeof v !== 'string') return false;
   }
   return true;
@@ -103,20 +155,31 @@ function isStringRecordMap(obj) {
 
 function validateManifestObject(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return 'Manifest must be a JSON object.';
+  const unknownRootKey = findUnknownKey(m, ALLOWED_MANIFEST_ROOT_KEYS);
+  if (unknownRootKey) return `Unknown manifest property "${unknownRootKey}".`;
   if (m.schemaVersion !== 1) return 'schemaVersion must be 1.';
-  if (typeof m.pageId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/i.test(m.pageId.trim())) {
-    return 'Invalid pageId (must be alphanumeric/hyphen slug).';
+  if (typeof m.pageId !== 'string' || !VALID_SLUG_RE.test(m.pageId)) {
+    return 'Invalid pageId (must be alphanumeric/hyphen slug without whitespace).';
   }
   if (m.group !== 'entry' && m.group !== 'trg') return 'group must be "entry" or "trg".';
-  if (typeof m.folderName !== 'string' || !m.folderName.trim()) return 'folderName required.';
+  if (typeof m.folderName !== 'string' || !VALID_FOLDER_NAME_RE.test(m.folderName)) {
+    return 'Invalid folderName (must be alphanumeric/hyphen/underscore directory name).';
+  }
   if (
     !Array.isArray(m.routeIds) ||
     m.routeIds.length === 0 ||
-    m.routeIds.some((r) => typeof r !== 'string' || !/^[a-z0-9][a-z0-9-]*$/i.test(r.trim()))
+    m.routeIds.some((r) => typeof r !== 'string' || !VALID_SLUG_RE.test(r))
   ) {
     return 'routeIds must be a non-empty array of valid route slugs.';
   }
+  const seenRouteIds = new Set();
+  for (const r of m.routeIds) {
+    if (seenRouteIds.has(r)) return `Duplicate routeId "${r}" inside manifest.`;
+    seenRouteIds.add(r);
+  }
   if (!m.meta || typeof m.meta !== 'object' || Array.isArray(m.meta)) return 'meta object required.';
+  const unknownMetaKey = findUnknownKey(m.meta, ALLOWED_MANIFEST_META_KEYS);
+  if (unknownMetaKey) return `Unknown manifest meta property "${unknownMetaKey}".`;
   if (
     typeof m.meta.title !== 'string' || !m.meta.title.trim() ||
     typeof m.meta.label !== 'string' || !m.meta.label.trim() ||
@@ -124,8 +187,18 @@ function validateManifestObject(m) {
   ) {
     return 'meta.title, meta.label, and meta.description must be non-empty strings.';
   }
+  for (const optKey of OPTIONAL_MANIFEST_META_STRINGS) {
+    const optVal = m.meta[optKey];
+    if (optVal !== undefined && (typeof optVal !== 'string' || !optVal.trim())) {
+      return `meta.${optKey} must be a non-empty string when provided.`;
+    }
+  }
+  if (!m.assets || typeof m.assets !== 'object' || Array.isArray(m.assets)) {
+    return 'assets object required.';
+  }
+  const unknownAssetsKey = findUnknownKey(m.assets, ALLOWED_MANIFEST_ASSETS_KEYS);
+  if (unknownAssetsKey) return `Unknown manifest assets property "${unknownAssetsKey}".`;
   if (
-    !m.assets || typeof m.assets !== 'object' || Array.isArray(m.assets) ||
     !isStringRecordMap(m.assets.photos) ||
     !isStringRecordMap(m.assets.videos) ||
     !isStringRecordMap(m.assets.audio)
@@ -133,6 +206,7 @@ function validateManifestObject(m) {
     return 'assets.{photos,videos,audio} must be string-to-string maps.';
   }
   if (!m.config || typeof m.config !== 'object' || Array.isArray(m.config)) return 'config object required.';
+  if (hasForbiddenKeyDeep(m.config)) return 'config contains forbidden prototype key.';
   if (m.config.pageId !== m.pageId) return 'config.pageId must match top-level pageId.';
   return null;
 }
@@ -142,6 +216,11 @@ function parseManifestsFromSessionFiles() {
   for (const [relPath, raw] of session.files.entries()) {
     const match = /^src\/pages\/(entry|trg)\/([^/]+)\/page\.manifest\.json$/.exec(relPath);
     if (!match) continue;
+    const expectedPageTsx = `src/pages/${match[1]}/${match[2]}/Page.tsx`;
+    if (!session.files.has(expectedPageTsx)) {
+      addLog('error', `Missing Page.tsx in src/pages/${match[1]}/${match[2]}/ (required alongside page.manifest.json).`);
+      continue;
+    }
     try {
       const text = typeof raw === 'string' ? raw : window.PageManagerZip.decodeUtf8(raw);
       const parsed = JSON.parse(text);
@@ -166,18 +245,26 @@ function parseManifestsFromSessionFiles() {
 function regenerateCodegenFiles() {
   const seenPageIds = new Set();
   const seenRouteIds = new Set();
+  const seenFolders = new Set();
   for (const m of session.manifests) {
+    const folderKey = `${m.group}/${m.folderName}`;
+    if (seenFolders.has(folderKey)) {
+      showToast('error', `Duplicate page folder "src/pages/${folderKey}" detected.`);
+      addLog('error', `Codegen aborted: duplicate page folder "src/pages/${folderKey}"`);
+      return false;
+    }
+    seenFolders.add(folderKey);
     if (seenPageIds.has(m.pageId)) {
       showToast('error', `Duplicate pageId "${m.pageId}" detected.`);
       addLog('error', `Codegen aborted: duplicate pageId "${m.pageId}"`);
-      return;
+      return false;
     }
     seenPageIds.add(m.pageId);
     for (const r of m.routeIds) {
       if (seenRouteIds.has(r)) {
         showToast('error', `Duplicate routeId "${r}" detected.`);
         addLog('error', `Codegen aborted: duplicate routeId "${r}"`);
-        return;
+        return false;
       }
       seenRouteIds.add(r);
     }
@@ -210,7 +297,16 @@ function regenerateCodegenFiles() {
   session.modifiedFiles.add('src/generated/pages.manifest.gen.ts');
   session.modifiedFiles.add('src/generated/pages.ui.gen.ts');
   addLog('success', `Regenerated codegen registries (${entryManifests.length} entry, ${trgManifests.length} trg)`);
+  return true;
 }
+
+window.handleManualRegenerate = function () {
+  const ok = regenerateCodegenFiles();
+  renderAll();
+  if (ok) {
+    showToast('success', 'Registries regenerated');
+  }
+};
 
 function countAssets(assets) {
   if (!assets) return { photos: 0, videos: 0, audio: 0 };
@@ -470,7 +566,10 @@ window.commitPageDetail = function () {
   const manifestPath = `src/pages/${m.group}/${m.folderName}/page.manifest.json`;
   session.files.set(manifestPath, JSON.stringify(m, null, 2) + '\n');
   session.modifiedFiles.add(manifestPath);
-  regenerateCodegenFiles();
+  if (!regenerateCodegenFiles()) {
+    renderAll();
+    return;
+  }
   closeModal('pageDetailModal');
   renderAll();
   showToast('success', `Saved ${m.pageId} manifest & regenerated codegen`);
@@ -499,23 +598,35 @@ window.doDeletePage = function () {
   session.added = session.added.filter((a) => a.pageId !== m.pageId);
   session.removed.push(m);
   parseManifestsFromSessionFiles();
-  regenerateCodegenFiles();
+  const ok = regenerateCodegenFiles();
   closeModal('deletePageModal');
   renderAll();
-  showToast('success', `Removed ${m.pageId} and updated registries`);
+  if (ok) {
+    showToast('success', `Removed ${m.pageId} and updated registries`);
+  }
 };
 
 async function handleProjectFileList(fileList) {
   const entries = Array.from(fileList);
-  const paths = entries.map((f) => f.webkitRelativePath || f.name);
-  const stripPrefix = stripTopFolderIfUniform(paths);
+  const safeEntries = [];
+  for (const file of entries) {
+    const rawPath = file.webkitRelativePath || file.name;
+    if (typeof rawPath === 'string' && rawPath.replace(/\\/g, '/').endsWith('/')) continue;
+    const safePath = normalizeSafeRelativePath(rawPath);
+    if (!safePath) {
+      addLog('error', `Skipped unsafe project path: ${String(rawPath)}`);
+      continue;
+    }
+    safeEntries.push([safePath, file]);
+  }
+  const stripPrefix = stripTopFolderIfUniform(safeEntries.map(([p]) => p));
   session.files.clear();
   session.added = [];
   session.removed = [];
   session.modifiedFiles.clear();
 
-  for (const file of entries) {
-    let rel = (file.webkitRelativePath || file.name).replace(/^\/+/, '');
+  for (const [safePath, file] of safeEntries) {
+    let rel = safePath;
     if (stripPrefix && rel.startsWith(stripPrefix)) rel = rel.slice(stripPrefix.length);
     if (!rel || shouldExcludePath(rel)) continue;
     session.files.set(rel, new Uint8Array(await file.arrayBuffer()));
@@ -530,14 +641,24 @@ async function handleProjectFileList(fileList) {
 
 async function handleProjectZip(file) {
   const map = await window.PageManagerZip.readZip(await file.arrayBuffer());
-  const stripPrefix = stripTopFolderIfUniform(Array.from(map.keys()));
+  const safeEntries = [];
+  for (const [rawPath, data] of map.entries()) {
+    if (typeof rawPath === 'string' && rawPath.replace(/\\/g, '/').endsWith('/')) continue;
+    const safePath = normalizeSafeRelativePath(rawPath);
+    if (!safePath) {
+      addLog('error', `Skipped unsafe ZIP path: ${String(rawPath)}`);
+      continue;
+    }
+    safeEntries.push([safePath, data]);
+  }
+  const stripPrefix = stripTopFolderIfUniform(safeEntries.map(([p]) => p));
   session.files.clear();
   session.added = [];
   session.removed = [];
   session.modifiedFiles.clear();
 
-  for (const [rawPath, data] of map.entries()) {
-    let rel = rawPath.replace(/^\/+/, '');
+  for (const [safePath, data] of safeEntries) {
+    let rel = safePath;
     if (stripPrefix && rel.startsWith(stripPrefix)) rel = rel.slice(stripPrefix.length);
     if (!rel || shouldExcludePath(rel)) continue;
     session.files.set(rel, data);
@@ -551,10 +672,21 @@ async function handleProjectZip(file) {
 }
 
 async function installPageEntries(rawMap) {
-  const stripPrefix = stripTopFolderIfUniform(Array.from(rawMap.keys()));
-  const normalized = new Map();
+  const safeEntries = [];
   for (const [rawPath, data] of rawMap.entries()) {
-    let rel = rawPath.replace(/^\/+/, '');
+    if (typeof rawPath === 'string' && rawPath.replace(/\\/g, '/').endsWith('/')) continue;
+    const safePath = normalizeSafeRelativePath(rawPath);
+    if (!safePath) {
+      showToast('error', `Unsafe path rejected in page package: ${String(rawPath)}`);
+      addLog('error', `Import rejected: unsafe path "${String(rawPath)}" in page package.`);
+      return;
+    }
+    safeEntries.push([safePath, data]);
+  }
+  const stripPrefix = stripTopFolderIfUniform(safeEntries.map(([p]) => p));
+  const normalized = new Map();
+  for (const [safePath, data] of safeEntries) {
+    let rel = safePath;
     if (stripPrefix && rel.startsWith(stripPrefix)) rel = rel.slice(stripPrefix.length);
     if (rel) normalized.set(rel, data);
   }
@@ -562,34 +694,75 @@ async function installPageEntries(rawMap) {
   const rawManifest = normalized.get('page.manifest.json');
   if (!rawManifest) {
     showToast('error', 'Page package must contain page.manifest.json at root.');
+    addLog('error', 'Import rejected: page.manifest.json not found at root of page package.');
     return;
   }
-  const manifest = JSON.parse(
-    typeof rawManifest === 'string' ? rawManifest : window.PageManagerZip.decodeUtf8(rawManifest)
-  );
+  if (!normalized.has('Page.tsx')) {
+    showToast('error', 'Page package must contain Page.tsx at root.');
+    addLog('error', 'Import rejected: Page.tsx not found at root of page package.');
+    return;
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(
+      typeof rawManifest === 'string' ? rawManifest : window.PageManagerZip.decodeUtf8(rawManifest)
+    );
+  } catch (parseErr) {
+    showToast('error', `Invalid JSON in page.manifest.json: ${parseErr.message}`);
+    addLog('error', `Import rejected: Invalid JSON in page.manifest.json (${parseErr.message}).`);
+    return;
+  }
   const err = validateManifestObject(manifest);
   if (err) {
     showToast('error', `Invalid manifest: ${err}`);
+    addLog('error', `Import rejected: ${err}`);
     return;
   }
   if (session.manifests.some((m) => m.pageId === manifest.pageId)) {
     showToast('error', `Duplicate pageId "${manifest.pageId}" already installed.`);
+    addLog('error', `Import rejected: Duplicate pageId "${manifest.pageId}" already installed.`);
+    return;
+  }
+  const dupFolder = session.manifests.find(
+    (m) => m.group === manifest.group && m.folderName === manifest.folderName
+  );
+  if (dupFolder) {
+    showToast(
+      'error',
+      `Duplicate folder "src/pages/${manifest.group}/${manifest.folderName}" already used by "${dupFolder.pageId}".`
+    );
+    addLog(
+      'error',
+      `Import rejected: Duplicate folder "src/pages/${manifest.group}/${manifest.folderName}" already used by "${dupFolder.pageId}".`
+    );
     return;
   }
   const existingRouteIds = new Set(session.manifests.flatMap((m) => m.routeIds));
   const dupRoute = manifest.routeIds.find((r) => existingRouteIds.has(r));
   if (dupRoute) {
     showToast('error', `Duplicate routeId "${dupRoute}" already installed.`);
+    addLog('error', `Import rejected: Duplicate routeId "${dupRoute}" already installed.`);
     return;
   }
 
   const targetPrefix = `src/pages/${manifest.group}/${manifest.folderName}/`;
+  const insertedKeys = [];
   for (const [rel, data] of normalized.entries()) {
-    session.files.set(targetPrefix + rel, data);
+    const fullKey = targetPrefix + rel;
+    session.files.set(fullKey, data);
+    insertedKeys.push(fullKey);
   }
   session.added.push(manifest);
   parseManifestsFromSessionFiles();
-  regenerateCodegenFiles();
+  if (!regenerateCodegenFiles()) {
+    for (const fullKey of insertedKeys) {
+      session.files.delete(fullKey);
+    }
+    session.added.pop();
+    parseManifestsFromSessionFiles();
+    renderAll();
+    return;
+  }
   closeModal('importPageModal');
   renderAll();
   addLog('success', `Installed page ${manifest.pageId} -> ${targetPrefix}`);
@@ -601,7 +774,10 @@ window.exportCleanZip = function () {
     showToast('error', 'Import a project first before exporting.');
     return;
   }
-  regenerateCodegenFiles();
+  if (!regenerateCodegenFiles()) {
+    renderAll();
+    return;
+  }
   const exportEntries = [];
   for (const [rel, data] of session.files.entries()) {
     if (shouldExcludePath(rel)) continue;
@@ -637,24 +813,56 @@ window.loadLiveDevRuntimeStatus = async function () {
   }
 };
 
-document.getElementById('projectFolderInput').addEventListener('change', (e) => {
-  if (e.target.files?.length) void handleProjectFileList(e.target.files);
+document.getElementById('projectFolderInput').addEventListener('change', async (e) => {
+  try {
+    if (e.target.files?.length) await handleProjectFileList(e.target.files);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    showToast('error', `Project folder import failed: ${msg}`);
+    addLog('error', `Project folder import failed: ${msg}`);
+  } finally {
+    e.target.value = '';
+  }
 });
-document.getElementById('projectZipInput').addEventListener('change', (e) => {
-  if (e.target.files?.[0]) void handleProjectZip(e.target.files[0]);
+document.getElementById('projectZipInput').addEventListener('change', async (e) => {
+  try {
+    if (e.target.files?.[0]) await handleProjectZip(e.target.files[0]);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    showToast('error', `Project ZIP import failed: ${msg}`);
+    addLog('error', `Project ZIP import failed: ${msg}`);
+  } finally {
+    e.target.value = '';
+  }
 });
 document.getElementById('pageZipInput').addEventListener('change', async (e) => {
-  if (!e.target.files?.[0]) return;
-  const map = await window.PageManagerZip.readZip(await e.target.files[0].arrayBuffer());
-  await installPageEntries(map);
+  try {
+    if (!e.target.files?.[0]) return;
+    const map = await window.PageManagerZip.readZip(await e.target.files[0].arrayBuffer());
+    await installPageEntries(map);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    showToast('error', `Page ZIP import failed: ${msg}`);
+    addLog('error', `Page ZIP import failed: ${msg}`);
+  } finally {
+    e.target.value = '';
+  }
 });
 document.getElementById('pageFolderInput').addEventListener('change', async (e) => {
-  if (!e.target.files?.length) return;
-  const map = new Map();
-  for (const f of Array.from(e.target.files)) {
-    map.set(f.webkitRelativePath || f.name, new Uint8Array(await f.arrayBuffer()));
+  try {
+    if (!e.target.files?.length) return;
+    const map = new Map();
+    for (const f of Array.from(e.target.files)) {
+      map.set(f.webkitRelativePath || f.name, new Uint8Array(await f.arrayBuffer()));
+    }
+    await installPageEntries(map);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    showToast('error', `Page folder import failed: ${msg}`);
+    addLog('error', `Page folder import failed: ${msg}`);
+  } finally {
+    e.target.value = '';
   }
-  await installPageEntries(map);
 });
 
 window.loadPreviewFrame = function () {
@@ -666,7 +874,22 @@ window.loadPreviewFrame = function () {
     showToast('info', 'Enter an app URL (e.g. https://your-app.pages.dev/) to preview.');
     return;
   }
-  frame.src = raw;
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    frame.src = raw;
+    return;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      showToast('error', 'Preview URL must use http://, https://, or a relative "/" path.');
+      addLog('error', `Blocked unsafe preview URL protocol: ${parsed.protocol}`);
+      return;
+    }
+    frame.src = parsed.toString();
+  } catch {
+    showToast('error', 'Invalid preview URL. Use http://, https://, or "/".');
+    addLog('error', `Rejected invalid preview URL: ${raw}`);
+  }
 };
 
 function initPreviewFrame() {

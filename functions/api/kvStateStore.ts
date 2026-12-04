@@ -39,21 +39,21 @@ export function createKvStateStore(
     },
 
     async load(): Promise<Partial<ApiEngineStateSnapshot> | null> {
-      try {
-        const raw = await kv.get(key, 'json');
-        if (typeof raw === 'string') {
+      const raw = await kv.get(key, 'json');
+      if (typeof raw === 'string') {
+        try {
           const parsed: unknown = JSON.parse(raw);
           return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
             ? (parsed as Partial<ApiEngineStateSnapshot>)
             : null;
+        } catch {
+          return null;
         }
-        if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
-          return raw as Partial<ApiEngineStateSnapshot>;
-        }
-        return null;
-      } catch {
-        return null;
       }
+      if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+        return raw as Partial<ApiEngineStateSnapshot>;
+      }
+      return null;
     },
 
     async save(snapshot: ApiEngineStateSnapshot): Promise<void> {

@@ -25,7 +25,7 @@ export interface TrgPageCommonProps {
   pageConfig?: Record<string, unknown>;
 }
 ```
-- Optional decision callback (used by `windowsLight`, passed as `onDecision={props.onWindowsLightDecision}` in `TrgPageRenderer.tsx` L55):
+- Optional decision callback (used by `windowsLight`, passed as `onDecision={props.onWindowsLightDecision}` in `TrgPageRenderer.tsx` L49):
   `onDecision?: (decision: 'allow' | 'deny') => void;`
 
 ## 3. Multi-Route Mapping (`routeIds`)

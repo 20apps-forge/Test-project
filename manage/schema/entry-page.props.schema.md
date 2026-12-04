@@ -25,7 +25,7 @@ export interface EntryPageRendererProps {
   errorBanner: string | null;
   popupConfig?: PopupConfig;
   disableAutoPopup?: boolean;
-  pagesConfig?: Record<string, unknown>;
+  pagesConfig?: Partial<AppPagesConfig>;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;
@@ -40,7 +40,7 @@ export interface EntryPageRendererProps {
   onInChatSearchChange: (query: string) => void;
   onDismissError: () => void;
   onOpenWorkspace: () => void;
-  onOpenEntryPopup?: (sourceTrigger?: string) => void;
+  onOpenEntryPopup: (sourceTrigger?: string) => void;
   onAcceptTimedEntryPopup?: () => void;
 }
 ```

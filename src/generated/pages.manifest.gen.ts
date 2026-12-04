@@ -4,296 +4,739 @@
 
 import type { PageManifestJson } from '../core/pageManifest';
 
+export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
+  "facebook-messenger": {
+    "schemaVersion": 1,
+    "pageId": "facebook-messenger",
+    "group": "entry",
+    "folderName": "ChatsPage",
+    "routeIds": [
+      "facebook-messenger"
+    ],
+    "meta": {
+      "providerName": "Facebook Messenger",
+      "title": "Messenger Web UI",
+      "label": "Messenger Web UI",
+      "description": "3-column Messenger conversations, call history, and chat info panel."
+    },
+    "assets": {
+      "photos": {
+        "logo": "/src/globalAsset/entryPages/ChatsPage/photos/logo.webp",
+        "girl01": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-01.jpg",
+        "girl02": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-02.jpg",
+        "girl03": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-03.jpg",
+        "girl04": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-04.jpg",
+        "girl05": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-05.jpg",
+        "girl06": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-06.jpg",
+        "girl07": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-07.jpg",
+        "girl08": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-08.jpg",
+        "girl09": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-09.jpg",
+        "girl10": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-10.jpg",
+        "girl11": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-11.jpg",
+        "girl12": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-12.jpg"
+      },
+      "videos": {},
+      "audio": {}
+    },
+    "config": {
+      "pageId": "facebook-messenger",
+      "entryPopup": {
+        "brandTitle": "facebook.",
+        "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore",
+        "closeAriaLabel": "Close popup"
+      },
+      "topNav": {
+        "searchPlaceholder": "Search Facebook",
+        "notificationsLabel": "Notifications, 13 unread"
+      },
+      "sidebar": {
+        "title": "Chats",
+        "searchPlaceholder": "Search Messenger",
+        "emptyFilterMessage": "No conversations match your filter.",
+        "resetFiltersLabel": "Reset filters"
+      },
+      "chatArea": {
+        "emptySelectionMessage": "Select a conversation to view messages.",
+        "inChatSearchPlaceholder": "Search in conversation",
+        "emptyInChatSearchMessage": "No matching messages in this conversation.",
+        "dismissErrorLabel": "Dismiss"
+      },
+      "composer": {
+        "placeholder": "Aa",
+        "sendAriaLabel": "Send message",
+        "likeAriaLabel": "Send a like"
+      },
+      "infoPanel": {
+        "profileLabel": "Profile",
+        "muteLabel": "Mute",
+        "mutedLabel": "Muted",
+        "searchLabel": "Search",
+        "themeAccentText": "Theme accent: Classic Blue",
+        "emptyMediaText": "No shared media or links yet.",
+        "openSupportLabel": "Open Support Center"
+      }
+    }
+  },
+  "instagram-direct": {
+    "schemaVersion": 1,
+    "pageId": "instagram-direct",
+    "group": "entry",
+    "folderName": "InstagramEntryPage",
+    "routeIds": [
+      "instagram-direct"
+    ],
+    "meta": {
+      "providerName": "Instagram Direct",
+      "title": "Instagram Direct Mockup",
+      "label": "Instagram Direct Mockup",
+      "description": "Instagram Direct inbox and thread view connected to shared conversations."
+    },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
+    },
+    "config": {
+      "pageId": "instagram-direct",
+      "entryPopup": {
+        "brandTitle": "Instagram",
+        "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore"
+      },
+      "inbox": {
+        "title": "Direct Messages",
+        "searchPlaceholder": "Search Direct",
+        "supportButtonLabel": "Support",
+        "emptySearchMessage": "No Direct threads match your search.",
+        "resetSearchLabel": "Reset search"
+      },
+      "thread": {
+        "supportCenterLabel": "Support Center",
+        "emptySelectionMessage": "Select a Direct thread to view messages.",
+        "composerPlaceholder": "Message...",
+        "sendLabel": "Send",
+        "inactiveSubtitle": "Instagram Direct",
+        "activeSubtitle": "Active now"
+      }
+    }
+  },
+  "workspace-control": {
+    "schemaVersion": 1,
+    "pageId": "workspace-control",
+    "group": "entry",
+    "folderName": "WorkspacePage",
+    "routeIds": [
+      "workspace-control"
+    ],
+    "meta": {
+      "providerName": "Workspace Control",
+      "title": "Task & Workspace Control",
+      "label": "Workspace Control",
+      "description": "Manage conversation follow-ups, entry providers, target pages, and runtime App.Config."
+    },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
+    },
+    "config": {
+      "pageId": "workspace-control",
+      "entryPopup": {
+        "brandTitle": "Workspace",
+        "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore"
+      },
+      "header": {
+        "title": "Task & Workspace Control",
+        "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
+        "backToChatsLabel": "Back to Chats"
+      },
+      "sections": {
+        "runnerTitle": "Entry Provider & Target Support Runner",
+        "triggerPopupLabel": "Trigger Entry Popup",
+        "openSupportLabel": "Open Support Page",
+        "runtimeConfigTitle": "Runtime & App.Config Control",
+        "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
+        "saveRuntimeConfigLabel": "Save Runtime Config",
+        "profilesTitle": "Mockup Chat Profiles",
+        "taskPlaceholder": "Add follow-up task...",
+        "addTaskLabel": "Add Task"
+      }
+    }
+  },
+  "support-center": {
+    "schemaVersion": 1,
+    "pageId": "support-center",
+    "group": "trg",
+    "folderName": "SupportPage",
+    "routeIds": [
+      "support-help",
+      "support-privacy",
+      "support-account"
+    ],
+    "meta": {
+      "title": "Messenger Help & Support Center",
+      "label": "Support Center",
+      "description": "Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.",
+      "category": "Support Center",
+      "responseEta": "Typical response under 1–4 hours"
+    },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
+    },
+    "config": {
+      "pageId": "support-center",
+      "trgPopups": {
+        "support-notice": {
+          "id": "support-notice",
+          "title": "Support Notice",
+          "message": "Review the selected support details before continuing with your request.",
+          "confirmLabel": "Continue",
+          "cancelLabel": "Close"
+        },
+        "ticket-confirm": {
+          "id": "ticket-confirm",
+          "title": "Confirm Request",
+          "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
+          "confirmLabel": "Confirm",
+          "cancelLabel": "Cancel"
+        }
+      },
+      "header": {
+        "sectionPrefix": "Support Center",
+        "workspaceTasksLabel": "Workspace Tasks",
+        "backToEntryLabel": "Back to Entry"
+      },
+      "overview": {
+        "topicsHeading": "Recommended Help Topics"
+      },
+      "form": {
+        "heading": "Submit a Support Request",
+        "description": "Logged requests appear automatically inside Task & Workspace Control.",
+        "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
+        "detailsPlaceholder": "Optional context or steps to reproduce...",
+        "emptySubjectError": "Please enter a support subject before submitting.",
+        "submitLabel": "Submit Support Ticket",
+        "viewInWorkspaceLabel": "View in Workspace"
+      }
+    }
+  },
+  "windows-light-page": {
+    "schemaVersion": 1,
+    "pageId": "windows-light-page",
+    "group": "trg",
+    "folderName": "windowsLight",
+    "routeIds": [
+      "windows-light"
+    ],
+    "meta": {
+      "title": "DemoDesk Light Mockup",
+      "label": "DemoDesk Light",
+      "description": "Light theme mockup target page with configurable background, 2 trgPopups, and 2 notice models.",
+      "category": "DemoDesk Light",
+      "responseEta": "Mockup preview"
+    },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
+    },
+    "config": {
+      "pageId": "windows-light-page",
+      "topBannerPopup": {
+        "title": "DemoDesk — Lorem Ipsum Notice Banner",
+        "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+        "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+        "closeAriaLabel": "Close top banner"
+      },
+      "mainDialogPopup": {
+        "headerTitle": "DemoDesk Preference Center",
+        "headline": "Lorem Ipsum Review Completed",
+        "subHeadline": "Demo Preferences Updated",
+        "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "footerBrand": "DemoDesk",
+        "denyLabel": "Decline",
+        "confirmLabel": "Confirm",
+        "denyFeedback": "Lorem ipsum: selection declined (demo).",
+        "allowFeedback": "Lorem ipsum: selection confirmed (demo).",
+        "closeAriaLabel": "Close main dialog"
+      },
+      "floatingCardNotice": {
+        "brandName": "DemoDesk",
+        "subtitle": "Lorem Ipsum Help",
+        "actionLabel": "Open Workspace",
+        "closeAriaLabel": "Close floating notice"
+      },
+      "bottomBarNotice": {
+        "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "workspaceLabel": "Workspace",
+        "backLabel": "Back"
+      },
+      "emptyState": {
+        "closedMessage": "All mockup popups are closed.",
+        "reopenLabel": "Reopen"
+      }
+    }
+  }
+};
+
 export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
   {
-    schemaVersion: 1,
-    pageId: 'facebook-messenger',
-    group: 'entry',
-    folderName: 'ChatsPage',
-    routeIds: ['facebook-messenger'],
-    meta: {
-      providerName: 'Facebook Messenger',
-      title: 'Messenger Web UI',
-      label: 'Messenger Web UI',
-      description:
-        '3-column Messenger conversations, call history, and chat info panel.',
+    "schemaVersion": 1,
+    "pageId": "facebook-messenger",
+    "group": "entry",
+    "folderName": "ChatsPage",
+    "routeIds": [
+      "facebook-messenger"
+    ],
+    "meta": {
+      "providerName": "Facebook Messenger",
+      "title": "Messenger Web UI",
+      "label": "Messenger Web UI",
+      "description": "3-column Messenger conversations, call history, and chat info panel."
     },
-    assets: {
-      photos: {
-        logo: '/src/globalAsset/entryPages/ChatsPage/photos/logo.webp',
-        girl01: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-01.jpg',
-        girl02: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-02.jpg',
-        girl03: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-03.jpg',
-        girl04: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-04.jpg',
-        girl05: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-05.jpg',
-        girl06: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-06.jpg',
-        girl07: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-07.jpg',
-        girl08: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-08.jpg',
-        girl09: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-09.jpg',
-        girl10: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-10.jpg',
-        girl11: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-11.jpg',
-        girl12: '/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-12.jpg',
+    "assets": {
+      "photos": {
+        "logo": "/src/globalAsset/entryPages/ChatsPage/photos/logo.webp",
+        "girl01": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-01.jpg",
+        "girl02": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-02.jpg",
+        "girl03": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-03.jpg",
+        "girl04": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-04.jpg",
+        "girl05": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-05.jpg",
+        "girl06": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-06.jpg",
+        "girl07": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-07.jpg",
+        "girl08": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-08.jpg",
+        "girl09": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-09.jpg",
+        "girl10": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-10.jpg",
+        "girl11": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-11.jpg",
+        "girl12": "/src/globalAsset/entryPages/ChatsPage/photos/avatars/girl-12.jpg"
       },
-      videos: {},
-      audio: {},
+      "videos": {},
+      "audio": {}
     },
-    config: {
-      pageId: 'facebook-messenger',
-      entryPopup: {
-        brandTitle: 'facebook.',
-        message:
-          'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.',
-        acceptLabel: 'Accept',
-        ignoreLabel: 'Ignore',
-        closeAriaLabel: 'Close popup',
+    "config": {
+      "pageId": "facebook-messenger",
+      "entryPopup": {
+        "brandTitle": "facebook.",
+        "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore",
+        "closeAriaLabel": "Close popup"
       },
-      topNav: {
-        searchPlaceholder: 'Search Facebook',
-        notificationsLabel: 'Notifications, 13 unread',
+      "topNav": {
+        "searchPlaceholder": "Search Facebook",
+        "notificationsLabel": "Notifications, 13 unread"
       },
-      sidebar: {
-        title: 'Chats',
-        searchPlaceholder: 'Search Messenger',
-        emptyFilterMessage: 'No conversations match your filter.',
-        resetFiltersLabel: 'Reset filters',
+      "sidebar": {
+        "title": "Chats",
+        "searchPlaceholder": "Search Messenger",
+        "emptyFilterMessage": "No conversations match your filter.",
+        "resetFiltersLabel": "Reset filters"
       },
-      chatArea: {
-        emptySelectionMessage: 'Select a conversation to view messages.',
-        inChatSearchPlaceholder: 'Search in conversation',
-        emptyInChatSearchMessage: 'No matching messages in this conversation.',
-        dismissErrorLabel: 'Dismiss',
+      "chatArea": {
+        "emptySelectionMessage": "Select a conversation to view messages.",
+        "inChatSearchPlaceholder": "Search in conversation",
+        "emptyInChatSearchMessage": "No matching messages in this conversation.",
+        "dismissErrorLabel": "Dismiss"
       },
-      composer: {
-        placeholder: 'Aa',
-        sendAriaLabel: 'Send message',
-        likeAriaLabel: 'Send a like',
+      "composer": {
+        "placeholder": "Aa",
+        "sendAriaLabel": "Send message",
+        "likeAriaLabel": "Send a like"
       },
-      infoPanel: {
-        profileLabel: 'Profile',
-        muteLabel: 'Mute',
-        mutedLabel: 'Muted',
-        searchLabel: 'Search',
-        themeAccentText: 'Theme accent: Classic Blue',
-        emptyMediaText: 'No shared media or links yet.',
-        openSupportLabel: 'Open Support Center',
-      },
-    },
+      "infoPanel": {
+        "profileLabel": "Profile",
+        "muteLabel": "Mute",
+        "mutedLabel": "Muted",
+        "searchLabel": "Search",
+        "themeAccentText": "Theme accent: Classic Blue",
+        "emptyMediaText": "No shared media or links yet.",
+        "openSupportLabel": "Open Support Center"
+      }
+    }
   },
   {
-    schemaVersion: 1,
-    pageId: 'instagram-direct',
-    group: 'entry',
-    folderName: 'InstagramEntryPage',
-    routeIds: ['instagram-direct'],
-    meta: {
-      providerName: 'Instagram Direct',
-      title: 'Instagram Direct Mockup',
-      label: 'Instagram Direct Mockup',
-      description:
-        'Instagram Direct inbox and thread view connected to shared conversations.',
+    "schemaVersion": 1,
+    "pageId": "instagram-direct",
+    "group": "entry",
+    "folderName": "InstagramEntryPage",
+    "routeIds": [
+      "instagram-direct"
+    ],
+    "meta": {
+      "providerName": "Instagram Direct",
+      "title": "Instagram Direct Mockup",
+      "label": "Instagram Direct Mockup",
+      "description": "Instagram Direct inbox and thread view connected to shared conversations."
     },
-    assets: { photos: {}, videos: {}, audio: {} },
-    config: {
-      pageId: 'instagram-direct',
-      entryPopup: {
-        brandTitle: 'Instagram',
-        message:
-          'Continue to review Direct Messaging notifications, account support options, and conversation settings.',
-        acceptLabel: 'Accept',
-        ignoreLabel: 'Ignore',
-      },
-      inbox: {
-        title: 'Direct Messages',
-        searchPlaceholder: 'Search Direct',
-        supportButtonLabel: 'Support',
-        emptySearchMessage: 'No Direct threads match your search.',
-        resetSearchLabel: 'Reset search',
-      },
-      thread: {
-        supportCenterLabel: 'Support Center',
-        emptySelectionMessage: 'Select a Direct thread to view messages.',
-        composerPlaceholder: 'Message...',
-        sendLabel: 'Send',
-        inactiveSubtitle: 'Instagram Direct',
-        activeSubtitle: 'Active now',
-      },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
     },
+    "config": {
+      "pageId": "instagram-direct",
+      "entryPopup": {
+        "brandTitle": "Instagram",
+        "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore"
+      },
+      "inbox": {
+        "title": "Direct Messages",
+        "searchPlaceholder": "Search Direct",
+        "supportButtonLabel": "Support",
+        "emptySearchMessage": "No Direct threads match your search.",
+        "resetSearchLabel": "Reset search"
+      },
+      "thread": {
+        "supportCenterLabel": "Support Center",
+        "emptySelectionMessage": "Select a Direct thread to view messages.",
+        "composerPlaceholder": "Message...",
+        "sendLabel": "Send",
+        "inactiveSubtitle": "Instagram Direct",
+        "activeSubtitle": "Active now"
+      }
+    }
   },
   {
-    schemaVersion: 1,
-    pageId: 'workspace-control',
-    group: 'entry',
-    folderName: 'WorkspacePage',
-    routeIds: ['workspace-control'],
-    meta: {
-      providerName: 'Workspace Control',
-      title: 'Task & Workspace Control',
-      label: 'Workspace Control',
-      description:
-        'Manage conversation follow-ups, entry providers, target pages, and runtime App.Config.',
+    "schemaVersion": 1,
+    "pageId": "workspace-control",
+    "group": "entry",
+    "folderName": "WorkspacePage",
+    "routeIds": [
+      "workspace-control"
+    ],
+    "meta": {
+      "providerName": "Workspace Control",
+      "title": "Task & Workspace Control",
+      "label": "Workspace Control",
+      "description": "Manage conversation follow-ups, entry providers, target pages, and runtime App.Config."
     },
-    assets: { photos: {}, videos: {}, audio: {} },
-    config: {
-      pageId: 'workspace-control',
-      entryPopup: {
-        brandTitle: 'Workspace',
-        message:
-          'Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.',
-        acceptLabel: 'Accept',
-        ignoreLabel: 'Ignore',
-      },
-      header: {
-        title: 'Task & Workspace Control',
-        subtitle:
-          'Manage conversation follow-ups, entry providers, and target pages without modals.',
-        backToChatsLabel: 'Back to Chats',
-      },
-      sections: {
-        runnerTitle: 'Entry Provider & Target Support Runner',
-        triggerPopupLabel: 'Trigger Entry Popup',
-        openSupportLabel: 'Open Support Page',
-        runtimeConfigTitle: 'Runtime & App.Config Control',
-        runtimeSaveNotice:
-          'Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.',
-        saveRuntimeConfigLabel: 'Save Runtime Config',
-        profilesTitle: 'Mockup Chat Profiles',
-        taskPlaceholder: 'Add follow-up task...',
-        addTaskLabel: 'Add Task',
-      },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
     },
-  },
+    "config": {
+      "pageId": "workspace-control",
+      "entryPopup": {
+        "brandTitle": "Workspace",
+        "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
+        "acceptLabel": "Accept",
+        "ignoreLabel": "Ignore"
+      },
+      "header": {
+        "title": "Task & Workspace Control",
+        "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
+        "backToChatsLabel": "Back to Chats"
+      },
+      "sections": {
+        "runnerTitle": "Entry Provider & Target Support Runner",
+        "triggerPopupLabel": "Trigger Entry Popup",
+        "openSupportLabel": "Open Support Page",
+        "runtimeConfigTitle": "Runtime & App.Config Control",
+        "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
+        "saveRuntimeConfigLabel": "Save Runtime Config",
+        "profilesTitle": "Mockup Chat Profiles",
+        "taskPlaceholder": "Add follow-up task...",
+        "addTaskLabel": "Add Task"
+      }
+    }
+  }
 ];
 
 export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
   {
-    schemaVersion: 1,
-    pageId: 'support-center',
-    group: 'trg',
-    folderName: 'SupportPage',
-    routeIds: ['support-help', 'support-privacy', 'support-account'],
-    meta: {
-      title: 'Messenger Help & Support Center',
-      label: 'Support Center',
-      description:
-        'Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.',
-      category: 'Support Center',
-      responseEta: 'Typical response under 1–4 hours',
+    "schemaVersion": 1,
+    "pageId": "support-center",
+    "group": "trg",
+    "folderName": "SupportPage",
+    "routeIds": [
+      "support-help",
+      "support-privacy",
+      "support-account"
+    ],
+    "meta": {
+      "title": "Messenger Help & Support Center",
+      "label": "Support Center",
+      "description": "Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.",
+      "category": "Support Center",
+      "responseEta": "Typical response under 1–4 hours"
     },
-    assets: { photos: {}, videos: {}, audio: {} },
-    config: {
-      pageId: 'support-center',
-      trgPopups: {
-        'support-notice': {
-          id: 'support-notice',
-          title: 'Support Notice',
-          message:
-            'Review the selected support details before continuing with your request.',
-          confirmLabel: 'Continue',
-          cancelLabel: 'Close',
-        },
-        'ticket-confirm': {
-          id: 'ticket-confirm',
-          title: 'Confirm Request',
-          message:
-            'Your support request will be logged inside Workspace Tasks for follow-up.',
-          confirmLabel: 'Confirm',
-          cancelLabel: 'Cancel',
-        },
-      },
-      header: {
-        sectionPrefix: 'Support Center',
-        workspaceTasksLabel: 'Workspace Tasks',
-        backToEntryLabel: 'Back to Entry',
-      },
-      overview: {
-        topicsHeading: 'Recommended Help Topics',
-      },
-      form: {
-        heading: 'Submit a Support Request',
-        description:
-          'Logged requests appear automatically inside Task & Workspace Control.',
-        subjectPlaceholder:
-          'Summarize your issue (e.g. Missed call notifications)',
-        detailsPlaceholder: 'Optional context or steps to reproduce...',
-        emptySubjectError:
-          'Please enter a support subject before submitting.',
-        submitLabel: 'Submit Support Ticket',
-        viewInWorkspaceLabel: 'View in Workspace',
-      },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
     },
+    "config": {
+      "pageId": "support-center",
+      "trgPopups": {
+        "support-notice": {
+          "id": "support-notice",
+          "title": "Support Notice",
+          "message": "Review the selected support details before continuing with your request.",
+          "confirmLabel": "Continue",
+          "cancelLabel": "Close"
+        },
+        "ticket-confirm": {
+          "id": "ticket-confirm",
+          "title": "Confirm Request",
+          "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
+          "confirmLabel": "Confirm",
+          "cancelLabel": "Cancel"
+        }
+      },
+      "header": {
+        "sectionPrefix": "Support Center",
+        "workspaceTasksLabel": "Workspace Tasks",
+        "backToEntryLabel": "Back to Entry"
+      },
+      "overview": {
+        "topicsHeading": "Recommended Help Topics"
+      },
+      "form": {
+        "heading": "Submit a Support Request",
+        "description": "Logged requests appear automatically inside Task & Workspace Control.",
+        "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
+        "detailsPlaceholder": "Optional context or steps to reproduce...",
+        "emptySubjectError": "Please enter a support subject before submitting.",
+        "submitLabel": "Submit Support Ticket",
+        "viewInWorkspaceLabel": "View in Workspace"
+      }
+    }
   },
   {
-    schemaVersion: 1,
-    pageId: 'windows-light-page',
-    group: 'trg',
-    folderName: 'windowsLight',
-    routeIds: ['windows-light'],
-    meta: {
-      title: 'DemoDesk Light Mockup',
-      label: 'DemoDesk Light',
-      description:
-        'Light theme mockup target page with configurable background, 2 trgPopups, and 2 notice models.',
-      category: 'DemoDesk Light',
-      responseEta: 'Mockup preview',
+    "schemaVersion": 1,
+    "pageId": "windows-light-page",
+    "group": "trg",
+    "folderName": "windowsLight",
+    "routeIds": [
+      "windows-light"
+    ],
+    "meta": {
+      "title": "DemoDesk Light Mockup",
+      "label": "DemoDesk Light",
+      "description": "Light theme mockup target page with configurable background, 2 trgPopups, and 2 notice models.",
+      "category": "DemoDesk Light",
+      "responseEta": "Mockup preview"
     },
-    assets: { photos: {}, videos: {}, audio: {} },
-    config: {
-      pageId: 'windows-light-page',
-      topBannerPopup: {
-        title: 'DemoDesk — Lorem Ipsum Notice Banner',
-        paragraph1:
-          'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        paragraph2:
-          'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
-        closeAriaLabel: 'Close top banner',
-      },
-      mainDialogPopup: {
-        headerTitle: 'DemoDesk Preference Center',
-        headline: 'Lorem Ipsum Review Completed',
-        subHeadline: 'Demo Preferences Updated',
-        bodyText:
-          'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.',
-        footerBrand: 'DemoDesk',
-        denyLabel: 'Decline',
-        confirmLabel: 'Confirm',
-        denyFeedback: 'Lorem ipsum: selection declined (demo).',
-        allowFeedback: 'Lorem ipsum: selection confirmed (demo).',
-        closeAriaLabel: 'Close main dialog',
-      },
-      floatingCardNotice: {
-        brandName: 'DemoDesk',
-        subtitle: 'Lorem Ipsum Help',
-        actionLabel: 'Open Workspace',
-        closeAriaLabel: 'Close floating notice',
-      },
-      bottomBarNotice: {
-        noticeText:
-          'Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-        workspaceLabel: 'Workspace',
-        backLabel: 'Back',
-      },
-      emptyState: {
-        closedMessage: 'All mockup popups are closed.',
-        reopenLabel: 'Reopen',
-      },
+    "assets": {
+      "photos": {},
+      "videos": {},
+      "audio": {}
     },
-  },
+    "config": {
+      "pageId": "windows-light-page",
+      "topBannerPopup": {
+        "title": "DemoDesk — Lorem Ipsum Notice Banner",
+        "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+        "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+        "closeAriaLabel": "Close top banner"
+      },
+      "mainDialogPopup": {
+        "headerTitle": "DemoDesk Preference Center",
+        "headline": "Lorem Ipsum Review Completed",
+        "subHeadline": "Demo Preferences Updated",
+        "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+        "footerBrand": "DemoDesk",
+        "denyLabel": "Decline",
+        "confirmLabel": "Confirm",
+        "denyFeedback": "Lorem ipsum: selection declined (demo).",
+        "allowFeedback": "Lorem ipsum: selection confirmed (demo).",
+        "closeAriaLabel": "Close main dialog"
+      },
+      "floatingCardNotice": {
+        "brandName": "DemoDesk",
+        "subtitle": "Lorem Ipsum Help",
+        "actionLabel": "Open Workspace",
+        "closeAriaLabel": "Close floating notice"
+      },
+      "bottomBarNotice": {
+        "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "workspaceLabel": "Workspace",
+        "backLabel": "Back"
+      },
+      "emptyState": {
+        "closedMessage": "All mockup popups are closed.",
+        "reopenLabel": "Reopen"
+      }
+    }
+  }
 ];
 
-const ALL_MANIFESTS = [...INSTALLED_ENTRY_MANIFESTS, ...INSTALLED_TRG_MANIFESTS];
+export const INSTALLED_ENTRY_PAGE_IDS: readonly string[] = ["facebook-messenger","instagram-direct","workspace-control"];
 
-export const PAGE_MANIFESTS: Record<string, PageManifestJson> = Object.fromEntries(
-  ALL_MANIFESTS.map((m) => [m.pageId, m])
-);
+export const INSTALLED_TRG_PAGE_IDS: readonly string[] = ["support-center","windows-light-page"];
 
-export const INSTALLED_ENTRY_PAGE_IDS: readonly string[] =
-  INSTALLED_ENTRY_MANIFESTS.map((m) => m.pageId);
+export const INSTALLED_TRG_ROUTE_IDS: readonly string[] = ["support-help","support-privacy","support-account","windows-light"];
 
-export const INSTALLED_TRG_PAGE_IDS: readonly string[] =
-  INSTALLED_TRG_MANIFESTS.map((m) => m.pageId);
-
-export const INSTALLED_TRG_ROUTE_IDS: readonly string[] =
-  INSTALLED_TRG_MANIFESTS.flatMap((m) => m.routeIds);
-
-export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> =
-  Object.fromEntries(ALL_MANIFESTS.map((m) => [m.pageId, m.config]));
+export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
+  "facebook-messenger": {
+    "pageId": "facebook-messenger",
+    "entryPopup": {
+      "brandTitle": "facebook.",
+      "message": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore",
+      "closeAriaLabel": "Close popup"
+    },
+    "topNav": {
+      "searchPlaceholder": "Search Facebook",
+      "notificationsLabel": "Notifications, 13 unread"
+    },
+    "sidebar": {
+      "title": "Chats",
+      "searchPlaceholder": "Search Messenger",
+      "emptyFilterMessage": "No conversations match your filter.",
+      "resetFiltersLabel": "Reset filters"
+    },
+    "chatArea": {
+      "emptySelectionMessage": "Select a conversation to view messages.",
+      "inChatSearchPlaceholder": "Search in conversation",
+      "emptyInChatSearchMessage": "No matching messages in this conversation.",
+      "dismissErrorLabel": "Dismiss"
+    },
+    "composer": {
+      "placeholder": "Aa",
+      "sendAriaLabel": "Send message",
+      "likeAriaLabel": "Send a like"
+    },
+    "infoPanel": {
+      "profileLabel": "Profile",
+      "muteLabel": "Mute",
+      "mutedLabel": "Muted",
+      "searchLabel": "Search",
+      "themeAccentText": "Theme accent: Classic Blue",
+      "emptyMediaText": "No shared media or links yet.",
+      "openSupportLabel": "Open Support Center"
+    }
+  },
+  "instagram-direct": {
+    "pageId": "instagram-direct",
+    "entryPopup": {
+      "brandTitle": "Instagram",
+      "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore"
+    },
+    "inbox": {
+      "title": "Direct Messages",
+      "searchPlaceholder": "Search Direct",
+      "supportButtonLabel": "Support",
+      "emptySearchMessage": "No Direct threads match your search.",
+      "resetSearchLabel": "Reset search"
+    },
+    "thread": {
+      "supportCenterLabel": "Support Center",
+      "emptySelectionMessage": "Select a Direct thread to view messages.",
+      "composerPlaceholder": "Message...",
+      "sendLabel": "Send",
+      "inactiveSubtitle": "Instagram Direct",
+      "activeSubtitle": "Active now"
+    }
+  },
+  "workspace-control": {
+    "pageId": "workspace-control",
+    "entryPopup": {
+      "brandTitle": "Workspace",
+      "message": "Continue to open the configured Support destination or dismiss to stay inside Task & Workspace Control.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore"
+    },
+    "header": {
+      "title": "Task & Workspace Control",
+      "subtitle": "Manage conversation follow-ups, entry providers, and target pages without modals.",
+      "backToChatsLabel": "Back to Chats"
+    },
+    "sections": {
+      "runnerTitle": "Entry Provider & Target Support Runner",
+      "triggerPopupLabel": "Trigger Entry Popup",
+      "openSupportLabel": "Open Support Page",
+      "runtimeConfigTitle": "Runtime & App.Config Control",
+      "runtimeSaveNotice": "Saves routing, popup flags & selected entry/target defaults via PATCH /api/config.",
+      "saveRuntimeConfigLabel": "Save Runtime Config",
+      "profilesTitle": "Mockup Chat Profiles",
+      "taskPlaceholder": "Add follow-up task...",
+      "addTaskLabel": "Add Task"
+    }
+  },
+  "support-center": {
+    "pageId": "support-center",
+    "trgPopups": {
+      "support-notice": {
+        "id": "support-notice",
+        "title": "Support Notice",
+        "message": "Review the selected support details before continuing with your request.",
+        "confirmLabel": "Continue",
+        "cancelLabel": "Close"
+      },
+      "ticket-confirm": {
+        "id": "ticket-confirm",
+        "title": "Confirm Request",
+        "message": "Your support request will be logged inside Workspace Tasks for follow-up.",
+        "confirmLabel": "Confirm",
+        "cancelLabel": "Cancel"
+      }
+    },
+    "header": {
+      "sectionPrefix": "Support Center",
+      "workspaceTasksLabel": "Workspace Tasks",
+      "backToEntryLabel": "Back to Entry"
+    },
+    "overview": {
+      "topicsHeading": "Recommended Help Topics"
+    },
+    "form": {
+      "heading": "Submit a Support Request",
+      "description": "Logged requests appear automatically inside Task & Workspace Control.",
+      "subjectPlaceholder": "Summarize your issue (e.g. Missed call notifications)",
+      "detailsPlaceholder": "Optional context or steps to reproduce...",
+      "emptySubjectError": "Please enter a support subject before submitting.",
+      "submitLabel": "Submit Support Ticket",
+      "viewInWorkspaceLabel": "View in Workspace"
+    }
+  },
+  "windows-light-page": {
+    "pageId": "windows-light-page",
+    "topBannerPopup": {
+      "title": "DemoDesk — Lorem Ipsum Notice Banner",
+      "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+      "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+      "closeAriaLabel": "Close top banner"
+    },
+    "mainDialogPopup": {
+      "headerTitle": "DemoDesk Preference Center",
+      "headline": "Lorem Ipsum Review Completed",
+      "subHeadline": "Demo Preferences Updated",
+      "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
+      "footerBrand": "DemoDesk",
+      "denyLabel": "Decline",
+      "confirmLabel": "Confirm",
+      "denyFeedback": "Lorem ipsum: selection declined (demo).",
+      "allowFeedback": "Lorem ipsum: selection confirmed (demo).",
+      "closeAriaLabel": "Close main dialog"
+    },
+    "floatingCardNotice": {
+      "brandName": "DemoDesk",
+      "subtitle": "Lorem Ipsum Help",
+      "actionLabel": "Open Workspace",
+      "closeAriaLabel": "Close floating notice"
+    },
+    "bottomBarNotice": {
+      "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+      "workspaceLabel": "Workspace",
+      "backLabel": "Back"
+    },
+    "emptyState": {
+      "closedMessage": "All mockup popups are closed.",
+      "reopenLabel": "Reopen"
+    }
+  }
+};

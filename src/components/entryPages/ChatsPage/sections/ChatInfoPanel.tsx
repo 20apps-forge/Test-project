@@ -73,7 +73,7 @@ export function ChatInfoPanel({
               links.map((item) => {
                 let safeHref: string | null = null;
                 try {
-                  const parsed = new URL(item.text.trim());
+                  const parsed = new URL((item.text ?? '').trim());
                   if (
                     parsed.protocol === 'http:' ||
                     parsed.protocol === 'https:'

@@ -20,12 +20,19 @@ import type {
 } from '../apiEngine';
 import type { WorkspaceTask, WorkspaceTaskStatus } from '../config';
 import {
+  INSTALLED_ENTRY_PAGE_IDS,
+  PAGE_MANIFESTS,
+} from '../../generated/pages.manifest.gen';
+import {
   APP_CONFIG_SECTION_KEYS,
   SCHEMA_STATEMENTS,
   SqlDialect,
 } from './schema';
 
-const VALID_ENTRY_PAGE_ID_SET = new Set<string>(Object.values(ENTRY_PAGE_IDS));
+const VALID_ENTRY_PAGE_ID_SET = new Set<string>([
+  ...Object.values(ENTRY_PAGE_IDS),
+  ...INSTALLED_ENTRY_PAGE_IDS,
+]);
 const VALID_CHAT_CATEGORIES = new Set<ChatCategory>([
   'direct',
   'group',
@@ -91,7 +98,10 @@ function isSupportedSchemaVersion(rawVersion: unknown): boolean {
 }
 
 function resolvePageGroup(pageId: string): 'entry' | 'trg' {
-  return VALID_ENTRY_PAGE_ID_SET.has(pageId) ? 'entry' : 'trg';
+  if (VALID_ENTRY_PAGE_ID_SET.has(pageId)) {
+    return 'entry';
+  }
+  return PAGE_MANIFESTS[pageId]?.group === 'entry' ? 'entry' : 'trg';
 }
 
 interface D1BatchCapableInstance {
@@ -160,8 +170,7 @@ export function createSqlStateStore(
   }
 
   async function load(): Promise<Partial<ApiEngineStateSnapshot> | null> {
-    try {
-      await ensureSchema();
+    await ensureSchema();
 
       const [
         appConfigRes,
@@ -361,9 +370,6 @@ export function createSqlStateStore(
       }
 
       return snapshot;
-    } catch {
-      return null;
-    }
   }
 
   async function executeSnapshotStatements(

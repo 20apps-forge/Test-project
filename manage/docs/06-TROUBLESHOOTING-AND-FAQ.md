@@ -10,7 +10,7 @@
 
 ## 3. `[pages:sync] Duplicate pageId` or `Duplicate routeId`
 - **Cause:** Two page packages share the same `pageId` or overlap in `routeIds`.
-- **Fix:** Rename the conflicting `pageId` / `routeIds` to globally unique alphanumeric/hyphen slugs and re-run `npm run sync:pages`.
+- **Fix:** Rename the conflicting `pageId` / `routeIds` to globally unique alphanumeric/hyphen slugs and re-run `npm run pages:sync` (alias: `npm run sync:pages`).
 
 ## 4. TypeScript Error on `pages.ui.gen.ts` Import
 - **Cause:** `Page.tsx` uses only a named export (`export function MyPage`) without `export default MyPage;`.

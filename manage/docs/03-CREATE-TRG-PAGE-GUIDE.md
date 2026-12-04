@@ -76,10 +76,9 @@ export function BillingHelpPage({
 export default BillingHelpPage;
 ```
 
-## Step 4: Wire Target Routing (`src/App.Config.ts`, `src/trgCore/trgRouting.ts`, `src/trgCore/TrgPageRenderer.tsx`)
-1. Add page/route IDs to `TRG_PAGE_IDS` and `TRG_ROUTE_IDS` in `src/App.Config.ts` (`TrgPageId` is aliased in `src/trgCore/trgRouting.ts`).
-2. Add route metadata to `src/trgCore/trgRouting.ts` (`TRG_PAGE_REGISTRY`).
-3. Render your page component in `src/trgCore/TrgPageRenderer.tsx` (or via `TRG_PAGE_COMPONENTS` from `src/generated/pages.ui.gen.ts`).
+## Step 4: Dynamic Target Discovery & Optional `App.Config.ts` Mapping
+1. **Automatic discovery via `npm run pages:sync`:** Once synced, `TrgPageRenderer` (`TRG_PAGE_COMPONENTS` in `src/generated/pages.ui.gen.ts`), `trgRouting.ts` (`TRG_PAGE_REGISTRY` and `TRG_PAGE_LIST` via `INSTALLED_TRG_MANIFESTS`), `DEFAULT_PAGES_CONFIG`, `GLOBAL_APP_CONFIG.pages`, and `VALID_TRG_ROUTE_IDS` automatically register and render every `routeId` in your `page.manifest.json`—no manual edits are required in `trgRouting.ts` or `TrgPageRenderer.tsx`.
+2. **Optional static defaults in `src/App.Config.ts`:** Only edit `src/App.Config.ts` if you want to make the new target route the default `routing.activeTrgPageId`, add custom `routing.triggerTargetMap` bindings, or expose static TypeScript constants in `TRG_PAGE_IDS` / `TRG_ROUTE_IDS`.
 
 ## Step 5: Sync & Verify
 ```bash

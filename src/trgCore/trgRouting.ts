@@ -137,6 +137,33 @@ export const TRG_PAGE_REGISTRY: Record<TrgPageId, TrgPageConfig> = {
   },
 };
 
+// Merge any newly installed target manifests dynamically beyond the built-in routes
+export function mergeInstalledTargetManifests(
+  registry: Record<string, TrgPageConfig>,
+  manifests: typeof INSTALLED_TRG_MANIFESTS
+): void {
+  for (const manifest of manifests) {
+    for (const routeId of manifest.routeIds) {
+      if (!Object.prototype.hasOwnProperty.call(registry, routeId)) {
+        registry[routeId] = {
+          id: routeId as TrgPageId,
+          componentPageId: manifest.pageId as TrgComponentPageId,
+          title: manifest.meta.title,
+          subtitle: manifest.meta.description,
+          category: manifest.meta.category ?? manifest.meta.label,
+          responseEta: manifest.meta.responseEta ?? 'Live',
+          topics: [],
+        };
+      }
+    }
+  }
+}
+
+mergeInstalledTargetManifests(
+  TRG_PAGE_REGISTRY as Record<string, TrgPageConfig>,
+  INSTALLED_TRG_MANIFESTS
+);
+
 export const TRG_PAGE_LIST: TrgPageConfig[] = Object.values(TRG_PAGE_REGISTRY);
 
 export function resolveTargetPage(
@@ -161,23 +188,6 @@ export function resolveTargetPage(
     ? ACTIVE_TRG_PAGE_ID
     : (TRG_PAGE_LIST[0]?.id ?? ACTIVE_TRG_PAGE_ID);
   return TRG_PAGE_REGISTRY[safeFallback];
-}
-
-// Merge any newly installed target manifests dynamically beyond the built-in routes
-for (const manifest of INSTALLED_TRG_MANIFESTS) {
-  for (const routeId of manifest.routeIds) {
-    if (!Object.prototype.hasOwnProperty.call(TRG_PAGE_REGISTRY, routeId)) {
-      (TRG_PAGE_REGISTRY as Record<string, TrgPageConfig>)[routeId] = {
-        id: routeId as TrgPageId,
-        componentPageId: manifest.pageId as TrgComponentPageId,
-        title: manifest.meta.title,
-        subtitle: manifest.meta.description,
-        category: manifest.meta.category ?? manifest.meta.label,
-        responseEta: manifest.meta.responseEta ?? 'Live',
-        topics: [],
-      };
-    }
-  }
 }
 
 export function resolveTargetByTrigger(

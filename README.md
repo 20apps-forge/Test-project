@@ -14,13 +14,13 @@ An open-source, modular **React 19 + TypeScript + Tailwind CSS v4 + Express / Cl
 ## Key Features
 
 - **Self-Contained Page Packages & JSON Manifests (`src/pages/{entry,trg}/`, `scripts/sync-pages.ts`, `src/generated/`):** Each page lives in a self-contained folder with `page.manifest.json` + `Page.tsx` + `assets/`. Running `npm run pages:sync` (auto-hooked on `dev`, `build`, `cf:build`, and `test`) generates Web-Standard `pages.manifest.gen.ts` and React `pages.ui.gen.ts`, with automatic active-page removal fallback and `page_configs` SQL reconciliation.
-- **Dev-Only `/manage/` Page Manager (`manage/`, excluded from production & exports):** Browser-based session editor served strictly when `NODE_ENV !== 'production'` at `/manage/` for importing projects, editing JSON manifests, installing/removing pages, previewing `/`, and exporting clean `.zip` archives without `manage/`.
+- **Dev-Only & Standalone `/manage/` Page Manager (`manage/`, excluded from app production & exports):** Browser-based session editor served locally when `NODE_ENV !== 'production'` at `/manage/` (and optionally deployable as an isolated standalone Cloudflare Pages project via `manage/CLOUDFLARE-DEPLOY.md`) for importing projects, editing JSON manifests, installing/removing pages, previewing `/`, and exporting clean `.zip` archives without `manage/`.
 - **Switchable Inbox Layouts (`src/entryPages/` & `src/runner/`):** Switch between a 3-column desktop Messenger layout (`ChatsPage`) and a compact 2-column Direct inbox view (`InstagramEntryPage`), backed by shared state and API routes.
 - **Central Config & Per-Page Self-Configs (`src/App.Config.ts`, `page.config.tsx`, `WorkspacePage.tsx`):** Single JSON-serializable config schema (`GLOBAL_APP_CONFIG`) linking all 5 pure-JSON per-page `page.config.tsx` files (`pages`) alongside live `?view=&entry=&trg=&chat=` URL history sync (`replaceState` + `popstate`), timed `autoTrgRouting`, live `/api/health` runtime telemetry (`Express Node.js` vs `Cloudflare Pages Functions` + `storageMode`: `sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, or `memory`), and inline `PATCH /api/config` persistence — without any modal Settings dialogs.
 - **Target Views & Modals (`src/trgpages/` & `src/trgCore/`):** Dynamic `TrgPageRenderer` routing across `SupportPage` (`support-help`, `support-privacy`, `support-account`) and `WindowsLightPage` (`windows-light`, featuring `globalAsset` background override, 2 compact `trgPopups`, 2 notice models, and workspace decision telemetry).
 - **Hybrid USA Girls Mockup Profiles (`src/data/profileGenerator.ts`):** Deterministic `10,000`-name pool + `12` local portraits with optional `randomuser.me` API enrichment and automatic `builtin-fallback`.
 - **Dual Backend Runtimes & Multi-DB (`src/core/apiEngine.ts`, `src/core/db/`, `server.ts`, `functions/api/`):** Shared zero-Node Web Standard API engine + normalized `db0` SQL persistence (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`) powering Express (`SQLite`, pooled `PostgreSQL`, stateless HTTP `Neon`, or `memory` via `.env`) and Cloudflare Pages Functions (`D1`, stateless HTTP `Neon PostgreSQL`, `APP_STATE_KV`, or `memory`).
-- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional `API_AUTH_TOKEN` (including `requireAuthForReads` for private deployments) & rate-limiter pruning, `forceSyncOnRead` for stateless Edge multi-isolate freshness, D1 `page_configs` batch reconciliation, strict `tsc` linting (`app` + `functions/`), and **65 automated unit, SQL, HTTP, and Worker tests across 13 suites**.
+- **Resilient & Tested:** Includes React `ErrorBoundary`, 3-stage avatar fallback, `AbortController` API timeouts, optional `API_AUTH_TOKEN` (including `requireAuthForReads` for private deployments) & rate-limiter pruning, `forceSyncOnRead` for stateless Edge multi-isolate freshness, D1 `page_configs` batch reconciliation, strict `tsc` linting (`app` + `functions/`), **73 automated unit, SQL, HTTP, and Worker tests across 14 test files**, plus **7 standalone `/manage/` sandbox tests** (`scripts/manageApp.test.ts`).
 
 ### Demo / Simulated Controls (`DEMO-01`–`DEMO-05`)
 
@@ -77,7 +77,7 @@ npm test
 | `src/components/shared/` | Shared cross-page resilience wrappers (`ErrorBoundary`) |
 | `src/components/entryPages/` | Page-isolated UI/layout/sections, `entryPopup.tsx`, and pure-JSON `page.config.tsx` for `ChatsPage/`, `InstagramEntryPage/`, and `WorkspacePage/` |
 | `src/components/trgpages/` | Page-isolated UI/layout/sections, `trgPopup.tsx`, notice models, and pure-JSON `page.config.tsx` for `SupportPage/` and `windowsLight/` |
-| `src/pages/entry/` & `src/pages/trg/` | Self-contained entry & target page packages (`manifest.json`, `Page.tsx`, `assets/`) synced by `scripts/sync-pages.ts` |
+| `src/pages/entry/` & `src/pages/trg/` | Self-contained entry & target page packages (`page.manifest.json`, `Page.tsx`, `assets/`) synced by `scripts/sync-pages.ts` |
 | `src/entryPages/` & `src/trgpages/` | Compatibility re-export barrels forwarding to `src/pages/entry/` and `src/pages/trg/` |
 | `manage/` | Dev-only Page Package Manager UI (`index.html`, `app.js`, `zip.js`) for manifest editing and ZIP import/export |
 | `src/runner/` | Active view registry (`entryRouting.tsx`) and confirmation dialog (`entryPopup.tsx`) |
@@ -90,7 +90,7 @@ npm test
 ## API Endpoints
 
 - `OPTIONS /api/*` — Preflight & capability headers (`204 No Content`)
-- `HEAD /api/health` / `GET /api/health` — Runtime telemetry (`{ ok, service, runtime, storageMode, timestamp }`)
+- `HEAD /api/health` / `GET /api/health` — Runtime telemetry (`{ ok, service, runtime, storageMode, storageHealthy, timestamp }`)
 - `GET /api/config` / `PATCH /api/config` — Read or validate/persist runtime `GlobalAppConfig`
 - `GET /api/chats` — Conversation list, per-chat timelines, and active `profileConfig`
 - `POST /api/chats/profiles` — Apply `default`, `auto`, or `builtin` USA Girls chat profiles

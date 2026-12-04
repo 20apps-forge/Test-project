@@ -11,7 +11,6 @@ import {
 } from '../generated/pages.manifest.gen';
 import { ENTRY_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
 import { CHATS_ENTRY_PAGE_ID } from '../entryPages/ChatsPage';
-import { INSTAGRAM_ENTRY_PAGE_ID } from '../entryPages/InstagramEntryPage';
 
 export type EntryPageId = ProviderEntryPageId;
 
@@ -85,10 +84,7 @@ export interface EntryPageRendererProps {
   errorBanner: string | null;
   popupConfig?: PopupConfig;
   disableAutoPopup?: boolean;
-  pagesConfig?: Pick<
-    AppPagesConfig,
-    typeof CHATS_ENTRY_PAGE_ID | typeof INSTAGRAM_ENTRY_PAGE_ID
-  >;
+  pagesConfig?: Partial<AppPagesConfig>;
   onSelectChat: (id: number) => void;
   onBackToList: () => void;
   onSearchChange: (query: string) => void;

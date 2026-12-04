@@ -19,7 +19,7 @@
 
 ## 4. Common Pitfalls Checklist (Avoid These Bugs)
 1. **Missing `export default`** in `Page.tsx` -> breaks `src/generated/pages.ui.gen.ts` compilation.
-2. **Duplicate `pageId` or `routeIds`** -> `npm run sync:pages` throws an error.
-3. **Editing `src/generated/*.gen.ts` by hand** -> overwritten on next `npm run sync:pages`.
-4. **Mismatched `group` vs directory** (`"group": "trg"` inside `src/pages/entry/`) -> `npm run sync:pages` throws group mismatch.
-5. **Forgetting `npm run sync:pages`** after adding/renaming a page -> new page does not appear in app or `/manage/`.
+2. **Duplicate `pageId`, `routeIds`, or `(group, folderName)`** -> `npm run pages:sync` and `/manage/` reject the collision.
+3. **Editing `src/generated/*.gen.ts` by hand** -> overwritten on next `npm run pages:sync`.
+4. **Mismatched `group` or `folderName` vs directory** (`"group": "trg"` inside `src/pages/entry/`) -> `npm run pages:sync` throws a parity mismatch error.
+5. **Forgetting `npm run pages:sync`** (alias: `npm run sync:pages`) after adding/renaming a page -> new page does not appear in app or `/manage/`.

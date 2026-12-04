@@ -13,16 +13,7 @@ export interface TrgPageRendererProps {
   errorBanner?: string | null;
   onDismissError?: () => void;
   onSelectTrgPage: (id: TrgPageId) => void;
-  onSubmitTicket: (
-    title: string,
-    linkedChatId?: number,
-    details?: string
-  ) => Promise<boolean> | boolean | void;
-  onWindowsLightDecision?: (
-    decision: 'allow' | 'deny'
-  ) => Promise<boolean> | boolean | void;
   onBackToEntry: () => void;
-  onOpenWorkspace: () => void;
 }
 
 /**
@@ -68,11 +59,8 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
         activeChat={props.activeChat}
         entryProviderLabel={props.entryProviderLabel}
         pageConfig={props.pagesConfig?.[trgConfig.componentPageId]}
-        onDecision={props.onWindowsLightDecision}
         onSelectTrgPage={props.onSelectTrgPage}
-        onSubmitTicket={props.onSubmitTicket}
         onBackToEntry={props.onBackToEntry}
-        onOpenWorkspace={props.onOpenWorkspace}
       />
     </div>
   );

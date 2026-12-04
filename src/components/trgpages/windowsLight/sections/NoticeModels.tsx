@@ -1,4 +1,4 @@
-import { Layers, MessageCircle, X } from 'lucide-react';
+import { Layers, X } from 'lucide-react';
 import {
   WINDOWS_LIGHT_PAGE_CONFIG,
   type WindowsLightPageConfig,
@@ -27,7 +27,6 @@ export const WINDOWS_LIGHT_NOTICE_MODELS: Record<
 
 export interface FloatingCardNoticeModelProps {
   isOpen: boolean;
-  onActionClick: () => void;
   onClose: () => void;
   config?: WindowsLightPageConfig['floatingCardNotice'];
 }
@@ -37,7 +36,6 @@ export interface FloatingCardNoticeModelProps {
  */
 export function FloatingCardNoticeModel({
   isOpen,
-  onActionClick,
   onClose,
   config = WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
 }: FloatingCardNoticeModelProps) {
@@ -67,15 +65,6 @@ export function FloatingCardNoticeModel({
           {config.subtitle}
         </p>
       </div>
-
-      <button
-        type="button"
-        onClick={onActionClick}
-        className="ml-auto lg:ml-0 lg:mt-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-[#f0f6fc] hover:bg-[#e1effb] text-[12px] font-medium text-[#0078d4] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
-      >
-        <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
-        <span>{config.actionLabel}</span>
-      </button>
     </aside>
   );
 }
@@ -83,7 +72,6 @@ export function FloatingCardNoticeModel({
 export interface BottomBarNoticeModelProps {
   isOpen: boolean;
   onBackToEntry: () => void;
-  onOpenWorkspace: () => void;
   config?: WindowsLightPageConfig['bottomBarNotice'];
 }
 
@@ -93,7 +81,6 @@ export interface BottomBarNoticeModelProps {
 export function BottomBarNoticeModel({
   isOpen,
   onBackToEntry,
-  onOpenWorkspace,
   config = WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
 }: BottomBarNoticeModelProps) {
   if (!isOpen) return null;
@@ -110,13 +97,6 @@ export function BottomBarNoticeModel({
       </span>
 
       <div className="flex items-center gap-1.5 flex-shrink-0">
-        <button
-          type="button"
-          onClick={onOpenWorkspace}
-          className="px-2.5 py-1 rounded-[3px] bg-white/12 hover:bg-white/20 text-white text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
-        >
-          {config.workspaceLabel}
-        </button>
         <button
           type="button"
           onClick={onBackToEntry}

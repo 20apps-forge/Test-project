@@ -9,7 +9,7 @@ export function resolveEscapeAction(params: {
   if (params.searchQuery.trim().length > 0) {
     return 'clear-search';
   }
-  if (params.activeView === 'workspace' || params.activeView === 'support') {
+  if (params.activeView === 'support') {
     return 'return-chats';
   }
   return 'none';

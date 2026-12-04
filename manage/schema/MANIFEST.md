@@ -1,0 +1,10 @@
+# `manage/schema/` — Schema Manifest (Frozen `schemaVersion: 1`)
+
+| File | Format | Scope | Authoritative Code Counterpart |
+| :--- | :--- | :--- | :--- |
+| `README.md` | Markdown | Freeze policy & schema index | `src/core/pageManifest.ts` |
+| `MANIFEST.md` | Markdown | Machine/AI-readable inventory of `manage/schema/` | — |
+| `page.manifest.schema.json` | JSON Schema 2020-12 | Strict `page.manifest.json` contract | `validatePageManifest()` in `src/core/pageManifest.ts` |
+| `zip-package.schema.json` | JSON Schema 2020-12 | `/manage/` ZIP import/export structure | `manage/app.js`, `manage/zip.js` |
+| `entry-page.props.schema.md` | TypeScript Spec | `EntryPageRendererProps` & `group: "entry"` contract | `src/runner/entryRouting.tsx` |
+| `trg-page.props.schema.md` | TypeScript Spec | `TrgPageCommonProps` & `group: "trg"` contract | `src/trgCore/TrgPageRenderer.tsx`, `src/trgCore/trgRouting.ts` |

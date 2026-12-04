@@ -6,12 +6,13 @@
 ---
 
 ## 1. Mandatory Reading Order
+0. **Machine Index:** Parse [`manage/agent-index.json`](./agent-index.json) and [`manage/MANIFEST.md`](./MANIFEST.md) for fast path resolution.
 1. Read [`manage/schema/page.manifest.schema.json`](./schema/page.manifest.schema.json) (frozen manifest JSON Schema).
 2. Read [`manage/docs/01-PAGES-ARCHITECTURE.md`](./docs/01-PAGES-ARCHITECTURE.md) (folder & codegen architecture).
 3. Depending on the target group:
    - **`entry` page:** Follow [`manage/docs/02-CREATE-ENTRY-PAGE-GUIDE.md`](./docs/02-CREATE-ENTRY-PAGE-GUIDE.md) and [`manage/schema/entry-page.props.schema.md`](./schema/entry-page.props.schema.md).
    - **`trg` page:** Follow [`manage/docs/03-CREATE-TRG-PAGE-GUIDE.md`](./docs/03-CREATE-TRG-PAGE-GUIDE.md) and [`manage/schema/trg-page.props.schema.md`](./schema/trg-page.props.schema.md).
-4. Read [`manage/docs/04-ASSETS-CONFIG-AND-VALIDATION.md`](./docs/04-ASSETS-CONFIG-AND-VALIDATION.md) before running codegen.
+4. Read [`manage/docs/04-ASSETS-CONFIG-AND-VALIDATION.md`](./docs/04-ASSETS-CONFIG-AND-VALIDATION.md) and [`manage/docs/05-AI-AGENT-WORKFLOW-AND-CHECKLIST.md`](./docs/05-AI-AGENT-WORKFLOW-AND-CHECKLIST.md) before running codegen.
 
 ---
 

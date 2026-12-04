@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "project": "ha4k/Test-project",
+  "purpose": "Machine-readable index for AI coding agents creating or modifying page packages in src/pages/{entry,trg}/.",
+  "entryPoints": {
+    "agentPlaybook": "manage/AGENTS.md",
+    "manifestIndex": "manage/MANIFEST.md",
+    "docsIndex": "manage/docs/MANIFEST.md",
+    "schemaIndex": "manage/schema/MANIFEST.md"
+  },
+  "schemas": {
+    "pageManifestJson": "manage/schema/page.manifest.schema.json",
+    "zipPackage": "manage/schema/zip-package.schema.json",
+    "entryPageProps": "manage/schema/entry-page.props.schema.md",
+    "trgPageProps": "manage/schema/trg-page.props.schema.md"
+  },
+  "guides": {
+    "architecture": "manage/docs/01-PAGES-ARCHITECTURE.md",
+    "createEntryPage": "manage/docs/02-CREATE-ENTRY-PAGE-GUIDE.md",
+    "createTrgPage": "manage/docs/03-CREATE-TRG-PAGE-GUIDE.md",
+    "assetsConfigValidation": "manage/docs/04-ASSETS-CONFIG-AND-VALIDATION.md",
+    "aiAgentWorkflow": "manage/docs/05-AI-AGENT-WORKFLOW-AND-CHECKLIST.md",
+    "troubleshooting": "manage/docs/06-TROUBLESHOOTING-AND-FAQ.md"
+  },
+  "sourceOfTruth": {
+    "entryPagesDir": "src/pages/entry/<FolderName>/",
+    "trgPagesDir": "src/pages/trg/<FolderName>/",
+    "manifestValidator": "src/core/pageManifest.ts",
+    "codegenScript": "scripts/sync-pages.ts",
+    "generatedFilesDoNotEdit": [
+      "src/generated/pages.manifest.gen.ts",
+      "src/generated/pages.ui.gen.ts"
+    ],
+    "routingFiles": {
+      "globalConfig": "src/App.Config.ts",
+      "entryRouting": "src/runner/entryRouting.tsx",
+      "trgRouting": "src/trgCore/trgRouting.ts",
+      "trgRenderer": "src/trgCore/TrgPageRenderer.tsx"
+    }
+  },
+  "hardConstraints": [
+    "Every Page.tsx MUST have a default export (export default ComponentName).",
+    "page.manifest.json MUST have schemaVersion: 1, matching group ('entry' | 'trg'), matching folderName, and unique pageId + routeIds matching /^[a-zA-Z0-9][a-zA-Z0-9-]*$/.",
+    "manifest.config.pageId MUST equal manifest.pageId.",
+    "Never put node:* imports, React/JSX, or __proto__/constructor/prototype keys inside page.manifest.json.",
+    "Always run npm run sync:pages && npm run typecheck && npm test after creating or modifying a page."
+  ],
+  "commands": {
+    "syncPages": "npm run sync:pages",
+    "typecheck": "npm run typecheck",
+    "test": "npm test",
+    "build": "npm run build"
+  }
+}

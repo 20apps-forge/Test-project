@@ -5,6 +5,7 @@
   "description": "Standalone Cloudflare Pages static UI for Page Manager (ZIP/manifest session editor, frozen schemas, and AI/dev docs).",
   "scripts": {
     "build": "node -e \"console.log('[page-manager] Static Cloudflare Pages output ready in .')\"",
+    "cf:dev": "npx wrangler pages dev . --port 3002",
     "deploy": "npx wrangler pages deploy ."
   }
 }

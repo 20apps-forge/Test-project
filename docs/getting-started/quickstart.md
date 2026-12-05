@@ -30,11 +30,16 @@ npm start
 
 ```bash
 npm run cf:build
+# Or build all 3 Cloudflare Pages surfaces (Public + Functions, Admin V2, Page Manager):
+npm run cf:build:all
+# Optional: initialize local Cloudflare D1 SQLite schema (7 tables):
+npm run cf:d1:init
 ```
 
 Produces:
-- Static site output in `dist/` (22 deployable files, `_routes.json`, `_headers`, `index.html`, split JS/CSS chunks, and `dist/src/globalAsset/` media).
-- Compiled Pages Functions Worker in `.wrangler/functions-dist/index.js` (`61,623 B`, `0` `node:` imports).
+- Static site output in `dist/` (`_routes.json`, `_headers` with optional `ADMIN_FRAME_ANCESTORS` CSP transform, `index.html`, split JS/CSS chunks, and `dist/src/{assets,globalAsset,pages}/` media).
+- Compiled Pages Functions Worker in `.wrangler/functions-dist/index.js` (`~407 kB`, `0` `node:` imports).
+- Standalone Admin V2 bundle in `admin/dist/` and verified static Page Manager in `manage/`. See [`docs/guides/cloudflare-deployment.md`](../guides/cloudflare-deployment.md) for the complete 3-project deployment guide.
 
 ## 4. Programmatic Web-Standard API Engine (`createApiEngine`)
 

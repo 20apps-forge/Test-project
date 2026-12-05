@@ -341,4 +341,87 @@ test('PRODUCTION-HARDENING-029 Phase 02 (BUG-02, BUG-07, BUG-08, BUG-10, BUG-13)
   assert.ok(appTsx.includes('snap.config?.site?.defaultChatId'));
 });
 
+test('CLOUDFLARE-DEPLOY Phase 02 (CF-05): admin/package.json npx wrangler + cf:dev/clean, inline favicon, admin/.env.example, VITE_API_BASE_URL fallback, and cross-origin CORS_ALLOWED_ORIGIN hint', async () => {
+  const pkgJson = JSON.parse(
+    fs.readFileSync(path.join(ADMIN_DIR, 'package.json'), 'utf8')
+  ) as { scripts: Record<string, string> };
+  const indexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
+  const envExamplePath = path.join(ADMIN_DIR, '.env.example');
+  const apiTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'api.ts'), 'utf8');
+
+  // 1) package.json CLI parity (npx wrangler + cf:dev + clean)
+  assert.equal(pkgJson.scripts.clean, 'rm -rf dist');
+  assert.equal(
+    pkgJson.scripts['cf:dev'],
+    'npm run build && npx wrangler pages dev dist --port 3001'
+  );
+  assert.equal(
+    pkgJson.scripts['cf:deploy'],
+    'npm run build && npx wrangler pages deploy dist'
+  );
+
+  // 2) inline SVG favicon & non-secret admin/.env.example
+  assert.match(indexHtml, /<link\s+rel="icon"\s+type="image\/svg\+xml"/);
+  assert.equal(fs.existsSync(envExamplePath), true);
+  const envExample = fs.readFileSync(envExamplePath, 'utf8');
+  assert.match(envExample, /VITE_API_BASE_URL=/);
+  assert.doesNotMatch(envExample, /VITE_.*TOKEN|VITE_.*SECRET/i);
+
+  // 3) VITE_API_BASE_URL fallback & cross-origin CORS hint in admin/src/api.ts
+  assert.ok(apiTs.includes('import.meta.env.VITE_API_BASE_URL'));
+  assert.ok(apiTs.includes('CORS_ALLOWED_ORIGIN='));
+
+  const { loadSavedApiBaseUrl, apiFetch, AdminApiError } = await import(
+    '../admin/src/api'
+  );
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  const prevFetch = globalThis.fetch;
+  try {
+    const mockStorage = new Map<string, string>();
+    (globalThis as { window?: unknown }).window = {
+      location: { origin: 'https://messenger-clone-admin.pages.dev' },
+      localStorage: {
+        getItem: (k: string) => mockStorage.get(k) ?? null,
+        setItem: (k: string, v: string) => mockStorage.set(k, v),
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+
+    // Empty localStorage falls back to VITE_API_BASE_URL override when valid, else window.location.origin
+    assert.equal(
+      loadSavedApiBaseUrl('https://messenger-clone.pages.dev/'),
+      'https://messenger-clone.pages.dev'
+    );
+    assert.equal(
+      loadSavedApiBaseUrl(''),
+      'https://messenger-clone-admin.pages.dev'
+    );
+
+    // Cross-origin fetch network failure includes CORS_ALLOWED_ORIGIN hint
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        apiFetch(
+          'https://messenger-clone.pages.dev',
+          'secret-token',
+          '/api/admin/health'
+        ),
+      (err: unknown) =>
+        err instanceof AdminApiError &&
+        err.code === 'NETWORK_ERROR' &&
+        err.message.includes(
+          'CORS_ALLOWED_ORIGIN="https://messenger-clone-admin.pages.dev"'
+        )
+    );
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+
 

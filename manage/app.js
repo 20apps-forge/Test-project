@@ -35,7 +35,23 @@ function normalizeSafeRelativePath(rawPath) {
 
 function shouldExcludePath(relPath) {
   const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
-  return EXCLUDED_EXPORT_PREFIXES.some((prefix) => norm.startsWith(prefix));
+  if (EXCLUDED_EXPORT_PREFIXES.some((prefix) => norm.startsWith(prefix))) {
+    return true;
+  }
+  const baseName = norm.split('/').pop() || '';
+  if (
+    norm.startsWith('coverage/') ||
+    norm.startsWith('build/') ||
+    baseName === '.DS_Store' ||
+    baseName === '.dev.vars' ||
+    baseName.endsWith('.log')
+  ) {
+    return true;
+  }
+  if (baseName.startsWith('.env') && baseName !== '.env.example') {
+    return true;
+  }
+  return false;
 }
 
 function stripTopFolderIfUniform(paths) {
@@ -871,6 +887,20 @@ window.exportCleanZip = function () {
 };
 
 window.loadLiveDevRuntimeStatus = async function () {
+  const isMountedUnderManage =
+    typeof window !== 'undefined' &&
+    Boolean(window.location?.pathname?.startsWith('/manage'));
+  if (!isMountedUnderManage) {
+    const metaEl = document.getElementById('liveRuntimeMeta');
+    if (metaEl) {
+      metaEl.textContent = 'standalone · cloudflare-pages';
+    }
+    addLog(
+      'info',
+      'Standalone Cloudflare Pages mode active (offline ZIP/manifest editor ready).'
+    );
+    return;
+  }
   try {
     const [healthRes, cfgRes] = await Promise.all([
       fetch('/api/health'),

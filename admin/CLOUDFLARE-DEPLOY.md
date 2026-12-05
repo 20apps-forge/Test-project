@@ -13,11 +13,18 @@
 3. Deploy.
 
 ## Option B: CLI Deploy (`wrangler`)
+From the repository root:
+```bash
+npm run cf:build:admin
+npm run cf:deploy:admin
+# Or preview locally on port 3001:
+npm run cf:dev:admin
+```
+Or directly inside `admin/`:
 ```bash
 cd admin
 npm install
-npm run build
-npx wrangler pages deploy dist --project-name messenger-clone-admin
+npm run cf:deploy
 ```
 
 ---
@@ -26,8 +33,10 @@ npx wrangler pages deploy dist --project-name messenger-clone-admin
 1. On the **main public app** (Node.js `.env` or Cloudflare Pages environment variables):
    - Set `API_AUTH_TOKEN` as a secret (`npx wrangler pages secret put API_AUTH_TOKEN`). On Cloudflare Pages Workers (`/functions/api/[[path]].ts`), `/api/admin/*` fails closed by default with `503 ADMIN_AUTH_NOT_CONFIGURED` until `API_AUTH_TOKEN` is configured (even without `NODE_ENV=production`), unless `ALLOW_UNAUTHENTICATED_ADMIN=true` or `REQUIRE_ADMIN_AUTH=false` is explicitly set. Node.js Express enforces the same fail-closed guard when `NODE_ENV=production`.
    - Set `CORS_ALLOWED_ORIGIN` to your deployed Admin Pages origin(s) — comma-separated allowlists are supported (e.g., `https://messenger-clone-admin.pages.dev,http://localhost:3001`) — so browser requests from `admin/` to `/api/admin/*` succeed with dynamic `Vary: Origin`.
-   - To enable cross-origin **Live Public Preview** (`LivePreviewPane`) iframe embedding on Node.js Express, set `ADMIN_FRAME_ANCESTORS` to space/comma-separated `http:`/`https:` Admin origins (replaces `X-Frame-Options: SAMEORIGIN` with `Content-Security-Policy: frame-ancestors 'self' <origins>`). On Cloudflare Pages, update the `/*` frame policy in `public/_headers` to emit `Content-Security-Policy: frame-ancestors 'self' https://messenger-clone-admin.pages.dev` instead of `X-Frame-Options: SAMEORIGIN`.
-2. Never put `API_AUTH_TOKEN` in `VITE_*` variables inside `admin/`. Enter it directly in the Admin V2 login gate (stored in memory only).
+   - To enable cross-origin **Live Public Preview** (`LivePreviewPane`) iframe embedding on either Node.js Express OR Cloudflare Pages, set `ADMIN_FRAME_ANCESTORS` to space/comma-separated `http:`/`https:` Admin origins (e.g., `ADMIN_FRAME_ANCESTORS="https://messenger-clone-admin.pages.dev"`). During `vite build`, `vite.config.ts` automatically replaces `X-Frame-Options: SAMEORIGIN` in `dist/_headers` with `Content-Security-Policy: frame-ancestors 'self' <origins>`.
+2. On the **`admin/` Cloudflare Pages project** (optional non-secret build variable, documented in `admin/.env.example`):
+   - Set `VITE_API_BASE_URL=https://messenger-clone.pages.dev` to pre-fill the Public API URL field on the login gate when `localStorage` is empty.
+   - Never put `API_AUTH_TOKEN` in `VITE_*` variables inside `admin/`. Enter it directly in the Admin V2 login gate (stored in memory only).
 
 ## Local Development & Optional Production `/admin/` Mount
 - Run standalone dev server on port `3001`:

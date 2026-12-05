@@ -44,7 +44,7 @@ export function resolveSafeHttpBaseUrl(raw: string): string {
   return isValidHttpBaseUrl(raw) ? normalizeBaseUrl(raw) : window.location.origin;
 }
 
-export function loadSavedApiBaseUrl(): string {
+export function loadSavedApiBaseUrl(envFallbackOverride?: string): string {
   try {
     const saved = window.localStorage.getItem(API_BASE_STORAGE_KEY);
     if (saved && isValidHttpBaseUrl(saved)) {
@@ -52,6 +52,17 @@ export function loadSavedApiBaseUrl(): string {
     }
   } catch {
     // ignore storage errors
+  }
+  const envBaseUrl =
+    typeof envFallbackOverride === 'string'
+      ? envFallbackOverride
+      : typeof import.meta !== 'undefined' &&
+          import.meta.env &&
+          typeof import.meta.env.VITE_API_BASE_URL === 'string'
+        ? import.meta.env.VITE_API_BASE_URL
+        : '';
+  if (envBaseUrl && isValidHttpBaseUrl(envBaseUrl)) {
+    return normalizeBaseUrl(envBaseUrl);
   }
   return window.location.origin;
 }
@@ -117,7 +128,24 @@ export async function apiFetch<T>(
       throw new AdminApiError('[TIMEOUT] Request timed out after 10s.', 408, 'TIMEOUT');
     }
     const msg = err instanceof Error ? err.message : 'Unable to reach API';
-    throw new AdminApiError(`[NETWORK_ERROR] ${msg}`, 0, 'NETWORK_ERROR');
+    let corsHint = '';
+    try {
+      const targetOrigin = new URL(normalizeBaseUrl(apiBaseUrl)).origin;
+      if (
+        typeof window !== 'undefined' &&
+        window.location?.origin &&
+        targetOrigin !== window.location.origin
+      ) {
+        corsHint = ` (Verify Public API URL and CORS_ALLOWED_ORIGIN="${window.location.origin}")`;
+      }
+    } catch {
+      // ignore invalid URL parse
+    }
+    throw new AdminApiError(
+      `[NETWORK_ERROR] ${msg}${corsHint}`,
+      0,
+      'NETWORK_ERROR'
+    );
   } finally {
     window.clearTimeout(timer);
   }

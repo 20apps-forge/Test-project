@@ -1543,3 +1543,114 @@ test('Phase 03 (BUG-05, BUG-09, BUG-13): D1 differential pruning avoids full-tab
   }
 });
 
+test('CLOUDFLARE-DEPLOY Phase 01 (CF-01, CF-02, CF-04a): public/_headers no-store + build-time ADMIN_FRAME_ANCESTORS CSP transform, HTTP 409 KV_REVISION_CONFLICT response, and migrations/0001_initial.sql D1 schema parity', async () => {
+  const { SCHEMA_STATEMENTS } = await import('../../src/core/db/schema');
+  const { applyFrameAncestorsToHeaders, parseBuildFrameAncestors } =
+    await import('../../vite.config');
+
+  // 1) CF-01: public/_headers & SPA fallback check + build-time ADMIN_FRAME_ANCESTORS transform
+  const publicHeadersPath = path.resolve(process.cwd(), 'public/_headers');
+  const rawPublicHeaders = fs.readFileSync(publicHeadersPath, 'utf8');
+  assert.match(rawPublicHeaders, /^\/\s*\n\s*Cache-Control:\s*no-store/m);
+  assert.match(
+    rawPublicHeaders,
+    /^\/index\.html\s*\n\s*Cache-Control:\s*no-store/m
+  );
+  assert.match(
+    rawPublicHeaders,
+    /^\/src\/assets\/\*\s*\n\s*Cache-Control:\s*public,\s*max-age=86400/m
+  );
+  assert.match(rawPublicHeaders, /X-Frame-Options:\s*SAMEORIGIN/);
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), 'public/404.html')),
+    false,
+    'public/ must not contain 404.html so Cloudflare Pages serves SPA index.html fallback'
+  );
+
+  // Default (unset or invalid ADMIN_FRAME_ANCESTORS) preserves X-Frame-Options: SAMEORIGIN
+  assert.deepEqual(parseBuildFrameAncestors(undefined), []);
+  assert.deepEqual(parseBuildFrameAncestors('   , javascript:alert(1) '), []);
+  assert.equal(
+    applyFrameAncestorsToHeaders(rawPublicHeaders, undefined),
+    rawPublicHeaders
+  );
+
+  // Valid ADMIN_FRAME_ANCESTORS swaps X-Frame-Options: SAMEORIGIN for CSP frame-ancestors
+  const transformedHeaders = applyFrameAncestorsToHeaders(
+    rawPublicHeaders,
+    'https://messenger-clone-admin.pages.dev, https://page-manager.pages.dev/path'
+  );
+  assert.doesNotMatch(transformedHeaders, /^(\s*)X-Frame-Options:\s*SAMEORIGIN\s*$/m);
+  assert.match(
+    transformedHeaders,
+    /Content-Security-Policy:\s*frame-ancestors 'self' https:\/\/messenger-clone-admin\.pages\.dev https:\/\/page-manager\.pages\.dev/
+  );
+
+  // 2) CF-02: Concurrent KV revision conflict maps to HTTP 409 KV_REVISION_CONFLICT (not 503)
+  // Simulate interleaved isolate write: pre-mutation load() observes _kvRev = 1,
+  // and another isolate commits _kvRev = 2 right before save() checks remote revision.
+  let getCallCount = 0;
+  const conflictKv: KVNamespace = {
+    async get() {
+      getCallCount += 1;
+      const rev = getCallCount === 1 ? 1 : 2;
+      return JSON.stringify({ _kvRev: rev });
+    },
+    async put() {
+      throw new Error('Should not reach put() on revision conflict');
+    },
+  } as unknown as KVNamespace;
+
+  const conflictIsolate = createPagesApiHandler();
+  const conflictEnv: CloudflarePagesEnv = {
+    APP_STATE_KV: conflictKv,
+    ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+  };
+
+  const conflictPatchRes = await invokePagesFunction(
+    conflictIsolate,
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ popup: { continueLabel: 'Stale KV Write' } }),
+    },
+    conflictEnv
+  );
+  assert.equal(conflictPatchRes.status, 409);
+  const conflictBody = (await conflictPatchRes.json()) as {
+    error: string;
+    code: string;
+  };
+  assert.equal(conflictBody.code, 'KV_REVISION_CONFLICT');
+  assert.match(conflictBody.error, /KV state revision conflict/i);
+
+  // 3) CF-04a: migrations/0001_initial.sql matches SCHEMA_STATEMENTS 1:1 and initializes SQLite/D1 cleanly
+  const migrationPath = path.resolve(
+    process.cwd(),
+    'migrations/0001_initial.sql'
+  );
+  assert.equal(fs.existsSync(migrationPath), true);
+  const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+  const normalizeSql = (sql: string) =>
+    sql
+      .replace(/--.*$/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const fileStatements = migrationSql
+    .split(';')
+    .map(normalizeSql)
+    .filter(Boolean);
+  const schemaStatements = SCHEMA_STATEMENTS.map(normalizeSql);
+  assert.deepEqual(fileStatements, schemaStatements);
+
+  const testDb = createDatabase(nodeSqlite({ name: ':memory:' }));
+  for (const stmt of fileStatements) {
+    await testDb.exec(stmt);
+  }
+  const migratedStore = createSqlStateStore(testDb, { dialect: 'sqlite' });
+  assert.equal(await migratedStore.load(), null);
+});
+
+

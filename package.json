@@ -16,7 +16,7 @@
     "build": "vite build",
     "build:all": "npm run build && npm run build:admin",
     "preview": "vite preview",
-    "clean": "rm -rf dist .wrangler server.js",
+    "clean": "rm -rf dist admin/dist .wrangler server.js",
     "lint:app": "tsc --noEmit",
     "lint:functions": "tsc -p functions/tsconfig.json --noEmit",
     "lint:admin": "npm --prefix admin run typecheck",
@@ -28,7 +28,15 @@
     "precf:build": "npm run pages:sync",
     "cf:build": "vite build && wrangler pages functions build --outdir=.wrangler/functions-dist",
     "cf:dev": "wrangler pages dev dist",
-    "cf:deploy": "npm run build && wrangler pages deploy dist"
+    "cf:deploy": "npm run build && wrangler pages deploy dist",
+    "cf:build:admin": "npm --prefix admin run build",
+    "cf:dev:admin": "npm --prefix admin run cf:dev",
+    "cf:deploy:admin": "npm --prefix admin run cf:deploy",
+    "cf:build:manage": "npm --prefix manage run build",
+    "cf:dev:manage": "npm --prefix manage run cf:dev",
+    "cf:deploy:manage": "npm --prefix manage run deploy",
+    "cf:build:all": "npm run cf:build && npm run cf:build:admin && npm run cf:build:manage",
+    "cf:d1:init": "wrangler d1 execute messenger-db --local --file=./migrations/0001_initial.sql"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

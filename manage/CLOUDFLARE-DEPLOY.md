@@ -18,7 +18,7 @@ In Cloudflare Pages Dashboard → **Create a project**:
    - **Framework preset:** `None`
    - **Build command:** *(leave empty — or `npm run build`, which exits cleanly)*
    - **Build output directory:** `.` (or leave default if using `wrangler.toml` `pages_build_output_dir = "."`)
-3. Or deploy via CLI from the standalone repo root:
+3. Or preview/deploy via CLI from the repository root (`npm run cf:dev:manage` / `npm run cf:deploy:manage`) or from `manage/`:
    ```bash
    npx wrangler pages deploy . --project-name page-manager
    ```
@@ -26,5 +26,6 @@ In Cloudflare Pages Dashboard → **Create a project**:
 ---
 
 ## Standalone Behavior Notes
-- **Offline/ZIP Session Mode:** Importing/editing project folders or `.zip` files, validating manifests, and exporting clean `.zip` archives (`manage/` excluded) work **100% in the browser** with zero backend required.
-- **Live Preview Tab:** When hosted standalone at `/`, the Live Preview tab avoids recursive self-embedding and lets you enter any deployed app URL (e.g., `https://your-app.pages.dev/`) to preview.
+- **Standalone Runtime Badge:** When hosted outside `/manage` (such as root `/` on `page-manager.pages.dev`), `manage/app.js` automatically displays `standalone · cloudflare-pages` in the header without probing `/api/health`.
+- **Offline/ZIP Session Mode & Secret Filtering:** Importing/editing project folders or `.zip` files, validating manifests, and exporting clean `.zip` archives (`manage/`, `node_modules/`, `dist/`, `admin/node_modules/`, `admin/dist/`, `.wrangler/`, `.git/`, `.dev.vars`, and `.env*` secrets excluded; `.env.example` preserved) work **100% in the browser** with zero backend required.
+- **Live Preview Tab:** When hosted standalone at `/`, the Live Preview tab avoids recursive self-embedding and lets you enter any deployed app URL (e.g., `https://your-app.pages.dev/`, with `ADMIN_FRAME_ANCESTORS` configured on the Public App build) to preview.

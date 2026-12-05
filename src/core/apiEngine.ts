@@ -754,8 +754,24 @@ export function createApiEngine(
       });
       hasHydratedFromPersistence = true;
       return null;
-    } catch {
+    } catch (err) {
       hasHydratedFromPersistence = false;
+      const errCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? (err as { code?: unknown }).code
+          : undefined;
+      if (errCode === 'KV_REVISION_CONFLICT') {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'State revision conflict detected; reload latest state and retry';
+        return respondErrorWithCors(
+          corsHeaders,
+          409,
+          message,
+          'KV_REVISION_CONFLICT'
+        );
+      }
       return respondErrorWithCors(
         corsHeaders,
         503,

@@ -41,6 +41,40 @@ function pruneEmptyDirectories(dirPath: string): void {
   }
 }
 
+export function parseBuildFrameAncestors(raw: string | undefined): string[] {
+  if (!raw || !raw.trim()) return [];
+  const validOrigins: string[] = [];
+  for (const entry of raw.split(/[\s,]+/)) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (!validOrigins.includes(parsed.origin)) {
+          validOrigins.push(parsed.origin);
+        }
+      }
+    } catch {
+      // Ignore malformed origin tokens
+    }
+  }
+  return validOrigins;
+}
+
+export function applyFrameAncestorsToHeaders(
+  rawHeaders: string,
+  rawEnv: string | undefined
+): string {
+  const frameOrigins = parseBuildFrameAncestors(rawEnv);
+  if (frameOrigins.length === 0) {
+    return rawHeaders;
+  }
+  return rawHeaders.replace(
+    /^(\s*)X-Frame-Options:\s*SAMEORIGIN\s*$/m,
+    `$1Content-Security-Policy: frame-ancestors 'self' ${frameOrigins.join(' ')}`
+  );
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -220,6 +254,18 @@ export default defineConfig(() => {
           const distAdminDir = path.resolve(distDir, 'admin');
           if (fs.existsSync(distAdminDir)) {
             fs.rmSync(distAdminDir, { recursive: true, force: true });
+          }
+
+          const distHeadersPath = path.resolve(distDir, '_headers');
+          if (fs.existsSync(distHeadersPath)) {
+            const rawHeaders = fs.readFileSync(distHeadersPath, 'utf8');
+            const updatedHeaders = applyFrameAncestorsToHeaders(
+              rawHeaders,
+              process.env.ADMIN_FRAME_ANCESTORS
+            );
+            if (updatedHeaders !== rawHeaders) {
+              fs.writeFileSync(distHeadersPath, updatedHeaders, 'utf8');
+            }
           }
         },
       },

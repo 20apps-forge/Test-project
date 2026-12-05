@@ -902,7 +902,105 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.equal(badge.includes('undefined'), false);
     assert.match(badge, /messenger-clone-api · sqlite · 2 pages/);
   });
+
+  it('excludes .dev.vars, .env* secrets (preserving .env.example), coverage/, build/, .DS_Store, and sets standalone · cloudflare-pages status on root deploy (CLOUDFLARE-DEPLOY Phase 02 CF-03 & CF-06)', async () => {
+    const sb = createManageSandbox('/manage/');
+    const shouldExclude = sb.ctx.shouldExcludePath as (p: string) => boolean;
+
+    // CF-03: Secret & artifact exclusions
+    assert.equal(shouldExclude('.dev.vars'), true);
+    assert.equal(shouldExclude('.env'), true);
+    assert.equal(shouldExclude('.env.local'), true);
+    assert.equal(shouldExclude('.env.production'), true);
+    assert.equal(shouldExclude('admin/.env.local'), true);
+    assert.equal(shouldExclude('coverage/lcov.info'), true);
+    assert.equal(shouldExclude('build/bundle.js'), true);
+    assert.equal(shouldExclude('.DS_Store'), true);
+    assert.equal(shouldExclude('src/.DS_Store'), true);
+    assert.equal(shouldExclude('npm-debug.log'), true);
+
+    // Non-secret templates must be preserved
+    assert.equal(shouldExclude('.env.example'), false);
+    assert.equal(shouldExclude('admin/.env.example'), false);
+
+    const m = buildValidManifest({
+      pageId: 'secret-filter-page',
+      folderName: 'SecretFilterPage',
+      routeIds: ['secret-filter-page'],
+    });
+    sb.ctx.__sf = m;
+    sb.run(`
+      session.files.set('src/pages/entry/SecretFilterPage/page.manifest.json', JSON.stringify(__sf));
+      session.files.set('src/pages/entry/SecretFilterPage/Page.tsx', 'export default function SecretFilterPage() { return null; }');
+      session.files.set('.env.example', 'PORT=3000');
+      session.files.set('admin/.env.example', 'VITE_API_BASE_URL=');
+      session.files.set('.dev.vars', 'API_AUTH_TOKEN=super-secret');
+      session.files.set('.env.production', 'API_AUTH_TOKEN=prod-secret');
+      session.files.set('coverage/index.html', '<html>coverage</html>');
+      session.manifests = [__sf];
+      window.exportCleanZip();
+    `);
+    assert.equal(sb.downloads.length, 1);
+    const exportedPaths = sb.downloads[0].entries.map(([rel]) => rel);
+    assert.equal(exportedPaths.includes('.env.example'), true);
+    assert.equal(exportedPaths.includes('admin/.env.example'), true);
+    assert.equal(exportedPaths.includes('.dev.vars'), false);
+    assert.equal(exportedPaths.includes('.env.production'), false);
+    assert.equal(exportedPaths.some((p) => p.startsWith('coverage/')), false);
+
+    // CF-06: Standalone Cloudflare Pages root '/' sets status badge without probing /api/health
+    let fetchCalls = 0;
+    const sbStandalone = createManageSandbox('/');
+    sbStandalone.ctx.fetch = async () => {
+      fetchCalls += 1;
+      throw new Error('Should not fetch /api/health in standalone mode');
+    };
+    const loadStandalone = sbStandalone.ctx
+      .loadLiveDevRuntimeStatus as () => Promise<void>;
+    await loadStandalone();
+    assert.equal(fetchCalls, 0);
+    assert.equal(
+      sbStandalone.elements.get('liveRuntimeMeta')?.textContent,
+      'standalone · cloudflare-pages'
+    );
+
+    // CF-06: manage/wrangler.toml, manage/_headers, manage/package.json, manage/index.html parity
+    const manageWrangler = fs.readFileSync(
+      path.resolve(process.cwd(), 'manage/wrangler.toml'),
+      'utf8'
+    );
+    assert.match(manageWrangler, /compatibility_date\s*=\s*"2026-11-29"/);
+
+    const managePkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'manage/package.json'), 'utf8')
+    ) as { scripts: Record<string, string> };
+    assert.equal(
+      managePkg.scripts['cf:dev'],
+      'npx wrangler pages dev . --port 3002'
+    );
+
+    const manageHeaders = fs.readFileSync(
+      path.resolve(process.cwd(), 'manage/_headers'),
+      'utf8'
+    );
+    assert.match(manageHeaders, /Permissions-Policy:/);
+    assert.match(manageHeaders, /^\/\s*\n\s*Cache-Control:\s*no-store/m);
+    assert.match(
+      manageHeaders,
+      /^\/index\.html\s*\n\s*Cache-Control:\s*no-store/m
+    );
+    assert.match(manageHeaders, /^\/app\.js\s*\n\s*Cache-Control:\s*public/m);
+
+    const manageHtml = fs.readFileSync(
+      path.resolve(process.cwd(), 'manage/index.html'),
+      'utf8'
+    );
+    assert.match(manageHtml, /<meta\s+name="description"/);
+    assert.match(manageHtml, /<link\s+rel="icon"\s+type="image\/svg\+xml"/);
+    assert.match(manageHtml, /\.dev\.vars/);
+  });
 });
+
 
 
 

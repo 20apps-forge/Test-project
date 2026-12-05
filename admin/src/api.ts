@@ -160,16 +160,16 @@ export async function connectAndSync(
 export async function fetchConfigHistory(
   apiBaseUrl: string,
   authToken: string
-): Promise<ConfigHistoryEntry[]> {
+): Promise<ConfigHistoryEntry[] | null> {
   try {
     const res = await apiFetch<{ history?: ConfigHistoryEntry[] }>(
       apiBaseUrl,
       authToken,
       '/api/admin/config/history'
     );
-    return Array.isArray(res.history) ? res.history : [];
+    return Array.isArray(res.history) ? res.history : null;
   } catch {
-    return [];
+    return null;
   }
 }
 

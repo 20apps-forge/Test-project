@@ -75,14 +75,33 @@ export function ChatsPage({
 
   useEffect(() => {
     const logoUrl = GLOBAL_ASSET_REGISTRY.entryPages.ChatsPage.photos.logo;
-    let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!iconLink) {
-      iconLink = document.createElement('link');
+    const existingLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const prevHref = existingLink?.getAttribute('href') ?? null;
+    const prevType = existingLink?.getAttribute('type') ?? null;
+    const iconLink = existingLink ?? document.createElement('link');
+    if (!existingLink) {
       iconLink.rel = 'icon';
       document.head.appendChild(iconLink);
     }
     iconLink.type = 'image/webp';
     iconLink.href = logoUrl;
+
+    return () => {
+      if (!existingLink) {
+        iconLink.remove();
+        return;
+      }
+      if (prevHref === null) {
+        existingLink.removeAttribute('href');
+      } else {
+        existingLink.setAttribute('href', prevHref);
+      }
+      if (prevType === null) {
+        existingLink.removeAttribute('type');
+      } else {
+        existingLink.setAttribute('type', prevType);
+      }
+    };
   }, []);
 
   useEffect(() => {

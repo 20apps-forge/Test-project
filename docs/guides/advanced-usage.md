@@ -9,7 +9,7 @@ How to extend the modular Entry / Runner / Target architecture while adhering to
 - Never import UI primitives across pages (for example, `SupportPage` must not import from `src/components/entryPages/ChatsPage/`).
 - Each page owns its own `<Page>/{layout,sections,ui}/` folder under `src/components/entryPages/` or `src/components/trgpages/`.
 - Only `src/components/shared/` (`ErrorBoundary`) is shared across page boundaries.
-- Target pages (`windowsLight`, `SupportPage`) and alternate entry pages (`InstagramEntryPage`, `WorkspacePage`) render without the Facebook `TopNav` (`showChatsTopNav` in `src/App.tsx`).
+- Target pages (`windowsLight`, `SupportPage`) and alternate entry pages (`InstagramEntryPage`) render without the Facebook `TopNav` (`showChatsTopNav` in `src/App.tsx`).
 
 ---
 

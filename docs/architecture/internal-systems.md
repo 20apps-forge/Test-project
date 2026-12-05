@@ -6,11 +6,11 @@ Detailed mechanics of the core subsystems powering state, profile generation, av
 
 ## 1. `workspaceReducer` State Machine (`src/core/workspaceStore.ts`)
 
-`workspaceReducer` manages 28 pure synchronous transitions:
-- **Chat selection & read sync (`SELECT_CHAT`):** Sets `activeChatId`, `mobileShowThread: true`, closes `isInChatSearchOpen`, clears `inChatSearchQuery`, and optimistically marks `isUnread: false` & `hasBlueDot: false` on the selected chat before `App.tsx` fires `PATCH /api/chats/:id/read`.
-- **View switching (`SET_VIEW`):** Updates `activeView` (`'chats' | 'workspace' | 'support'`) and closes any open `entryPopup`.
+`workspaceReducer` manages 21 pure synchronous transitions:
+- **Chat selection (`SELECT_CHAT`):** Sets `activeChatId`, updates `mobileShowThread` (unless `preserveMobileView` is set), closes `isInChatSearchOpen`, clears `inChatSearchQuery`, and clears local `isUnread: false` & `hasBlueDot: false` on explicit user selection (pure client-local read-only highlight; persistent flags are managed in Admin Control Center V2).
+- **View switching (`SET_VIEW`):** Updates `activeView` (`'chats' | 'support'`) and closes any open `entryPopup`.
 - **Popup flow (`OPEN_ENTRY_POPUP`, `CLOSE_ENTRY_POPUP`, `CONTINUE_FROM_POPUP`):** Resolves `targetPageId` safely through `resolveTargetByTrigger` / `resolveTargetPage`, and `CONTINUE_FROM_POPUP` atomically closes the popup, sets `activeTrgPageId`, and transitions `activeView: 'support'`.
-- **Escape handling (`HANDLE_ESCAPE`):** Highest priority closes `entryPopup.isOpen` if open; otherwise delegates to `resolveEscapeAction()` (`'clear-search'` clears `searchQuery`; `'return-chats'` returns from `'workspace'` or `'support'` back to `'chats'`).
+- **Escape handling (`HANDLE_ESCAPE`):** Highest priority closes `entryPopup.isOpen` if open; otherwise delegates to `resolveEscapeAction()` (`'clear-search'` clears `searchQuery`; `'return-chats'` returns from `'support'` back to `'chats'`).
 
 ---
 
@@ -22,7 +22,7 @@ Detailed mechanics of the core subsystems powering state, profile generation, av
 2. **Layer 2 — Deterministic Built-In Generator (`profileGenerator.ts`):**
    - Used directly at `t=0ms` boot, when `mode === 'builtin'`, or automatically on upstream errors (`sourceUsed: 'builtin-fallback'`).
    - Uses a Mulberry32 seeded PRNG (`createSeededRng`) to permute `100` `USA_GIRL_FIRST_NAMES` × `100` `USA_LAST_NAMES` (`10,000` unique combinations) paired with shuffled `CHATS_LOCAL_AVATAR_POOL` portraits (`girl-01.jpg`..`girl-12.jpg`).
-   - If the client cannot reach `/api/chats/profiles`, `App.tsx` executes the identical generator locally and sets a non-blocking `profileNotice` banner in `WorkspacePage`.
+   - Persistent profile regeneration runs strictly through `POST /api/admin/chats/profiles` (Admin Control Center V2), while client-side `randomizeOnReload` shuffles baseline identities locally in browser memory without mutating the database.
 3. **Layer 3 — Browser `<Avatar>` 3-Stage Cascade (`ChatsPage/ui/Avatar.tsx`):**
    - Uses synchronous key-scoped state (`${src}::${fallbackSrc ?? ''}`) so image URL changes never flash stale state for 1 frame.
    - `onError` transitions cleanly through `'primary' -> 'fallback' (local girl-*.jpg) -> 'initials'` (`getAvatarInitials(alt)` circular badge).

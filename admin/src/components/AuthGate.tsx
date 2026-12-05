@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
+import { Badge, Button, Card, CardBody, CardHeader, Input } from './ui';
 
 interface AuthGateProps {
   initialBaseUrl: string;
@@ -26,66 +27,59 @@ export function AuthGate({ initialBaseUrl, onConnect }: AuthGateProps) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
-      <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mb-5">
-          <span className="inline-flex items-center gap-1.5 rounded border border-zinc-900 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider dark:border-zinc-200">
-            <Lock className="h-3 w-3" /> ADMIN V2
-          </span>
-          <h1 className="mt-2.5 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-            Admin Control Center
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Connect directly to your live database API. Zero source-code coupling.
-          </p>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="grid gap-3.5">
-          <label className="grid gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            <span>API Base URL</span>
-            <input
-              type="url"
-              required
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="https://your-app.pages.dev"
-              className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </label>
-
-          <label className="grid gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            <span>
-              API Auth Token{' '}
-              <span className="font-normal text-zinc-400">(optional if public)</span>
+    <div className="flex min-h-screen items-center justify-center bg-[var(--ui-bg)] p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Lock className="h-3.5 w-3.5 text-[var(--ui-text-muted)]" />
+              <span>Admin Control Center</span>
             </span>
-            <input
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="Bearer / API_AUTH_TOKEN"
-              className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-          </label>
+          }
+          trailing={<Badge>ADMIN V2</Badge>}
+        />
+        <CardBody className="p-4">
+          {error && (
+            <div
+              role="alert"
+              className="mb-3 border border-[var(--ui-danger)]/45 bg-[var(--ui-danger-soft)] px-2.5 py-2 text-xs text-[var(--ui-danger)]"
+            >
+              {error}
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-1 w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {loading ? 'Connecting...' : 'Connect & Sync Schema'}
-          </button>
-        </form>
-      </div>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-xs text-[var(--ui-text-muted)]">
+              <span className="font-medium text-[var(--ui-text)]">API Base URL</span>
+              <Input
+                type="url"
+                required
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://your-app.pages.dev"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs text-[var(--ui-text-muted)]">
+              <span className="font-medium text-[var(--ui-text)]">
+                API Auth Token{' '}
+                <span className="font-normal text-[var(--ui-text-muted)]">(optional)</span>
+              </span>
+              <Input
+                type="password"
+                autoComplete="off"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder="Bearer / API_AUTH_TOKEN"
+              />
+            </label>
+
+            <Button type="submit" variant="primary" disabled={loading} className="mt-1 w-full">
+              {loading ? 'Connecting...' : 'Connect & Sync Schema'}
+            </Button>
+          </form>
+        </CardBody>
+      </Card>
     </div>
   );
 }

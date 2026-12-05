@@ -3,6 +3,8 @@ const EXCLUDED_EXPORT_PREFIXES = [
   'manage/',
   'node_modules/',
   'dist/',
+  'admin/node_modules/',
+  'admin/dist/',
   '.wrangler/',
   '.git/',
   'data/',
@@ -102,7 +104,6 @@ function escapeHtml(s) {
 }
 
 const FORBIDDEN_MANIFEST_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const PROTECTED_CORE_PAGE_IDS = new Set([]);
 const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
 const VALID_FOLDER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const ALLOWED_MANIFEST_ROOT_KEYS = new Set([
@@ -585,10 +586,6 @@ window.commitPageDetail = function () {
 window.confirmDeletePage = function (pageId) {
   const m = session.manifests.find((x) => x.pageId === pageId);
   if (!m) return;
-  if (PROTECTED_CORE_PAGE_IDS.has(m.pageId)) {
-    showToast('error', `Cannot delete required core page "${m.pageId}".`);
-    return;
-  }
   const sameGroup = session.manifests.filter((x) => x.group === m.group);
   if (sameGroup.length <= 1) {
     showToast('error', `Cannot delete the last remaining ${m.group} page.`);
@@ -602,11 +599,6 @@ window.confirmDeletePage = function (pageId) {
 window.doDeletePage = function () {
   const m = session.manifests.find((x) => x.pageId === deleteTargetId);
   if (!m) return;
-  if (PROTECTED_CORE_PAGE_IDS.has(m.pageId)) {
-    showToast('error', `Cannot delete required core page "${m.pageId}".`);
-    closeModal('deletePageModal');
-    return;
-  }
   const sameGroup = session.manifests.filter((x) => x.group === m.group);
   if (sameGroup.length <= 1) {
     showToast('error', `Cannot delete the last remaining ${m.group} page.`);

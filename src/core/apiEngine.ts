@@ -125,6 +125,23 @@ const NEXT_STATUS: Record<WorkspaceTaskStatus, WorkspaceTaskStatus> = {
   done: 'pending',
 };
 
+export function resolveEffectiveCorsOrigin(
+  rawCorsOrigin: string | undefined,
+  apiAuthToken: string | undefined
+): string {
+  const expectedAuthToken = apiAuthToken?.trim() || '';
+  const rawExplicitCorsOrigin = rawCorsOrigin?.trim() || '';
+  // When API_AUTH_TOKEN is enabled, never allow wildcard '*' (strip '*' entries and fall back to same-origin)
+  const explicitCorsOrigin = expectedAuthToken
+    ? rawExplicitCorsOrigin
+        .split(',')
+        .map((entry) => entry.trim().replace(/\/+$/, ''))
+        .filter((entry) => entry.length > 0 && entry !== '*')
+        .join(',')
+    : rawExplicitCorsOrigin;
+  return explicitCorsOrigin || (expectedAuthToken ? '' : '*');
+}
+
 export function resolveCorsHeaders(
   configuredCorsOrigin: string,
   requestOrigin: string | null = null
@@ -361,9 +378,10 @@ export function createApiEngine(
   options: CreateApiEngineOptions = {}
 ): ApiEngine {
   const expectedAuthToken = options.apiAuthToken?.trim() || '';
-  const explicitCorsOrigin = options.corsOrigin?.trim() || '';
-  // When API_AUTH_TOKEN is enabled without an explicit CORS_ALLOWED_ORIGIN, default to same-origin (omit wildcard '*')
-  const corsOrigin = explicitCorsOrigin || (expectedAuthToken ? '' : '*');
+  const corsOrigin = resolveEffectiveCorsOrigin(
+    options.corsOrigin,
+    expectedAuthToken
+  );
   const trustProxyHeaders = Boolean(options.trustProxyHeaders);
   const maxMutatingPerMinute =
     typeof options.rateLimitMaxMutatingPerMinute === 'number' &&
@@ -651,42 +669,6 @@ export function createApiEngine(
     );
     if (syncErr) return syncErr;
 
-    if (
-      (method === 'GET' || method === 'HEAD') &&
-      pathname === '/api/admin/health'
-    ) {
-      let storageHealthy = true;
-      if (persistence?.ping) {
-        try {
-          storageHealthy = await persistence.ping();
-        } catch {
-          storageHealthy = false;
-        }
-      }
-      const status = storageHealthy ? 200 : 503;
-      if (method === 'HEAD') {
-        return new Response(null, {
-          status,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store',
-            ...corsHeaders,
-          },
-        });
-      }
-      return respondJson(
-        {
-          ok: storageHealthy,
-          service: 'messenger-clone-api',
-          runtime: options.runtimeLabel ?? 'web-standard',
-          storageMode: resolvedStorageMode,
-          storageHealthy,
-          timestamp: new Date().toISOString(),
-        },
-        status
-      );
-    }
-
     if (pathname === '/api/config') {
       if (method === 'GET') {
         const isAuthProtectedRead = Boolean(
@@ -948,12 +930,15 @@ export function createApiEngine(
         latestItem.text.trim().length > 0
       ) {
         chat.lastMsg = latestItem.text;
+        chat.time = latestItem.time || '';
         chat.isMissedCall = false;
       } else if (latestItem?.kind === 'call') {
         chat.lastMsg = `You missed a call from ${chat.name}.`;
+        chat.time = latestItem.time || '';
         chat.isMissedCall = true;
       } else {
         chat.lastMsg = 'No messages';
+        chat.time = '';
         chat.isMissedCall = false;
       }
 
@@ -985,7 +970,24 @@ export function createApiEngine(
     if (method === 'POST' && pathname === '/api/admin/chats/profiles') {
       const bodyRes = await readJsonBody(request, corsHeaders);
       if (!bodyRes.ok) return bodyRes.response;
+      if ('__nonObjectPayload' in bodyRes.value) {
+        return respondError(
+          400,
+          'Request body must be a JSON object',
+          'INVALID_JSON'
+        );
+      }
       const body = bodyRes.value;
+      const ALLOWED_PROFILE_KEYS = new Set(['mode', 'scope', 'seed']);
+      for (const key of Object.keys(body)) {
+        if (!ALLOWED_PROFILE_KEYS.has(key)) {
+          return respondError(
+            400,
+            `Unknown profile field: "${key}"`,
+            'INVALID_PAYLOAD'
+          );
+        }
+      }
 
       const rawMode = body.mode;
       if (
@@ -1164,6 +1166,23 @@ export function createApiEngine(
 
         const bodyRes = await readJsonBody(request, corsHeaders);
         if (!bodyRes.ok) return bodyRes.response;
+        if ('__nonObjectPayload' in bodyRes.value) {
+          return respondError(
+            400,
+            'Request body must be a JSON object',
+            'INVALID_JSON'
+          );
+        }
+        const ALLOWED_MESSAGE_KEYS = new Set(['text']);
+        for (const key of Object.keys(bodyRes.value)) {
+          if (!ALLOWED_MESSAGE_KEYS.has(key)) {
+            return respondError(
+              400,
+              `Unknown message field: "${key}"`,
+              'INVALID_PAYLOAD'
+            );
+          }
+        }
         const rawText =
           typeof bodyRes.value.text === 'string'
             ? bodyRes.value.text.trim()
@@ -1276,7 +1295,28 @@ export function createApiEngine(
       if (method === 'POST') {
         const bodyRes = await readJsonBody(request, corsHeaders);
         if (!bodyRes.ok) return bodyRes.response;
+        if ('__nonObjectPayload' in bodyRes.value) {
+          return respondError(
+            400,
+            'Request body must be a JSON object',
+            'INVALID_JSON'
+          );
+        }
         const body = bodyRes.value;
+        const ALLOWED_TASK_CREATE_KEYS = new Set([
+          'title',
+          'details',
+          'linkedChatId',
+        ]);
+        for (const key of Object.keys(body)) {
+          if (!ALLOWED_TASK_CREATE_KEYS.has(key)) {
+            return respondError(
+              400,
+              `Unknown task field: "${key}"`,
+              'INVALID_PAYLOAD'
+            );
+          }
+        }
 
         const title =
           typeof body.title === 'string' ? body.title.trim() : '';
@@ -1618,6 +1658,41 @@ export function createApiEngine(
             'UNAUTHORIZED'
           );
         }
+      }
+      if (
+        (method === 'GET' || method === 'HEAD') &&
+        pathname === '/api/admin/health'
+      ) {
+        let storageHealthy = true;
+        if (persistence?.ping) {
+          try {
+            storageHealthy = await withMutationLock(() => persistence.ping!());
+          } catch {
+            storageHealthy = false;
+          }
+        }
+        const status = storageHealthy ? 200 : 503;
+        if (method === 'HEAD') {
+          return new Response(null, {
+            status,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              ...corsHeaders,
+            },
+          });
+        }
+        return respondJson(
+          {
+            ok: storageHealthy,
+            service: 'messenger-clone-api',
+            runtime: options.runtimeLabel ?? 'web-standard',
+            storageMode: resolvedStorageMode,
+            storageHealthy,
+            timestamp: new Date().toISOString(),
+          },
+          status
+        );
       }
       if (isMutatingRequest) {
         if (isRateLimited(request)) {

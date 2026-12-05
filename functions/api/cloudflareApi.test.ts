@@ -182,11 +182,16 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   const isolateA = createPagesApiHandler();
   const isolateB = createPagesApiHandler();
 
+  const kvEnv: CloudflarePagesEnv = {
+    APP_STATE_KV: sharedKv,
+    ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+  };
+
   const kvHealthRes = await invokePagesFunction(
     isolateA,
     '/api/admin/health',
     undefined,
-    { APP_STATE_KV: sharedKv }
+    kvEnv
   );
   assert.equal(kvHealthRes.status, 200);
   assert.equal(
@@ -213,7 +218,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
         },
       }),
     },
-    { APP_STATE_KV: sharedKv }
+    kvEnv
   );
   assert.equal(patchRes.status, 200);
 
@@ -225,7 +230,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pages: { unknown: { a: 'b' } } }),
     },
-    { APP_STATE_KV: sharedKv }
+    kvEnv
   );
   assert.equal(badPagePatchRes.status, 400);
   assert.equal(((await badPagePatchRes.json()) as { code: string }).code, 'INVALID_APP_CONFIG');
@@ -238,7 +243,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'KV Cross-Isolate Task' }),
     },
-    { APP_STATE_KV: sharedKv }
+    kvEnv
   );
   assert.equal(taskRes.status, 201);
 
@@ -274,7 +279,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
     isolateB,
     '/api/admin/tasks',
     undefined,
-    { APP_STATE_KV: sharedKv }
+    kvEnv
   );
   const tasksB = (await tasksBRes.json()) as { tasks: Array<{ title: string }> };
   assert.equal(tasksB.tasks[0]?.title, 'KV Cross-Isolate Task');
@@ -290,6 +295,10 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   } as unknown as KVNamespace;
 
   const brokenKvHandler = createPagesApiHandler();
+  const brokenKvAdminEnv: CloudflarePagesEnv = {
+    APP_STATE_KV: brokenKv,
+    ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+  };
   const fallbackRes = await invokePagesFunction(
     brokenKvHandler,
     '/api/chats',
@@ -302,7 +311,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
     brokenKvHandler,
     '/api/admin/health',
     undefined,
-    { APP_STATE_KV: brokenKv }
+    brokenKvAdminEnv
   );
   assert.equal(brokenKvHealth.status, 503);
   const brokenKvHealthJson = (await brokenKvHealth.json()) as {
@@ -320,7 +329,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Should fail on KV outage' }),
     },
-    { APP_STATE_KV: brokenKv }
+    brokenKvAdminEnv
   );
   assert.equal(brokenKvWrite.status, 503);
   assert.equal(
@@ -464,10 +473,12 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
   try {
     const isolateA = createPagesApiHandler();
     const isolateB = createPagesApiHandler();
-
-    const healthA = await invokePagesFunction(isolateA, '/api/admin/health', undefined, {
+    const d1AdminEnv: CloudflarePagesEnv = {
       DB: d1,
-    });
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+    };
+
+    const healthA = await invokePagesFunction(isolateA, '/api/admin/health', undefined, d1AdminEnv);
     assert.equal(healthA.status, 200);
     const healthJson = (await healthA.json()) as {
       storageMode: string;
@@ -494,7 +505,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
           },
         }),
       },
-      { DB: d1 }
+      d1AdminEnv
     );
     assert.equal(patchRes.status, 200);
 
@@ -506,7 +517,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: 'Persisted in Cloudflare D1' }),
       },
-      { DB: d1 }
+      d1AdminEnv
     );
     assert.equal(msgRes.status, 201);
 
@@ -518,7 +529,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'D1 Edge Task', linkedChatId: 4 }),
       },
-      { DB: d1 }
+      d1AdminEnv
     );
     assert.equal(taskRes.status, 201);
     assert.equal(getBatchCallCount(), 3);
@@ -562,7 +573,7 @@ test('Cloudflare Pages Function persists state across isolates via D1 DB binding
       isolateB,
       '/api/admin/tasks',
       undefined,
-      { DB: d1 }
+      d1AdminEnv
     );
     const tasksB = (await tasksBRes.json()) as { tasks: Array<{ title: string }> };
     assert.equal(tasksB.tasks[0]?.title, 'D1 Edge Task');
@@ -588,6 +599,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
       DB: d1,
       DATABASE_URL: neonUrl,
       APP_STATE_KV: sharedKv,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
     });
     assert.equal(((await d1First.json()) as { storageMode: string }).storageMode, 'cloudflare-d1');
 
@@ -595,6 +607,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     const neonSecond = await invokePagesFunction(handler, '/api/admin/health', undefined, {
       DATABASE_URL: neonUrl,
       APP_STATE_KV: sharedKv,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
     });
     assert.equal(((await neonSecond.json()) as { storageMode: string }).storageMode, 'postgresql');
 
@@ -606,7 +619,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ popup: { continueLabel: 'Continue Neon' } }),
       },
-      { DATABASE_URL: neonUrl }
+      { DATABASE_URL: neonUrl, ALLOW_UNAUTHENTICATED_ADMIN: 'true' }
     );
     assert.equal(neonSaveRes.status, 200);
 
@@ -628,6 +641,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
     const kvFallback = await invokePagesFunction(handler, '/api/admin/health', undefined, {
       DATABASE_URL: 'invalid://url',
       APP_STATE_KV: sharedKv,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
     });
     assert.equal(((await kvFallback.json()) as { storageMode: string }).storageMode, 'cloudflare-kv');
 
@@ -666,7 +680,7 @@ test('Cloudflare Pages Function enforces DB -> DATABASE_URL -> APP_STATE_KV -> m
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: 'Rejected during D1 outage' }),
       },
-      { DB: brokenD1 }
+      { DB: brokenD1, ALLOW_UNAUTHENTICATED_ADMIN: 'true' }
     );
     assert.equal(outageMsgRes.status, 503);
     assert.equal(
@@ -748,9 +762,10 @@ test('Edge createNeonPersistence executes stateless HTTP $1..$n queries and atom
     const handler = createPagesApiHandler({
       createNeonPersistenceOverride: () => neonPersistence,
     });
-    const neonEnv = {
+    const neonEnv: CloudflarePagesEnv = {
       DATABASE_URL:
         'postgresql://user:pass@ep-edge.us-east-2.aws.neon.tech/neondb',
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
     };
 
     const healthRes = await invokePagesFunction(
@@ -1030,6 +1045,10 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
 
   try {
     const handler = createPagesApiHandler({ rateLimitMaxMutatingPerMinute: 500 });
+    const strictD1AdminEnv: CloudflarePagesEnv = {
+      DB: strictD1,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+    };
     for (let i = 1; i <= 105; i += 1) {
       const msgRes = await invokePagesFunction(
         handler,
@@ -1039,7 +1058,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: `D1 Stress Message #${i}` }),
         },
-        { DB: strictD1 }
+        strictD1AdminEnv
       );
       assert.equal(msgRes.status, 201);
     }
@@ -1052,7 +1071,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title: `D1 Stress Task #${i}`, linkedChatId: 1 }),
         },
-        { DB: strictD1 }
+        strictD1AdminEnv
       );
       assert.equal(taskRes.status, 201);
     }
@@ -1076,7 +1095,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
       coldIsolate,
       '/api/admin/tasks',
       undefined,
-      { DB: strictD1 }
+      strictD1AdminEnv
     );
     const tasksJson = (await tasksRes.json()) as { tasks: Array<{ title: string }> };
     assert.ok(tasksJson.tasks.length >= 105);
@@ -1246,4 +1265,127 @@ test('Phase 02 (AUDIT25-03, 04, 16): Edge enforces REQUIRE_ADMIN_AUTH fail-close
   assert.equal(disallowed.status, 200);
   assert.equal(disallowed.headers.get('access-control-allow-origin'), null);
   assert.equal(disallowed.headers.get('vary'), 'Origin');
+});
+
+test('Phase 01 (AUDIT26-01, 03, 04): Edge fails closed on /api/admin/* with persistent bindings, returns 503 STORAGE_INIT_FAILED on Neon init error, and strips wildcard CORS with auth token', async () => {
+  const { d1, close } = createMockD1Database();
+  const sharedKv = createMockKvNamespace();
+  const neonUrl = 'postgresql://user:pass@ep-prod.us-east-2.aws.neon.tech/neondb';
+
+  try {
+    const handler = createPagesApiHandler();
+
+    // 1) AUDIT26-01: Persistent bindings WITHOUT NODE_ENV=production or API_AUTH_TOKEN fail closed (503) on /api/admin/*
+    for (const boundEnv of [
+      { DB: d1 },
+      { APP_STATE_KV: sharedKv },
+      { DATABASE_URL: neonUrl },
+    ] as CloudflarePagesEnv[]) {
+      const adminBlocked = await invokePagesFunction(
+        handler,
+        '/api/admin/health',
+        undefined,
+        boundEnv
+      );
+      assert.equal(adminBlocked.status, 503);
+      assert.equal(
+        ((await adminBlocked.json()) as { code: string }).code,
+        'ADMIN_AUTH_NOT_CONFIGURED'
+      );
+
+      // Public read routes still succeed when admin fails closed (skip live network Neon URL by checking D1 & KV)
+      if (!boundEnv.DATABASE_URL) {
+        const publicConfig = await invokePagesFunction(
+          handler,
+          '/api/config',
+          undefined,
+          boundEnv
+        );
+        assert.equal(publicConfig.status, 200);
+      }
+    }
+
+    // With API_AUTH_TOKEN configured, D1 binding enforces 401 without token and 200 with token
+    const d1Unauth = await invokePagesFunction(
+      handler,
+      '/api/admin/health',
+      undefined,
+      { DB: d1, API_AUTH_TOKEN: 'edge-bound-secret' }
+    );
+    assert.equal(d1Unauth.status, 401);
+
+    const d1Auth = await invokePagesFunction(
+      handler,
+      '/api/admin/health',
+      { headers: { Authorization: 'Bearer edge-bound-secret' } },
+      { DB: d1, API_AUTH_TOKEN: 'edge-bound-secret' }
+    );
+    assert.equal(d1Auth.status, 200);
+
+    // 2) AUDIT26-03: Neon initialization failure returns 503 STORAGE_INIT_FAILED instead of falling through to KV/memory
+    const failingNeonHandler = createPagesApiHandler({
+      createNeonPersistenceOverride: () => {
+        throw new Error('Simulated Neon client boot failure');
+      },
+    });
+    const neonInitErr = await invokePagesFunction(
+      failingNeonHandler,
+      '/api/config',
+      { headers: { Origin: 'https://admin.edge.test' } },
+      {
+        DATABASE_URL: neonUrl,
+        APP_STATE_KV: sharedKv,
+        API_AUTH_TOKEN: 'edge-neon-secret',
+        CORS_ALLOWED_ORIGIN: '*, https://admin.edge.test',
+      }
+    );
+    assert.equal(neonInitErr.status, 503);
+    assert.equal(neonInitErr.headers.get('cache-control'), 'no-store');
+    assert.equal(
+      neonInitErr.headers.get('access-control-allow-origin'),
+      'https://admin.edge.test'
+    );
+    assert.equal(
+      ((await neonInitErr.json()) as { code: string }).code,
+      'STORAGE_INIT_FAILED'
+    );
+
+    // 3) AUDIT26-04: Explicit CORS_ALLOWED_ORIGIN=* is ignored when API_AUTH_TOKEN is set
+    const wildcardAuthRes = await invokePagesFunction(
+      handler,
+      '/api/health',
+      { headers: { Origin: 'https://evil.example.com' } },
+      { API_AUTH_TOKEN: 'edge-cors-secret', CORS_ALLOWED_ORIGIN: '*' }
+    );
+    assert.equal(wildcardAuthRes.status, 200);
+    assert.equal(wildcardAuthRes.headers.get('access-control-allow-origin'), null);
+
+    // Mixed allowlist strips '*' while retaining explicit trusted origins
+    const mixedAllowed = await invokePagesFunction(
+      handler,
+      '/api/health',
+      { headers: { Origin: 'https://admin.edge.test' } },
+      {
+        API_AUTH_TOKEN: 'edge-cors-secret',
+        CORS_ALLOWED_ORIGIN: '*, https://admin.edge.test',
+      }
+    );
+    assert.equal(
+      mixedAllowed.headers.get('access-control-allow-origin'),
+      'https://admin.edge.test'
+    );
+
+    const mixedDisallowed = await invokePagesFunction(
+      handler,
+      '/api/health',
+      { headers: { Origin: 'https://evil.edge.test' } },
+      {
+        API_AUTH_TOKEN: 'edge-cors-secret',
+        CORS_ALLOWED_ORIGIN: '*, https://admin.edge.test',
+      }
+    );
+    assert.equal(mixedDisallowed.headers.get('access-control-allow-origin'), null);
+  } finally {
+    close();
+  }
 });

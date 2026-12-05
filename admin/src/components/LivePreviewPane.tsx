@@ -1,6 +1,7 @@
 import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 import { resolveSafeHttpBaseUrl } from '../api';
 import type { PreviewViewport } from '../types';
+import { Badge, Button } from './ui';
 
 interface LivePreviewPaneProps {
   apiBaseUrl: string;
@@ -19,72 +20,79 @@ export function LivePreviewPane({
 }: LivePreviewPaneProps) {
   const base = resolveSafeHttpBaseUrl(apiBaseUrl);
   const previewUrl = `${base}/?_preview_ts=${previewNonce}`;
+  let isCrossOrigin = false;
+  try {
+    if (typeof window !== 'undefined') {
+      isCrossOrigin = new URL(base).origin !== window.location.origin;
+    }
+  } catch {
+    isCrossOrigin = false;
+  }
 
   return (
     <aside
       id="preview-pane"
       aria-label="Live Split Preview"
-      className="flex h-[640px] w-full shrink-0 flex-col border-t border-zinc-200 bg-zinc-100 xl:sticky xl:top-12 xl:h-[calc(100vh-3rem)] xl:w-[46%] xl:min-w-[360px] xl:max-w-[680px] xl:border-t-0 xl:border-l dark:border-zinc-800 dark:bg-zinc-950"
+      className="flex h-[620px] w-full shrink-0 flex-col border-t border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] xl:sticky xl:top-11 xl:h-[calc(100vh-2.75rem)] xl:w-[46%] xl:min-w-[360px] xl:max-w-[680px] xl:border-t-0 xl:border-l"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <strong className="text-xs font-semibold">Live Public Preview</strong>
-          <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-            {viewport === 'mobile' ? '390px' : '1440px'}
-          </span>
+          <span className="text-xs font-medium text-[var(--ui-text)]">Live Preview</span>
+          <Badge>{viewport === 'mobile' ? '390px' : '1440px'}</Badge>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            variant={viewport === 'desktop' ? 'primary' : 'secondary'}
+            size="xs"
             onClick={() => onChangeViewport('desktop')}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
-              viewport === 'desktop'
-                ? 'border-blue-600 bg-blue-600 text-white'
-                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300'
-            }`}
           >
             <Monitor className="h-3 w-3" /> Desktop 1440px
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={viewport === 'mobile' ? 'primary' : 'secondary'}
+            size="xs"
             onClick={() => onChangeViewport('mobile')}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
-              viewport === 'mobile'
-                ? 'border-blue-600 bg-blue-600 text-white'
-                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300'
-            }`}
           >
             <Smartphone className="h-3 w-3" /> Mobile 390px
-          </button>
-          <button
-            type="button"
-            onClick={onReload}
-            className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
-          >
+          </Button>
+          <Button variant="secondary" size="xs" onClick={onReload}>
             <RotateCw className="h-3 w-3" /> Reload
-          </button>
+          </Button>
           <a
             href={`${base}/`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-none border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-xs font-medium text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-surface-subtle)]"
           >
             Open <ExternalLink className="h-3 w-3" />
           </a>
         </div>
       </div>
 
+      {isCrossOrigin && (
+        <div
+          role="note"
+          className="border-b border-[var(--ui-warn)]/40 bg-[var(--ui-warn-soft)] px-3 py-2 text-[11px] text-[var(--ui-warn)]"
+        >
+          Cross-origin preview ({base}): allow this admin origin via{' '}
+          <code className="font-mono">ADMIN_FRAME_ANCESTORS</code> (Express) or{' '}
+          <code className="font-mono">public/_headers</code>{' '}
+          <code className="font-mono">frame-ancestors</code> (Cloudflare Pages), or use{' '}
+          <strong>Open</strong>.
+        </div>
+      )}
+
       <div className="flex flex-1 items-start justify-center overflow-auto p-3">
         <div
-          className={`h-full min-h-[540px] overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm transition-all dark:border-zinc-800 ${
+          className={`h-full min-h-[520px] overflow-hidden border border-[var(--ui-border)] bg-white transition-all ${
             viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full max-w-[1440px]'
           }`}
         >
           <iframe
             src={previewUrl}
             title="Public App Live Preview"
-            className="block h-full min-h-[540px] w-full border-0"
+            className="block h-full min-h-[520px] w-full border-0"
           />
         </div>
       </div>

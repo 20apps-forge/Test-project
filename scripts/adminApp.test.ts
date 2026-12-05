@@ -105,3 +105,188 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   assert.ok(overviewTsx.includes('Offline / Unknown'));
   assert.ok(jsonInspectorTsx.includes("draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}'"));
 });
+
+test('PRODUCTION-HARDENING-026 Phase 03 (AUDIT26-05..09): site.appName sync, admin lockfile, cross-origin preview, structured page forms, and delete/refresh guards', () => {
+  const publicAppTsx = fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.tsx'), 'utf8');
+  const lockPath = path.join(ADMIN_DIR, 'package-lock.json');
+  const apiTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'api.ts'), 'utf8');
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+  const previewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
+    'utf8'
+  );
+
+  // AUDIT26-05: site.appName synced to document.title
+  assert.ok(publicAppTsx.includes('appConfig.site.appName'));
+  assert.ok(publicAppTsx.includes('document.title = nextTitle'));
+
+  // AUDIT26-06: deterministic admin/package-lock.json exists and is valid JSON
+  assert.ok(fs.existsSync(lockPath), 'admin/package-lock.json must exist');
+  const lockJson = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.ok(Number(lockJson.lockfileVersion) >= 2);
+
+  // AUDIT26-07: LivePreviewPane cross-origin notice with ADMIN_FRAME_ANCESTORS / public/_headers guidance
+  assert.ok(previewTsx.includes('isCrossOrigin'));
+  assert.ok(previewTsx.includes('ADMIN_FRAME_ANCESTORS'));
+  assert.ok(previewTsx.includes('public/_headers'));
+
+  // AUDIT26-08: structured per-page form cards (basePath.length < 3) + invalid JSON blocks Save
+  assert.ok(configSectionTsx.includes('basePath.length < 3'));
+  assert.ok(configSectionTsx.includes('onJsonErrorChange'));
+  assert.ok(appTsx.includes('invalidJsonPaths'));
+  assert.ok(appTsx.includes('disabled={saving || invalidJsonPaths.length > 0}'));
+
+  // AUDIT26-09: non-wiping fetchConfigHistory + Refresh ConfirmBar + LiveData delete ConfirmBar & busy locks + taskDrafts sync
+  assert.ok(apiTs.includes('Promise<ConfigHistoryEntry[] | null>'));
+  assert.ok(appTsx.includes('if (history !== null)'));
+  assert.ok(appTsx.includes('confirmRefreshOpen'));
+  assert.ok(appTsx.includes('Discard & Refresh'));
+  assert.ok(liveDataTsx.includes("import { ConfirmBar } from './ConfirmBar'"));
+  assert.ok(liveDataTsx.includes('pendingDeleteMsg'));
+  assert.ok(liveDataTsx.includes('deletingMsgId'));
+  assert.ok(liveDataTsx.includes('pendingDeleteTask'));
+  assert.ok(liveDataTsx.includes('deletingTaskId'));
+  assert.ok(liveDataTsx.includes('tasksSyncKey'));
+});
+
+test('ADMIN-V2-UI-UX-UPDATE Phases 01-03 (UIUX-01..07): shared flat ui/ primitives, Segoe UI tokens, sticky/overflow-free shell, smart config controls, and table empty states', () => {
+  const uiDir = path.join(ADMIN_DIR, 'src', 'components', 'ui');
+  for (const file of [
+    'index.ts',
+    'Button.tsx',
+    'Input.tsx',
+    'Select.tsx',
+    'Textarea.tsx',
+    'Toggle.tsx',
+    'Card.tsx',
+    'Badge.tsx',
+    'Table.tsx',
+    'Toast.tsx',
+  ]) {
+    assert.ok(fs.existsSync(path.join(uiDir, file)), `shared ui/${file} must exist`);
+  }
+
+  const indexCss = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'index.css'), 'utf8');
+  assert.ok(indexCss.includes('"Segoe UI"'));
+  assert.ok(indexCss.includes('--radius: 0rem'));
+  assert.ok(indexCss.includes('color-scheme: dark'));
+  assert.ok(indexCss.includes('color-scheme: light'));
+  assert.ok(indexCss.includes('scrollbar-width: thin'));
+
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+  assert.ok(sidebarTsx.includes('overflow-x-hidden'));
+  assert.ok(sidebarTsx.includes('md:sticky'));
+  assert.ok(sidebarTsx.includes('min-w-0 flex-1'));
+  assert.ok(sidebarTsx.includes('min-w-0 truncate'));
+  assert.ok(!sidebarTsx.includes('(auto-synced)'));
+
+  const topBarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'TopBar.tsx'),
+    'utf8'
+  );
+  assert.ok(!topBarTsx.includes('rounded-full'));
+
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  assert.ok(appTsx.includes("from './components/ui'"));
+  assert.ok(appTsx.includes('sticky top-11'));
+  assert.ok(appTsx.includes('readInitialSectionFromUrl'));
+  assert.ok(appTsx.includes("url.searchParams.set('section'"));
+  assert.ok(appTsx.includes('<Toast'));
+
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  assert.ok(configSectionTsx.includes('export function formatConfigLabel'));
+  assert.ok(configSectionTsx.includes('shouldUseTextarea'));
+  assert.ok(configSectionTsx.includes("isPageScope && key === 'pageId'"));
+  assert.ok(configSectionTsx.includes('<Toggle'));
+  assert.ok(configSectionTsx.includes('Add Mapping'));
+
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+  const historyTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'HistorySection.tsx'),
+    'utf8'
+  );
+  const overviewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'OverviewSection.tsx'),
+    'utf8'
+  );
+  const jsonInspectorTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'JsonInspectorSection.tsx'),
+    'utf8'
+  );
+  const previewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
+    'utf8'
+  );
+
+  for (const [name, src] of [
+    ['LiveDataSection.tsx', liveDataTsx],
+    ['HistorySection.tsx', historyTsx],
+    ['OverviewSection.tsx', overviewTsx],
+    ['JsonInspectorSection.tsx', jsonInspectorTsx],
+    ['LivePreviewPane.tsx', previewTsx],
+  ]) {
+    assert.ok(src.includes("from './ui'"), `${name} must use shared ui/ primitives`);
+    assert.ok(!src.includes('shadow-sm'), `${name} must not use shadow-sm`);
+  }
+
+  assert.ok(liveDataTsx.includes('TableEmptyRow'));
+  assert.ok(historyTsx.includes('TableEmptyRow'));
+  assert.ok(overviewTsx.includes('@container'));
+  assert.ok(liveDataTsx.includes('autoWidth'));
+
+  const uiSelectTsx = fs.readFileSync(path.join(uiDir, 'Select.tsx'), 'utf8');
+  const uiInputTsx = fs.readFileSync(path.join(uiDir, 'Input.tsx'), 'utf8');
+  assert.ok(uiSelectTsx.includes('autoWidth'));
+  assert.ok(uiInputTsx.includes('autoWidth'));
+});
+
+test('ADMIN-V2-SIDEBAR-UI-UPDATE Phases 01-02 (SBA-01..05): w-64 readability, flush filter clear UX, clean Database rows, and mobile drawer ARIA/focus isolation', () => {
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+  const topBarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'TopBar.tsx'),
+    'utf8'
+  );
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+
+  // Phase 01: SBA-01, SBA-04, SBA-05
+  assert.ok(sidebarTsx.includes('w-64'));
+  assert.ok(sidebarTsx.includes('Clear page filter'));
+  assert.ok(sidebarTsx.includes('No pages loaded'));
+  assert.ok(sidebarTsx.includes('No matching pages'));
+  assert.ok(!sidebarTsx.includes('<Badge>DB</Badge>'));
+  assert.ok(!sidebarTsx.includes('<Badge>REV</Badge>'));
+  assert.ok(!sidebarTsx.includes('<Badge>JSON</Badge>'));
+
+  // Phase 02: SBA-02, SBA-03
+  assert.ok(sidebarTsx.includes('id="admin-sidebar"'));
+  assert.ok(sidebarTsx.includes('invisible'));
+  assert.ok(sidebarTsx.includes('md:visible'));
+  assert.ok(sidebarTsx.includes('aria-current'));
+  assert.ok(sidebarTsx.includes('focus-visible:outline-1'));
+  assert.ok(sidebarTsx.includes('Close navigation'));
+  assert.ok(sidebarTsx.includes('py-2'));
+  assert.ok(topBarTsx.includes('aria-expanded={mobileOpen}'));
+  assert.ok(topBarTsx.includes('aria-controls="admin-sidebar"'));
+  assert.ok(appTsx.includes('mobileOpen={mobileNavOpen}'));
+});
+

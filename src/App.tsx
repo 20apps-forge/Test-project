@@ -292,6 +292,13 @@ export default function App() {
   }, [refreshFromApi]);
 
   useEffect(() => {
+    const nextTitle = appConfig.site.appName?.trim();
+    if (typeof document !== 'undefined' && nextTitle) {
+      document.title = nextTitle;
+    }
+  }, [appConfig.site.appName]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === 'Escape') {

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Code2, List, Plus, X } from 'lucide-react';
 import type { AdminSchema, GlobalAppConfig } from '../types';
+import { Button, Card, CardHeader, Input, Select, Textarea, Toggle } from './ui';
 
 interface ConfigSectionProps {
   targetObj: Record<string, unknown>;
@@ -8,11 +10,56 @@ interface ConfigSectionProps {
   schema: AdminSchema | null;
   onUpdatePath: (pathParts: string[], value: unknown) => void;
   onInvalidJson: (message: string) => void;
+  onJsonErrorChange?: (pathStr: string, hasError: boolean) => void;
+}
+
+const TOKEN_LABELS: Record<string, string> = {
+  id: 'ID',
+  url: 'URL',
+  api: 'API',
+  ui: 'UI',
+  db: 'DB',
+  trg: 'Target',
+  aria: 'ARIA',
+  ms: '(ms)',
+  cta: 'CTA',
+  faq: 'FAQ',
+  bg: 'Background',
+};
+
+export function formatConfigLabel(rawKey: string): string {
+  const spaced = rawKey
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([a-zA-Z])(\d+)/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+
+  if (!spaced) return rawKey;
+
+  const words = spaced.split(/\s+/);
+  return words
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (
+        lower === 'id' &&
+        idx === words.length - 1 &&
+        idx > 0 &&
+        words[idx - 1].toLowerCase() === 'page'
+      ) {
+        return '';
+      }
+      if (TOKEN_LABELS[lower]) {
+        return TOKEN_LABELS[lower];
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .filter(Boolean)
+    .join(' ');
 }
 
 function getEnumOptions(pathStr: string, schema: AdminSchema | null): string[] | null {
   if (pathStr === 'routing.activeEntryPageId') {
-    return (schema?.entryPageIds || []).filter((id) => id !== 'workspace-control');
+    return schema?.entryPageIds || [];
   }
   if (pathStr === 'routing.activeTrgPageId') {
     return schema?.trgRouteIds || [];
@@ -29,12 +76,30 @@ function getEnumOptions(pathStr: string, schema: AdminSchema | null): string[] |
   return null;
 }
 
+function shouldUseTextarea(key: string, val: string): boolean {
+  if (val.length > 72 || val.includes('\n')) return true;
+  if (/(label|title|aria|prefix|heading|url|id)$/i.test(key)) return false;
+  return /(paragraph|description|subtitle|message|body|notice|summary)/i.test(key);
+}
+
+function isFlatStringRecord(val: unknown): val is Record<string, string> {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  return Object.values(val as Record<string, unknown>).every((v) => typeof v === 'string');
+}
+
+interface StringMapRow {
+  id: number;
+  key: string;
+  val: string;
+}
+
 interface SettingControlProps {
   pathParts: string[];
   value: unknown;
   schema: AdminSchema | null;
   onUpdatePath: (pathParts: string[], value: unknown) => void;
   onInvalidJson: (message: string) => void;
+  onJsonErrorChange?: (pathStr: string, hasError: boolean) => void;
 }
 
 function SettingControl({
@@ -43,19 +108,50 @@ function SettingControl({
   schema,
   onUpdatePath,
   onInvalidJson,
+  onJsonErrorChange,
 }: SettingControlProps) {
   const pathStr = pathParts.join('.');
+  const leafKey = pathParts[pathParts.length - 1] || '';
   const enumOpts = getEnumOptions(pathStr, schema);
+  const flatStringMap = isFlatStringRecord(value);
   const serializedValue =
     typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : '';
+
   const [jsonDraft, setJsonDraft] = useState(serializedValue);
   const [jsonErr, setJsonErr] = useState(false);
+  const [jsonErrMsg, setJsonErrMsg] = useState('');
+  const [rawMapMode, setRawMapMode] = useState(false);
+  const [mapRows, setMapRows] = useState<StringMapRow[]>(() =>
+    flatStringMap
+      ? Object.entries(value).map(([k, v], i) => ({ id: i + 1, key: k, val: v }))
+      : []
+  );
+  const nextRowIdRef = useRef(1000);
   const [numDraft, setNumDraft] = useState(typeof value === 'number' ? String(value) : '');
+  const onJsonErrorChangeRef = useRef(onJsonErrorChange);
+  onJsonErrorChangeRef.current = onJsonErrorChange;
 
   useEffect(() => {
     setJsonDraft(serializedValue);
     setJsonErr(false);
-  }, [serializedValue]);
+    setJsonErrMsg('');
+    if (flatStringMap && value && typeof value === 'object' && !Array.isArray(value)) {
+      setMapRows(
+        Object.entries(value as Record<string, string>).map(([k, v], i) => ({
+          id: i + 1,
+          key: k,
+          val: v,
+        }))
+      );
+    }
+    onJsonErrorChangeRef.current?.(pathStr, false);
+  }, [pathStr, serializedValue, flatStringMap]);
+
+  useEffect(() => {
+    return () => {
+      onJsonErrorChangeRef.current?.(pathStr, false);
+    };
+  }, [pathStr]);
 
   useEffect(() => {
     if (typeof value === 'number') {
@@ -63,45 +159,75 @@ function SettingControl({
     }
   }, [value]);
 
-  const inputClass =
-    'w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
+  const commitMapRows = (nextRows: StringMapRow[]) => {
+    setMapRows(nextRows);
+    const seen = new Set<string>();
+    let hasError = false;
+    let errText = '';
+    const built: Record<string, string> = {};
+
+    for (const row of nextRows) {
+      const trimmedKey = row.key.trim();
+      if (!trimmedKey) {
+        hasError = true;
+        errText = 'Mapping key cannot be empty.';
+        continue;
+      }
+      if (trimmedKey === '__proto__' || trimmedKey === 'constructor' || trimmedKey === 'prototype') {
+        hasError = true;
+        errText = `Forbidden key: ${trimmedKey}`;
+        continue;
+      }
+      if (seen.has(trimmedKey)) {
+        hasError = true;
+        errText = `Duplicate key: "${trimmedKey}"`;
+        continue;
+      }
+      seen.add(trimmedKey);
+      built[trimmedKey] = row.val;
+    }
+
+    setJsonErr(hasError);
+    setJsonErrMsg(errText);
+    onJsonErrorChangeRef.current?.(pathStr, hasError);
+    if (!hasError) {
+      onUpdatePath(pathParts, built);
+    }
+  };
 
   if (enumOpts) {
     return (
-      <select
+      <Select
+        compact
+        aria-label={formatConfigLabel(leafKey)}
         value={String(value ?? '')}
         onChange={(e) => onUpdatePath(pathParts, e.target.value)}
-        className={inputClass}
       >
         {enumOpts.map((opt) => (
           <option key={opt} value={opt}>
             {opt}
           </option>
         ))}
-      </select>
+      </Select>
     );
   }
 
   if (typeof value === 'boolean') {
     return (
-      <label className="inline-flex cursor-pointer items-center gap-2.5">
-        <input
-          type="checkbox"
-          checked={value}
-          onChange={(e) => onUpdatePath(pathParts, e.target.checked)}
-          className="h-4 w-4 accent-blue-600"
-        />
-        <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-          {value ? 'true' : 'false'}
-        </span>
-      </label>
+      <Toggle
+        checked={value}
+        ariaLabel={formatConfigLabel(leafKey)}
+        onChange={(next) => onUpdatePath(pathParts, next)}
+      />
     );
   }
 
   if (typeof value === 'number') {
     return (
-      <input
+      <Input
         type="number"
+        compact
+        aria-label={formatConfigLabel(leafKey)}
         value={numDraft}
         onChange={(e) => {
           const raw = e.target.value;
@@ -117,50 +243,215 @@ function SettingControl({
             setNumDraft(String(value));
           }
         }}
-        className={inputClass}
       />
     );
   }
 
   if (typeof value === 'string') {
-    const isReadOnlyId = pathParts[pathParts.length - 1] === 'pageId';
+    const isReadOnlyId = leafKey === 'pageId';
+    if (!isReadOnlyId && shouldUseTextarea(leafKey, value)) {
+      return (
+        <Textarea
+          aria-label={formatConfigLabel(leafKey)}
+          rows={value.length > 140 ? 4 : 3}
+          value={value}
+          onChange={(e) => onUpdatePath(pathParts, e.target.value)}
+        />
+      );
+    }
     return (
-      <input
+      <Input
         type="text"
+        compact
+        aria-label={formatConfigLabel(leafKey)}
         value={value}
         readOnly={isReadOnlyId}
         onChange={(e) => onUpdatePath(pathParts, e.target.value)}
-        className={`${inputClass} ${
-          isReadOnlyId ? 'bg-zinc-50 font-mono text-zinc-500 dark:bg-zinc-900' : ''
-        }`}
+        className={isReadOnlyId ? 'bg-[var(--ui-surface-subtle)] font-mono text-[var(--ui-text-muted)]' : ''}
       />
     );
   }
 
+  if (flatStringMap && !rawMapMode) {
+    const targetRouteOptions =
+      pathStr === 'routing.triggerTargetMap' ? schema?.trgRouteIds || [] : [];
+
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {mapRows.length === 0 ? (
+          <div className="border border-dashed border-[var(--ui-border)] px-2.5 py-2 text-xs text-[var(--ui-text-muted)]">
+            No mappings configured.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {mapRows.map((row) => {
+              const rowTargetOptions =
+                targetRouteOptions.length > 0 && !targetRouteOptions.includes(row.val) && row.val
+                  ? [row.val, ...targetRouteOptions]
+                  : targetRouteOptions;
+
+              return (
+                <div
+                  key={row.id}
+                  className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(120px,1fr)_minmax(140px,1fr)_auto]"
+                >
+                  <Input
+                    type="text"
+                    compact
+                    aria-label="Trigger key"
+                    placeholder="Trigger key"
+                    value={row.key}
+                    invalid={!row.key.trim()}
+                    onChange={(e) =>
+                      commitMapRows(
+                        mapRows.map((r) => (r.id === row.id ? { ...r, key: e.target.value } : r))
+                      )
+                    }
+                    className="font-mono"
+                  />
+                  {rowTargetOptions.length > 0 ? (
+                    <Select
+                      compact
+                      aria-label="Target route"
+                      value={row.val}
+                      onChange={(e) =>
+                        commitMapRows(
+                          mapRows.map((r) => (r.id === row.id ? { ...r, val: e.target.value } : r))
+                        )
+                      }
+                    >
+                      {rowTargetOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <Input
+                      type="text"
+                      compact
+                      aria-label="Mapped value"
+                      placeholder="Target value"
+                      value={row.val}
+                      onChange={(e) =>
+                        commitMapRows(
+                          mapRows.map((r) => (r.id === row.id ? { ...r, val: e.target.value } : r))
+                        )
+                      }
+                    />
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    aria-label={`Remove ${row.key || 'mapping'}`}
+                    onClick={() => commitMapRows(mapRows.filter((r) => r.id !== row.id))}
+                    className="px-1.5 text-[var(--ui-text-muted)] hover:text-[var(--ui-danger)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              nextRowIdRef.current += 1;
+              const defaultVal = targetRouteOptions[0] || '';
+              commitMapRows([
+                ...mapRows,
+                { id: nextRowIdRef.current, key: '', val: defaultVal },
+              ]);
+            }}
+          >
+            <Plus className="h-3 w-3" /> Add Mapping
+          </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => {
+              setJsonDraft(serializedValue);
+              setJsonErr(false);
+              setJsonErrMsg('');
+              onJsonErrorChangeRef.current?.(pathStr, false);
+              setRawMapMode(true);
+            }}
+          >
+            <Code2 className="h-3 w-3" /> Raw JSON
+          </Button>
+        </div>
+
+        {jsonErr && jsonErrMsg && (
+          <div className="text-[11px] text-[var(--ui-danger)]">{jsonErrMsg}</div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <textarea
-      value={jsonDraft}
-      onChange={(e) => setJsonDraft(e.target.value)}
-      onBlur={() => {
-        try {
-          const parsed = JSON.parse(jsonDraft);
-          setJsonErr(false);
-          onUpdatePath(pathParts, parsed);
-        } catch (err) {
-          setJsonErr(true);
-          onInvalidJson(
-            `Invalid JSON at ${pathStr}: ${
-              err instanceof Error ? err.message : 'Syntax error'
-            }`
-          );
-        }
-      }}
-      className={`min-h-24 w-full rounded-md border bg-white p-2.5 font-mono text-xs outline-none dark:bg-zinc-950 dark:text-zinc-100 ${
-        jsonErr
-          ? 'border-red-500'
-          : 'border-zinc-200 focus:border-blue-600 dark:border-zinc-700'
-      }`}
-    />
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Textarea
+        aria-label={pathStr}
+        aria-invalid={jsonErr}
+        invalid={jsonErr}
+        rows={5}
+        value={jsonDraft}
+        onChange={(e) => {
+          const nextRaw = e.target.value;
+          setJsonDraft(nextRaw);
+          try {
+            JSON.parse(nextRaw);
+            setJsonErr(false);
+            setJsonErrMsg('');
+            onJsonErrorChangeRef.current?.(pathStr, false);
+          } catch (err) {
+            setJsonErr(true);
+            setJsonErrMsg(err instanceof Error ? err.message : 'Syntax error');
+            onJsonErrorChangeRef.current?.(pathStr, true);
+          }
+        }}
+        onBlur={() => {
+          try {
+            const parsed = JSON.parse(jsonDraft);
+            setJsonErr(false);
+            setJsonErrMsg('');
+            onJsonErrorChangeRef.current?.(pathStr, false);
+            onUpdatePath(pathParts, parsed);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Syntax error';
+            setJsonErr(true);
+            setJsonErrMsg(msg);
+            onJsonErrorChangeRef.current?.(pathStr, true);
+            onInvalidJson(`Invalid JSON at ${pathStr}: ${msg}`);
+          }
+        }}
+        className="font-mono"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-[var(--ui-danger)]">
+          {jsonErr ? jsonErrMsg || 'Invalid JSON syntax' : ''}
+        </span>
+        {flatStringMap && (
+          <Button
+            variant="ghost"
+            size="xs"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setRawMapMode(false);
+              setJsonErr(false);
+              setJsonErrMsg('');
+              onJsonErrorChangeRef.current?.(pathStr, false);
+            }}
+          >
+            <List className="h-3 w-3" /> Rows View
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -171,17 +462,17 @@ export function ConfigSection({
   schema,
   onUpdatePath,
   onInvalidJson,
+  onJsonErrorChange,
 }: ConfigSectionProps) {
+  const isPageScope = basePath[0] === 'pages';
   const topScalars: Array<[string, unknown]> = [];
   const nestedSections: Array<[string, Record<string, unknown>]> = [];
 
   Object.entries(targetObj || {}).forEach(([key, val]) => {
-    if (
-      val &&
-      typeof val === 'object' &&
-      !Array.isArray(val) &&
-      basePath.length < 2
-    ) {
+    if (isPageScope && key === 'pageId') {
+      return;
+    }
+    if (val && typeof val === 'object' && !Array.isArray(val) && basePath.length < 3) {
       nestedSections.push([key, val as Record<string, unknown>]);
     } else {
       topScalars.push([key, val]);
@@ -189,65 +480,67 @@ export function ConfigSection({
   });
 
   const renderCard = (
-    title: string,
-    subtitle: string | null,
+    rawTitle: string,
     entries: Array<[string, unknown]>,
     prefixPath: string[]
   ) => (
-    <div
-      key={title}
-      className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-    >
-      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {subtitle && (
-          <span className="font-mono text-xs text-zinc-400">{subtitle}</span>
-        )}
-      </div>
-      <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+    <Card key={rawTitle}>
+      <CardHeader
+        title={<span title={prefixPath.join('.') || rawTitle}>{formatConfigLabel(rawTitle)}</span>}
+      />
+      <div className="divide-y divide-[var(--ui-border)]">
         {entries.map(([key, val]) => {
           const fullPath = [...prefixPath, key];
+          const isMultiline =
+            (typeof val === 'string' && shouldUseTextarea(key, val)) ||
+            (typeof val === 'object' && val !== null);
+
           return (
             <div
               key={fullPath.join('.')}
-              className="grid grid-cols-1 items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(160px,1fr)_minmax(220px,1.4fr)] sm:gap-4"
+              className={`grid grid-cols-1 gap-1.5 px-3 py-2 sm:grid-cols-[200px_1fr] sm:gap-4 ${
+                isMultiline ? 'sm:items-start' : 'sm:items-center'
+              }`}
             >
-              <div className="grid gap-0.5">
-                <span className="text-[13px] font-medium">{key}</span>
-                <span className="font-mono text-[11px] text-zinc-400">
-                  {fullPath.join('.')}
-                </span>
+              <label
+                title={fullPath.join('.')}
+                className={`min-w-0 truncate text-xs font-normal text-[var(--ui-text)] ${
+                  isMultiline ? 'sm:pt-1.5' : ''
+                }`}
+              >
+                {formatConfigLabel(key)}
+              </label>
+              <div className="min-w-0">
+                <SettingControl
+                  pathParts={fullPath}
+                  value={val}
+                  schema={schema}
+                  onUpdatePath={onUpdatePath}
+                  onInvalidJson={onInvalidJson}
+                  onJsonErrorChange={onJsonErrorChange}
+                />
               </div>
-              <SettingControl
-                pathParts={fullPath}
-                value={val}
-                schema={schema}
-                onUpdatePath={onUpdatePath}
-                onInvalidJson={onInvalidJson}
-              />
             </div>
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 
+  if (topScalars.length === 0 && nestedSections.length === 0) {
+    return (
+      <Card className="p-4 text-center text-xs text-[var(--ui-text-muted)]">
+        No configurable fields available for this section.
+      </Card>
+    );
+  }
+
   return (
-    <div className="grid gap-4">
+    <div className="flex flex-col gap-3">
       {topScalars.length > 0 &&
-        renderCard(
-          cardTitlePrefix || 'General Settings',
-          null,
-          topScalars,
-          basePath
-        )}
+        renderCard(cardTitlePrefix || 'General Settings', topScalars, basePath)}
       {nestedSections.map(([sectionKey, sectionVal]) =>
-        renderCard(
-          sectionKey,
-          [...basePath, sectionKey].join('.'),
-          Object.entries(sectionVal),
-          [...basePath, sectionKey]
-        )
+        renderCard(sectionKey, Object.entries(sectionVal), [...basePath, sectionKey])
       )}
     </div>
   );

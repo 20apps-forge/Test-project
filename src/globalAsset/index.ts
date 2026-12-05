@@ -1,10 +1,7 @@
 export type AssetScope = 'entryPages' | 'trgpages';
 export type AssetMediaType = 'photos' | 'videos' | 'audio';
 
-export type EntryAssetPageName =
-  | 'ChatsPage'
-  | 'InstagramEntryPage'
-  | 'WorkspacePage';
+export type EntryAssetPageName = 'ChatsPage' | 'InstagramEntryPage';
 
 export type TrgAssetPageName = 'SupportPage' | 'windowsLight';
 
@@ -51,14 +48,6 @@ export const GLOBAL_ASSET_REGISTRY = {
       scope: 'entryPages',
       pageName: 'InstagramEntryPage',
       basePath: 'src/globalAsset/entryPages/InstagramEntryPage',
-      photos: {},
-      videos: {},
-      audio: {},
-    },
-    WorkspacePage: {
-      scope: 'entryPages',
-      pageName: 'WorkspacePage',
-      basePath: 'src/globalAsset/entryPages/WorkspacePage',
       photos: {},
       videos: {},
       audio: {},

@@ -629,67 +629,6 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     );
   });
 
-  it('blocks deleting any page registered in PROTECTED_CORE_PAGE_IDS in confirmDeletePage and doDeletePage (AUDIT20-12)', () => {
-    const sb = createManageSandbox();
-    const coreManifest = buildValidManifest({
-      pageId: 'protected-core-page',
-      folderName: 'ProtectedCore',
-      routeIds: ['protected-core-page'],
-    });
-    const otherEntry = buildValidManifest({
-      pageId: 'custom-entry',
-      folderName: 'CustomEntry',
-      routeIds: ['custom-entry'],
-    });
-
-    sb.ctx.__core = coreManifest;
-    sb.ctx.__other = otherEntry;
-    sb.run(`
-      PROTECTED_CORE_PAGE_IDS.add('protected-core-page');
-      session.files.set('src/pages/entry/ProtectedCore/page.manifest.json', JSON.stringify(__core));
-      session.files.set('src/pages/entry/ProtectedCore/Page.tsx', 'export default function ProtectedCore() { return null; }');
-      session.files.set('src/pages/entry/CustomEntry/page.manifest.json', JSON.stringify(__other));
-      session.files.set('src/pages/entry/CustomEntry/Page.tsx', 'export default function CustomEntry() { return null; }');
-      parseManifestsFromSessionFiles();
-    `);
-
-    // 1. confirmDeletePage refuses protected core page
-    sb.toasts.length = 0;
-    sb.run("window.confirmDeletePage('protected-core-page')");
-    assert.equal(
-      sb.elements.get('deletePageModal')?.classList.contains('active') ?? false,
-      false,
-      'deletePageModal must not open for a protected core page',
-    );
-    assert.equal(
-      sb.toasts.some((t) => t.type === 'error' && t.html.includes('protected-core-page')),
-      true,
-    );
-
-    // 2. Direct doDeletePage also refuses protected core page (defense in depth)
-    sb.toasts.length = 0;
-    sb.run("deleteTargetId = 'protected-core-page'; window.doDeletePage();");
-    assert.equal(
-      sb.run<boolean>("session.files.has('src/pages/entry/ProtectedCore/Page.tsx')"),
-      true,
-      'protected-core-page files must remain intact',
-    );
-    assert.equal(sb.run<number>('session.removed.length'), 0);
-    assert.equal(
-      sb.toasts.some((t) => t.type === 'error' && t.html.includes('protected-core-page')),
-      true,
-    );
-
-    // 3. Non-core entry page can still be deleted when another entry page exists
-    sb.toasts.length = 0;
-    sb.run("window.confirmDeletePage('custom-entry'); window.doDeletePage();");
-    assert.equal(
-      sb.run<boolean>("session.files.has('src/pages/entry/CustomEntry/Page.tsx')"),
-      false,
-    );
-    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
-  });
-
   it('refuses deleting the last remaining entry or trg page in both confirmDeletePage and direct doDeletePage (AUDIT25-19)', () => {
     const sb = createManageSandbox();
     const soleEntry = buildValidManifest({
@@ -859,5 +798,35 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     revokeTimer.fn();
     assert.deepEqual(revokedUrls, ['blob:mock-export']);
   });
+
+  it('excludes admin/node_modules/ and admin/dist/ from shouldExcludePath and exportCleanZip (AUDIT26-13)', () => {
+    const sb = createManageSandbox();
+    const shouldExclude = sb.ctx.shouldExcludePath as (p: string) => boolean;
+
+    assert.equal(shouldExclude('admin/node_modules/react/index.js'), true);
+    assert.equal(shouldExclude('admin/dist/index.html'), true);
+    assert.equal(shouldExclude('\\admin\\dist\\assets\\main.js'), true);
+    assert.equal(shouldExclude('admin/src/App.tsx'), false);
+    assert.equal(shouldExclude('admin/package.json'), false);
+
+    const m = buildValidManifest({ pageId: 'clean-zip-page', folderName: 'CleanZipPage', routeIds: ['clean-zip-page'] });
+    sb.ctx.__clean = m;
+    sb.run(`
+      session.files.set('src/pages/entry/CleanZipPage/page.manifest.json', JSON.stringify(__clean));
+      session.files.set('src/pages/entry/CleanZipPage/Page.tsx', 'export default function CleanZipPage() { return null; }');
+      session.files.set('admin/src/App.tsx', 'export default function Admin() { return null; }');
+      session.files.set('admin/node_modules/pkg/index.js', 'heavy-dep');
+      session.files.set('admin/dist/index.html', '<html>built</html>');
+      session.manifests = [__clean];
+      window.exportCleanZip();
+    `);
+
+    assert.equal(sb.downloads.length, 1);
+    const exportedNames = sb.downloads[0].entries.map(([rel]) => rel);
+    assert.equal(exportedNames.includes('admin/src/App.tsx'), true);
+    assert.equal(exportedNames.some((p) => p.startsWith('admin/node_modules/')), false);
+    assert.equal(exportedNames.some((p) => p.startsWith('admin/dist/')), false);
+  });
 });
+
 

@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react';
+import {
+  Activity,
+  Braces,
+  Database,
+  FileText,
+  History,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import type { AdminSchema, AdminSection } from '../types';
+import { Badge, Input } from './ui';
 
 interface SidebarProps {
   schema: AdminSchema | null;
@@ -48,11 +58,13 @@ export function Sidebar({
     return [...mapGroup(entryIds, 'entry'), ...mapGroup(trgIds, 'trg')];
   }, [schema, searchQuery]);
 
+  const totalPages = (schema?.entryPageIds?.length ?? 0) + (schema?.trgPageIds?.length ?? 0);
+
   const navBtnClass = (section: AdminSection) =>
-    `flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+    `flex w-full min-w-0 cursor-pointer items-center justify-between gap-1.5 overflow-hidden rounded-none border-l-2 px-2 py-2 text-left text-xs transition-colors focus:outline-none focus-visible:outline-1 focus-visible:outline-[var(--ui-accent)] focus-visible:-outline-offset-1 md:py-1.5 ${
       activeSection === section
-        ? 'border-zinc-200 bg-zinc-100 font-semibold text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50'
-        : 'border-transparent text-zinc-700 hover:bg-zinc-100/70 dark:text-zinc-300 dark:hover:bg-zinc-800/70'
+        ? 'border-[var(--ui-accent)] bg-[var(--ui-accent-soft)] font-medium text-[var(--ui-text)]'
+        : 'border-transparent text-[var(--ui-text-muted)] hover:bg-[var(--ui-surface-subtle)] hover:text-[var(--ui-text)]'
     }`;
 
   return (
@@ -60,51 +72,100 @@ export function Sidebar({
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-x-0 top-12 bottom-0 z-20 bg-black/35 md:hidden"
+          className="fixed inset-x-0 top-11 bottom-0 z-20 bg-black/40 md:hidden"
         />
       )}
       <aside
+        id="admin-sidebar"
         aria-label="Admin Navigation"
-        className={`fixed top-12 bottom-0 left-0 z-25 flex w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r border-zinc-200 bg-white p-3 transition-transform md:static md:translate-x-0 dark:border-zinc-800 dark:bg-zinc-900 ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed top-11 bottom-0 left-0 z-30 flex w-64 shrink-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-[var(--ui-border)] bg-[var(--ui-surface)] p-2.5 pb-4 transition-all md:sticky md:top-11 md:h-[calc(100vh-2.75rem)] md:translate-x-0 md:visible md:pointer-events-auto ${
+          mobileOpen
+            ? 'translate-x-0 visible pointer-events-auto'
+            : '-translate-x-full invisible pointer-events-none'
         }`}
       >
-        <div className="grid gap-1">
-          <div className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+        <div className="flex items-center justify-between border-b border-[var(--ui-border)] pb-2 md:hidden">
+          <span className="px-2 text-[10px] font-medium tracking-wider text-[var(--ui-text-muted)] uppercase">
+            Navigation
+          </span>
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-none border border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-surface-subtle)] hover:text-[var(--ui-text)] focus:outline-none focus-visible:outline-1 focus-visible:outline-[var(--ui-accent)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="px-2 py-1 text-[10px] font-medium tracking-wider text-[var(--ui-text-muted)] uppercase">
             System
           </div>
           <button
             type="button"
+            aria-current={activeSection === 'overview' ? 'page' : undefined}
             onClick={() => onSelectSection('overview')}
             className={navBtnClass('overview')}
           >
-            <span>Overview &amp; DB Health</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="min-w-0 truncate">Overview &amp; DB Health</span>
+            </span>
           </button>
           <button
             type="button"
+            aria-current={activeSection === 'global' ? 'page' : undefined}
             onClick={() => onSelectSection('global')}
             className={navBtnClass('global')}
           >
-            <span>Global App Config</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="min-w-0 truncate">Global App Config</span>
+            </span>
           </button>
         </div>
 
-        <div className="grid gap-1.5">
-          <div className="px-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-            Pages <span className="font-mono font-normal lowercase">(auto-synced)</span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex items-center justify-between px-2 text-[10px] font-medium tracking-wider text-[var(--ui-text-muted)] uppercase">
+            <span>Pages</span>
+            <span className="font-mono font-normal">
+              {searchQuery.trim() ? `${pageItems.length}/${totalPages}` : totalPages}
+            </span>
           </div>
-          <input
-            id="page-search-input"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter pages..."
-            aria-label="Filter pages"
-            className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-          />
-          <div className="grid gap-0.5">
+          <div className="relative min-w-0">
+            <Input
+              id="page-search-input"
+              type="text"
+              compact
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && searchQuery) {
+                  e.stopPropagation();
+                  setSearchQuery('');
+                }
+              }}
+              placeholder="Filter pages..."
+              aria-label="Filter pages"
+              className={searchQuery ? 'pr-7' : ''}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear page filter"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer p-0.5 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5">
             {pageItems.length === 0 ? (
-              <div className="px-2.5 py-1.5 text-xs text-zinc-400">No matching pages</div>
+              <div className="px-2 py-1.5 text-xs text-[var(--ui-text-muted)]">
+                {totalPages === 0 ? 'No pages loaded' : 'No matching pages'}
+              </div>
             ) : (
               pageItems.map((item) => {
                 const sectionKey: AdminSection = `page:${item.pageId}`;
@@ -112,13 +173,18 @@ export function Sidebar({
                   <button
                     key={item.pageId}
                     type="button"
+                    title={item.title}
+                    aria-current={activeSection === sectionKey ? 'page' : undefined}
                     onClick={() => onSelectSection(sectionKey)}
                     className={navBtnClass(sectionKey)}
                   >
-                    <span className="truncate">{item.title}</span>
-                    <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-                      {item.group}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                      <span className="min-w-0 truncate">{item.title}</span>
                     </span>
+                    <Badge tone={item.group === 'entry' ? 'accent' : 'neutral'}>
+                      {item.group}
+                    </Badge>
                   </button>
                 );
               })
@@ -126,38 +192,41 @@ export function Sidebar({
           </div>
         </div>
 
-        <div className="grid gap-1">
-          <div className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="px-2 py-1 text-[10px] font-medium tracking-wider text-[var(--ui-text-muted)] uppercase">
             Database
           </div>
           <button
             type="button"
+            aria-current={activeSection === 'live-data' ? 'page' : undefined}
             onClick={() => onSelectSection('live-data')}
             className={navBtnClass('live-data')}
           >
-            <span>Live Data</span>
-            <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-              DB
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <Database className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="min-w-0 truncate">Live Data</span>
             </span>
           </button>
           <button
             type="button"
+            aria-current={activeSection === 'history' ? 'page' : undefined}
             onClick={() => onSelectSection('history')}
             className={navBtnClass('history')}
           >
-            <span>Config History</span>
-            <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-              REV
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <History className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="min-w-0 truncate">Config History</span>
             </span>
           </button>
           <button
             type="button"
+            aria-current={activeSection === 'json-inspector' ? 'page' : undefined}
             onClick={() => onSelectSection('json-inspector')}
             className={navBtnClass('json-inspector')}
           >
-            <span>JSON Inspector</span>
-            <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-              JSON
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <Braces className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="min-w-0 truncate">JSON Inspector</span>
             </span>
           </button>
         </div>

@@ -1552,3 +1552,151 @@ test('Phase 03 (AUDIT25-06): ADMIN_FRAME_ANCESTORS emits CSP frame-ancestors wit
     }
   );
 });
+
+test('Phase 01 (AUDIT26-04): Express strips wildcard CORS_ALLOWED_ORIGIN=* whenever API_AUTH_TOKEN is configured', async () => {
+  // 1) Pure wildcard '*' with API_AUTH_TOKEN -> falls back to same-origin (no ACAO header)
+  await withServer(
+    async (baseUrl) => {
+      const optRes = await fetch(`${baseUrl}/api/admin/config`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      assert.equal(optRes.status, 204);
+      assert.equal(optRes.headers.get('access-control-allow-origin'), null);
+
+      const healthRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.headers.get('access-control-allow-origin'), null);
+    },
+    {
+      apiAuthToken: 'cors-lock-secret',
+      corsOrigin: '*',
+    }
+  );
+
+  // 2) Mixed '*, https://admin.example.com' with API_AUTH_TOKEN -> strips '*' and honors explicit origin only
+  await withServer(
+    async (baseUrl) => {
+      const allowedRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://admin.example.com' },
+      });
+      assert.equal(
+        allowedRes.headers.get('access-control-allow-origin'),
+        'https://admin.example.com'
+      );
+
+      const blockedRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      assert.equal(blockedRes.headers.get('access-control-allow-origin'), null);
+    },
+    {
+      apiAuthToken: 'cors-lock-secret',
+      corsOrigin: '*, https://admin.example.com',
+    }
+  );
+});
+
+test('Phase 02 (AUDIT26-11 & AUDIT26-12): message delete recalculates chat.time and Admin POST routes reject non-object JSON & unknown keys', async () => {
+  await withServer(async (baseUrl) => {
+    // 1) AUDIT26-11: Post text -> time='Just now', delete text -> time reverts to previous item's time, delete last item -> time=''
+    const beforeItemsRes = await fetch(`${baseUrl}/api/admin/chats/2/messages`);
+    const beforeItems = (
+      (await beforeItemsRes.json()) as {
+        items: Array<{ id: number; kind: string; time: string }>;
+      }
+    ).items;
+    assert.equal(beforeItems.length, 1);
+    const originalCallItem = beforeItems[0];
+    assert.ok(originalCallItem.time.length > 0);
+
+    const postMsg = await fetch(`${baseUrl}/api/admin/chats/2/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Latest text message' }),
+    });
+    assert.equal(postMsg.status, 201);
+    const posted = (await postMsg.json()) as {
+      item: { id: number };
+      chat: { time: string; lastMsg: string };
+    };
+    assert.equal(posted.chat.time, 'Just now');
+
+    const delNewest = await fetch(
+      `${baseUrl}/api/admin/chats/2/messages/${posted.item.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delNewest.status, 200);
+    const afterDelNewest = (await delNewest.json()) as {
+      chat: { time: string; isMissedCall: boolean };
+    };
+    assert.equal(afterDelNewest.chat.time, originalCallItem.time);
+    assert.equal(afterDelNewest.chat.isMissedCall, true);
+
+    const delLast = await fetch(
+      `${baseUrl}/api/admin/chats/2/messages/${originalCallItem.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delLast.status, 200);
+    const afterDelLast = (await delLast.json()) as {
+      chat: { time: string; lastMsg: string };
+    };
+    assert.equal(afterDelLast.chat.lastMsg, 'No messages');
+    assert.equal(afterDelLast.chat.time, '');
+
+    // 2) AUDIT26-12: Reject non-object JSON (400 INVALID_JSON) & unknown keys (400 INVALID_PAYLOAD) on 3 Admin POST routes
+    for (const route of [
+      '/api/admin/chats/profiles',
+      '/api/admin/chats/1/messages',
+      '/api/admin/tasks',
+    ]) {
+      const arrRes = await fetch(`${baseUrl}${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(['not', 'an', 'object']),
+      });
+      assert.equal(arrRes.status, 400, `${route} must reject array payload`);
+      assert.equal(
+        ((await arrRes.json()) as { code: string }).code,
+        'INVALID_JSON'
+      );
+    }
+
+    const unknownProfileRes = await fetch(`${baseUrl}/api/admin/chats/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'default', scope: 'direct', unexpected: true }),
+    });
+    assert.equal(unknownProfileRes.status, 400);
+    assert.equal(
+      ((await unknownProfileRes.json()) as { code: string }).code,
+      'INVALID_PAYLOAD'
+    );
+
+    const unknownMsgRes = await fetch(`${baseUrl}/api/admin/chats/1/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Hello', extraField: 'nope' }),
+    });
+    assert.equal(unknownMsgRes.status, 400);
+    assert.equal(
+      ((await unknownMsgRes.json()) as { code: string }).code,
+      'INVALID_PAYLOAD'
+    );
+
+    const unknownTaskRes = await fetch(`${baseUrl}/api/admin/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Valid Task', unknownProp: 123 }),
+    });
+    assert.equal(unknownTaskRes.status, 400);
+    assert.equal(
+      ((await unknownTaskRes.json()) as { code: string }).code,
+      'INVALID_PAYLOAD'
+    );
+  });
+});
+
+

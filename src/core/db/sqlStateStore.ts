@@ -140,18 +140,52 @@ export function createSqlStateStore(
   let schemaReadyPromise: Promise<void> | null = null;
   let writeQueue: Promise<void> = Promise.resolve();
 
+  async function ensureWorkspaceTasksDetailsColumn(): Promise<void> {
+    if (dialect === 'postgresql') {
+      try {
+        await db.exec(
+          'ALTER TABLE workspace_tasks ADD COLUMN IF NOT EXISTS details TEXT'
+        );
+        return;
+      } catch (pgErr) {
+        // Fallback only for SQLite-backed unit-test mocks running with dialect='postgresql'
+        const pragmaRes =
+          await db.sql`SELECT name FROM pragma_table_info('workspace_tasks')`.catch(
+            () => null
+          );
+        if (!pragmaRes || !Array.isArray(pragmaRes.rows)) {
+          throw pgErr;
+        }
+        const hasDetailsCol = pragmaRes.rows.some(
+          (row) => (row as Record<string, unknown>).name === 'details'
+        );
+        if (!hasDetailsCol) {
+          await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
+        }
+        return;
+      }
+    }
+
+    const pragmaRes =
+      await db.sql`SELECT name FROM pragma_table_info('workspace_tasks')`;
+    const hasDetailsCol = Array.isArray(pragmaRes?.rows)
+      ? pragmaRes.rows.some(
+          (row) => (row as Record<string, unknown>).name === 'details'
+        )
+      : false;
+    if (!hasDetailsCol) {
+      await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
+    }
+  }
+
   async function ensureSchema(): Promise<void> {
     if (!schemaReadyPromise) {
       schemaReadyPromise = (async () => {
         for (const statement of SCHEMA_STATEMENTS) {
           await db.exec(statement);
         }
-        // Safe migration for pre-Phase 04 databases that created workspace_tasks before details TEXT existed
-        try {
-          await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
-        } catch {
-          // Column already exists (either from fresh CREATE TABLE or earlier migration)
-        }
+        // Dialect-safe migration for pre-Phase 04 databases created before details TEXT existed
+        await ensureWorkspaceTasksDetailsColumn();
       })().catch((err) => {
         schemaReadyPromise = null;
         throw err;
@@ -308,7 +342,9 @@ export function createSqlStateStore(
         }
       }
 
-      if (messageRows.length > 0) {
+      const hasSavedSnapshot = profileRows.length > 0 || chatRows.length > 0;
+
+      if (messageRows.length > 0 || hasSavedSnapshot) {
         const byChat: Record<number, ThreadItem[]> = {};
         for (const row of messageRows) {
           const id = toSafePositiveInt(row.id);
@@ -330,12 +366,9 @@ export function createSqlStateStore(
           if (!byChat[chatId]) byChat[chatId] = [];
           byChat[chatId].push(item);
         }
-        if (Object.keys(byChat).length > 0) {
-          snapshot.messagesByChatId = byChat;
-        }
+        snapshot.messagesByChatId = byChat;
       }
 
-      const hasSavedSnapshot = profileRows.length > 0 || chatRows.length > 0;
       if (taskRows.length > 0 || hasSavedSnapshot) {
         const hydratedTasks: WorkspaceTask[] = [];
         for (const row of taskRows) {

@@ -858,3 +858,212 @@ test('Phase 02 (AUDIT25-17): sqlStateStore returns explicit configHistory: [] wh
   }
 });
 
+test('Phase 01 (AUDIT26-02): deleting all messages across all chats persists empty threads across cold restart and warm forceSyncOnRead without resurrecting seeded messages', async () => {
+  const db = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const store = createSqlStateStore(db, { dialect: 'sqlite' });
+
+  try {
+    const engine1 = createApiEngine({
+      runtimeLabel: 'express-node',
+      storageLabel: 'sqlite',
+      persistence: store,
+    });
+
+    // Fetch all chats and their initial seeded threads
+    const initialChatsRes = await engine1.handleRequest(
+      new Request('http://localhost/api/chats')
+    );
+    assert.equal(initialChatsRes.status, 200);
+    const initialData = (await initialChatsRes.json()) as {
+      chats: Array<{ id: number }>;
+      threadsByChatId: Record<string, Array<{ id: number }>>;
+    };
+
+    let totalDeleted = 0;
+    for (const [chatId, items] of Object.entries(initialData.threadsByChatId)) {
+      for (const item of items) {
+        const delRes = await engine1.handleRequest(
+          new Request(
+            `http://localhost/api/admin/chats/${chatId}/messages/${item.id}`,
+            { method: 'DELETE' }
+          )
+        );
+        assert.equal(delRes.status, 200);
+        totalDeleted += 1;
+      }
+    }
+    assert.ok(totalDeleted > 0, 'Expected seeded messages to exist before deletion');
+
+    // Direct store.load() must return explicit messagesByChatId: {} (not undefined)
+    const loadedSnapshot = await store.load();
+    assert.ok(loadedSnapshot !== null);
+    assert.deepEqual(loadedSnapshot.messagesByChatId, {});
+
+    // Cold engine restart against same SQLite DB must stay empty (no seeded resurrection)
+    const coldEngine = createApiEngine({
+      runtimeLabel: 'express-node',
+      storageLabel: 'sqlite',
+      persistence: store,
+      forceSyncOnRead: true,
+    });
+    const coldChatsRes = await coldEngine.handleRequest(
+      new Request('http://localhost/api/chats')
+    );
+    assert.equal(coldChatsRes.status, 200);
+    const coldData = (await coldChatsRes.json()) as {
+      threadsByChatId: Record<string, unknown[]>;
+    };
+    assert.deepEqual(coldData.threadsByChatId, {});
+
+    const coldChat4Res = await coldEngine.handleRequest(
+      new Request('http://localhost/api/chats/4/messages')
+    );
+    assert.equal(coldChat4Res.status, 200);
+    assert.deepEqual(
+      ((await coldChat4Res.json()) as { items: unknown[] }).items,
+      []
+    );
+  } finally {
+    await db.dispose();
+  }
+});
+
+test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() behind withMutationLock and ensureSchema() migrates cleanly without spurious ALTER TABLE errors', async () => {
+  // 1) AUDIT26-10: Concurrent GET /api/admin/health must wait for active save() via withMutationLock
+  let inFlightSave = false;
+  let pingSawConcurrentSave = false;
+  let pingCalls = 0;
+
+  const lockingPersistence = {
+    async load() {
+      return null;
+    },
+    async save() {
+      inFlightSave = true;
+      await new Promise((resolve) => setTimeout(resolve, 35));
+      inFlightSave = false;
+    },
+    async ping() {
+      pingCalls += 1;
+      if (inFlightSave) {
+        pingSawConcurrentSave = true;
+      }
+      return true;
+    },
+  };
+
+  const engine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'custom',
+    persistence: lockingPersistence,
+  });
+
+  const [saveRes, healthRes, headRes] = await Promise.all([
+    engine.handleRequest(
+      new Request('http://localhost/api/admin/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Lock Serialization Task' }),
+      })
+    ),
+    engine.handleRequest(new Request('http://localhost/api/admin/health')),
+    engine.handleRequest(
+      new Request('http://localhost/api/admin/health', { method: 'HEAD' })
+    ),
+  ]);
+  assert.equal(saveRes.status, 201);
+  assert.equal(healthRes.status, 200);
+  assert.equal(headRes.status, 200);
+  assert.equal(pingCalls, 2);
+  assert.equal(
+    pingSawConcurrentSave,
+    false,
+    '/api/admin/health ping() must not overlap with an active save() transaction'
+  );
+
+  // 2) AUDIT26-14: Fresh SQLite DB skips ALTER TABLE completely, while legacy DB without details column migrates cleanly
+  const freshDb = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const execCalls: string[] = [];
+  const origExec = freshDb.exec.bind(freshDb);
+  freshDb.exec = async (sql: string) => {
+    execCalls.push(sql);
+    return origExec(sql);
+  };
+  try {
+    const freshStore = createSqlStateStore(freshDb, { dialect: 'sqlite' });
+    assert.equal(await freshStore.ping?.(), true);
+    assert.equal(
+      execCalls.some((s) => /ALTER TABLE/i.test(s)),
+      false,
+      'Fresh SQLite schema must not run spurious ALTER TABLE statements'
+    );
+  } finally {
+    await freshDb.dispose();
+  }
+
+  // Legacy pre-Phase 04 SQLite schema missing workspace_tasks.details
+  const legacyDb = createDatabase(nodeSqlite({ name: ':memory:' }));
+  try {
+    await legacyDb.exec(`
+      CREATE TABLE workspace_tasks (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        linked_chat_id INTEGER,
+        status TEXT NOT NULL,
+        priority TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    `);
+    const legacyStore = createSqlStateStore(legacyDb, { dialect: 'sqlite' });
+    assert.equal(await legacyStore.ping?.(), true);
+    const cols =
+      await legacyDb.sql`SELECT name FROM pragma_table_info('workspace_tasks')`;
+    assert.equal(
+      (cols.rows ?? []).some((r) => (r as Record<string, unknown>).name === 'details'),
+      true,
+      'Legacy SQLite workspace_tasks table must receive details TEXT migration'
+    );
+  } finally {
+    await legacyDb.dispose();
+  }
+
+  // PostgreSQL dialect uses ADD COLUMN IF NOT EXISTS directly with zero errors
+  const pgExecLog: string[] = [];
+  const pgMockDb = {
+    connector: 'postgresql' as const,
+    dialect: 'postgresql' as const,
+    capabilities: {
+      json: true,
+      booleans: true,
+      arrays: true,
+      dates: true,
+      uuids: true,
+      transactions: true,
+    },
+    disposed: false,
+    exec: async (sql: string) => {
+      pgExecLog.push(sql);
+      return {};
+    },
+    sql: async () => ({ rows: [{ ok: 1 }] }),
+    prepare: () => {
+      throw new Error('unused');
+    },
+    dispose: async () => undefined,
+    [Symbol.asyncDispose]: async () => undefined,
+  };
+  const pgStore = createSqlStateStore(
+    pgMockDb as unknown as Parameters<typeof createSqlStateStore>[0],
+    { dialect: 'postgresql' }
+  );
+  assert.equal(await pgStore.ping?.(), true);
+  assert.equal(
+    pgExecLog.includes(
+      'ALTER TABLE workspace_tasks ADD COLUMN IF NOT EXISTS details TEXT'
+    ),
+    true
+  );
+});
+
+
+

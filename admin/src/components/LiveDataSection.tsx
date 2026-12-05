@@ -1,4 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ConfirmBar } from './ConfirmBar';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Select,
+  Table,
+  TableEmptyRow,
+  TableWrap,
+  Td,
+  Th,
+} from './ui';
 import type {
   AdminChat,
   AdminTask,
@@ -13,6 +26,7 @@ interface LiveDataSectionProps {
   profileConfig: ProfileConfig | null;
   tasks: AdminTask[];
   selectedChatId: number;
+  syncNonce?: number;
   onSelectChatId: (id: number) => void;
   onApplyProfiles: (payload: {
     mode: 'default' | 'auto' | 'builtin';
@@ -48,6 +62,7 @@ export function LiveDataSection({
   profileConfig,
   tasks,
   selectedChatId,
+  syncNonce = 0,
   onSelectChatId,
   onApplyProfiles,
   onPatchChat,
@@ -70,11 +85,22 @@ export function LiveDataSection({
   const [chatNames, setChatNames] = useState<Record<number, string>>({});
   const [msgText, setMsgText] = useState('');
   const [msgBusy, setMsgBusy] = useState(false);
+  const [pendingDeleteMsg, setPendingDeleteMsg] = useState<{
+    chatId: number;
+    messageId: number;
+    preview: string;
+  } | null>(null);
+  const [deletingMsgId, setDeletingMsgId] = useState<number | null>(null);
 
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDetails, setTaskDetails] = useState('');
   const [taskLinkedChatId, setTaskLinkedChatId] = useState('');
   const [taskBusy, setTaskBusy] = useState(false);
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<{
+    taskId: number;
+    title: string;
+  } | null>(null);
+  const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
   const [taskDrafts, setTaskDrafts] = useState<
     Record<number, { title: string; priority: 'normal' | 'high'; details: string }>
   >({});
@@ -96,7 +122,20 @@ export function LiveDataSection({
   const chatsSyncKey = chats.map((c) => `${c.id}:${c.name}`).join('|');
   useEffect(() => {
     setChatNames({});
-  }, [chatsSyncKey]);
+    setPendingDeleteMsg(null);
+  }, [chatsSyncKey, syncNonce]);
+
+  const tasksSyncKey = tasks
+    .map((t) => `${t.id}:${t.title}:${t.priority || 'normal'}:${t.details || ''}:${t.status}`)
+    .join('|');
+  useEffect(() => {
+    setTaskDrafts({});
+    setPendingDeleteTask(null);
+  }, [tasksSyncKey, syncNonce]);
+
+  useEffect(() => {
+    setPendingDeleteMsg(null);
+  }, [selectedChatId]);
 
   const items = threadsByChatId[String(selectedChatId)] || [];
 
@@ -156,413 +195,522 @@ export function LiveDataSection({
     }
   };
 
-  const tabClass = (active: boolean) =>
-    `rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-      active
-        ? 'border-blue-600 bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50'
-        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'
-    }`;
-
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-        <button type="button" onClick={() => setTab('chats')} className={tabClass(tab === 'chats')}>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-1 border-b border-[var(--ui-border)] pb-2.5">
+        <Button
+          variant={tab === 'chats' ? 'primary' : 'secondary'}
+          size="xs"
+          onClick={() => setTab('chats')}
+        >
           Chats ({chats.length})
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant={tab === 'messages' ? 'primary' : 'secondary'}
+          size="xs"
           onClick={() => setTab('messages')}
-          className={tabClass(tab === 'messages')}
         >
           Messages (Chat #{selectedChatId})
-        </button>
-        <button type="button" onClick={() => setTab('tasks')} className={tabClass(tab === 'tasks')}>
+        </Button>
+        <Button
+          variant={tab === 'tasks' ? 'primary' : 'secondary'}
+          size="xs"
+          onClick={() => setTab('tasks')}
+        >
           Admin Tasks ({tasks.length})
-        </button>
+        </Button>
       </div>
 
       {tab === 'chats' && (
-        <div className="grid gap-3">
-          <form
-            onSubmit={handleProfilesSubmit}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold">USA Girls Profiles:</span>
-              <select
-                aria-label="Profile mode"
-                value={profileMode}
-                onChange={(e) =>
-                  setProfileMode(e.target.value as 'default' | 'auto' | 'builtin')
-                }
-                className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-              >
-                <option value="auto">auto (RandomUser + Fallback)</option>
-                <option value="builtin">builtin (Local USA Girls)</option>
-                <option value="default">default (Baseline Reset)</option>
-              </select>
-              <select
-                aria-label="Profile scope"
-                value={profileScope}
-                onChange={(e) => setProfileScope(e.target.value as 'direct' | 'all')}
-                className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-              >
-                <option value="all">all chats</option>
-                <option value="direct">direct only</option>
-              </select>
-              <input
-                type="number"
-                value={profileSeed}
-                onChange={(e) => setProfileSeed(e.target.value)}
-                placeholder="Seed (optional)"
-                className="w-32 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-              />
-              <button
-                type="submit"
-                disabled={profileBusy}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {profileBusy ? 'Applying...' : 'Apply Profiles'}
-              </button>
-            </div>
-            {profileConfig && (
-              <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                Active: {profileConfig.mode}/{profileConfig.scope} (
-                {profileConfig.sourceUsed || 'unknown'}, seed {profileConfig.seed ?? '-'})
-              </span>
-            )}
-          </form>
+        <div className="flex flex-col gap-3">
+          <Card className="p-2.5">
+            <form
+              onSubmit={handleProfilesSubmit}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-medium text-[var(--ui-text)]">
+                  USA Girls Profiles:
+                </span>
+                <Select
+                  compact
+                  autoWidth
+                  aria-label="Profile mode"
+                  value={profileMode}
+                  onChange={(e) =>
+                    setProfileMode(e.target.value as 'default' | 'auto' | 'builtin')
+                  }
+                  className="max-w-full min-w-[190px]"
+                >
+                  <option value="auto">auto (RandomUser + Fallback)</option>
+                  <option value="builtin">builtin (Local USA Girls)</option>
+                  <option value="default">default (Baseline Reset)</option>
+                </Select>
+                <Select
+                  compact
+                  autoWidth
+                  aria-label="Profile scope"
+                  value={profileScope}
+                  onChange={(e) => setProfileScope(e.target.value as 'direct' | 'all')}
+                  className="max-w-full min-w-[115px]"
+                >
+                  <option value="all">all chats</option>
+                  <option value="direct">direct only</option>
+                </Select>
+                <Input
+                  type="number"
+                  compact
+                  autoWidth
+                  value={profileSeed}
+                  onChange={(e) => setProfileSeed(e.target.value)}
+                  placeholder="Seed (optional)"
+                  className="w-28 max-w-full"
+                />
+                <Button type="submit" variant="primary" size="xs" disabled={profileBusy}>
+                  {profileBusy ? 'Applying...' : 'Apply Profiles'}
+                </Button>
+              </div>
+              {profileConfig && (
+                <Badge>
+                  {profileConfig.mode}/{profileConfig.scope} ({profileConfig.sourceUsed || 'ok'}
+                  {profileConfig.seed !== undefined ? `, #${profileConfig.seed}` : ''})
+                </Badge>
+              )}
+            </form>
+          </Card>
 
-          <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400">
+          <TableWrap>
+            <Table>
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">ID</th>
-                  <th className="px-3 py-2.5">Name</th>
-                  <th className="px-3 py-2.5">Last Message</th>
-                  <th className="px-3 py-2.5">Unread</th>
-                  <th className="px-3 py-2.5">Blue Dot</th>
-                  <th className="px-3 py-2.5">Muted</th>
-                  <th className="px-3 py-2.5">Actions</th>
+                  <Th>ID</Th>
+                  <Th>Name</Th>
+                  <Th>Last Message</Th>
+                  <Th>Unread</Th>
+                  <Th>Blue Dot</Th>
+                  <Th>Muted</Th>
+                  <Th>Actions</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {chats.map((chat) => {
-                  const draftName = chatNames[chat.id] ?? chat.name;
-                  return (
-                    <tr key={chat.id}>
-                      <td className="px-3 py-2 font-mono">{chat.id}</td>
-                      <td className="px-3 py-2">
-                        <input
-                          type="text"
-                          value={draftName}
-                          onChange={(e) =>
-                            setChatNames((prev) => ({ ...prev, [chat.id]: e.target.value }))
-                          }
-                          className="min-w-36 rounded border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-                        />
-                      </td>
-                      <td className="px-3 py-2 text-zinc-500 dark:text-zinc-400">
-                        {String(chat.lastMsg || '').slice(0, 48)}
-                      </td>
-                      <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => void onPatchChat(chat.id, { isUnread: !chat.isUnread })}
-                          className="rounded border border-zinc-200 px-2 py-1 text-[11px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                        >
-                          {chat.isUnread ? 'Unread' : 'Read'}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void onPatchChat(chat.id, { hasBlueDot: !chat.hasBlueDot })
-                          }
-                          className="rounded border border-zinc-200 px-2 py-1 text-[11px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                        >
-                          {chat.hasBlueDot ? 'Blue Dot' : 'None'}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => void onPatchChat(chat.id, { isMuted: !chat.isMuted })}
-                          className="rounded border border-zinc-200 px-2 py-1 text-[11px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                        >
-                          {chat.isMuted ? 'Muted' : 'Active'}
-                        </button>
-                      </td>
-                      <td className="flex gap-1.5 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await onPatchChat(chat.id, { name: draftName });
-                            if (ok) {
-                              setChatNames((prev) => {
-                                const next = { ...prev };
-                                delete next[chat.id];
-                                return next;
-                              });
+              <tbody>
+                {chats.length === 0 ? (
+                  <TableEmptyRow colSpan={7} message="No chats in database." />
+                ) : (
+                  chats.map((chat) => {
+                    const draftName = chatNames[chat.id] ?? chat.name;
+                    return (
+                      <tr key={chat.id}>
+                        <Td className="font-mono text-[var(--ui-text-muted)]">{chat.id}</Td>
+                        <Td>
+                          <Input
+                            type="text"
+                            compact
+                            aria-label={`Chat ${chat.id} name`}
+                            value={draftName}
+                            onChange={(e) =>
+                              setChatNames((prev) => ({ ...prev, [chat.id]: e.target.value }))
                             }
-                          }}
-                          className="rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectChatId(chat.id);
-                            setTab('messages');
-                          }}
-                          className="rounded border border-zinc-200 px-2.5 py-1 text-[11px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                        >
-                          Messages
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                            className="min-w-36"
+                          />
+                        </Td>
+                        <Td className="max-w-[200px] truncate text-[var(--ui-text-muted)]">
+                          {String(chat.lastMsg || '').slice(0, 48)}
+                        </Td>
+                        <Td>
+                          <Button
+                            variant={chat.isUnread ? 'primary' : 'secondary'}
+                            size="xs"
+                            onClick={() => void onPatchChat(chat.id, { isUnread: !chat.isUnread })}
+                          >
+                            {chat.isUnread ? 'Unread' : 'Read'}
+                          </Button>
+                        </Td>
+                        <Td>
+                          <Button
+                            variant={chat.hasBlueDot ? 'primary' : 'secondary'}
+                            size="xs"
+                            onClick={() =>
+                              void onPatchChat(chat.id, { hasBlueDot: !chat.hasBlueDot })
+                            }
+                          >
+                            {chat.hasBlueDot ? 'Blue Dot' : 'None'}
+                          </Button>
+                        </Td>
+                        <Td>
+                          <Button
+                            variant={chat.isMuted ? 'danger' : 'secondary'}
+                            size="xs"
+                            onClick={() => void onPatchChat(chat.id, { isMuted: !chat.isMuted })}
+                          >
+                            {chat.isMuted ? 'Muted' : 'Active'}
+                          </Button>
+                        </Td>
+                        <Td>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant="primary"
+                              size="xs"
+                              onClick={async () => {
+                                const ok = await onPatchChat(chat.id, { name: draftName });
+                                if (ok) {
+                                  setChatNames((prev) => {
+                                    const next = { ...prev };
+                                    delete next[chat.id];
+                                    return next;
+                                  });
+                                }
+                              }}
+                            >
+                              Save
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => {
+                                onSelectChatId(chat.id);
+                                setTab('messages');
+                              }}
+                            >
+                              Messages
+                            </Button>
+                          </div>
+                        </Td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
-            </table>
-          </div>
+            </Table>
+          </TableWrap>
         </div>
       )}
 
       {tab === 'messages' && (
-        <div className="grid gap-3">
-          <form
-            onSubmit={handleSendMsg}
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <select
-              value={String(selectedChatId)}
-              onChange={(e) => onSelectChatId(Number(e.target.value))}
-              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            >
-              {chats.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  #{c.id} — {c.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={msgText}
-              onChange={(e) => setMsgText(e.target.value)}
-              placeholder="Send new message as admin..."
-              className="min-w-48 flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <button
-              type="submit"
-              disabled={msgBusy}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {msgBusy ? 'Sending...' : 'Send Message'}
-            </button>
-          </form>
+        <div className="flex flex-col gap-3">
+          <Card className="p-2.5">
+            <form onSubmit={handleSendMsg} className="flex flex-wrap items-center gap-1.5">
+              <Select
+                compact
+                autoWidth
+                aria-label="Target chat"
+                value={String(selectedChatId)}
+                onChange={(e) => onSelectChatId(Number(e.target.value))}
+                className="max-w-full min-w-[170px]"
+              >
+                {chats.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    #{c.id} — {c.name}
+                  </option>
+                ))}
+              </Select>
+              <Input
+                type="text"
+                compact
+                autoWidth
+                aria-label="New message text"
+                value={msgText}
+                onChange={(e) => setMsgText(e.target.value)}
+                placeholder="Send new message as admin..."
+                className="min-w-44 max-w-full flex-1"
+              />
+              <Button type="submit" variant="primary" size="xs" disabled={msgBusy}>
+                {msgBusy ? 'Sending...' : 'Send Message'}
+              </Button>
+            </form>
+          </Card>
 
-          <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400">
+          {pendingDeleteMsg && (
+            <ConfirmBar
+              message={`Delete message #${pendingDeleteMsg.messageId} ("${pendingDeleteMsg.preview}") from Chat #${pendingDeleteMsg.chatId}?`}
+              confirmLabel="Delete Message"
+              busy={deletingMsgId !== null}
+              onCancel={() => setPendingDeleteMsg(null)}
+              onConfirm={async () => {
+                if (deletingMsgId !== null) return;
+                const target = pendingDeleteMsg;
+                setDeletingMsgId(target.messageId);
+                try {
+                  await onDeleteMessage(target.chatId, target.messageId);
+                  setPendingDeleteMsg(null);
+                } finally {
+                  setDeletingMsgId(null);
+                }
+              }}
+            />
+          )}
+
+          <TableWrap>
+            <Table>
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">ID</th>
-                  <th className="px-3 py-2.5">Kind</th>
-                  <th className="px-3 py-2.5">Sender</th>
-                  <th className="px-3 py-2.5">Text / Call</th>
-                  <th className="px-3 py-2.5">Time</th>
-                  <th className="px-3 py-2.5">Action</th>
+                  <Th>ID</Th>
+                  <Th>Kind</Th>
+                  <Th>Sender</Th>
+                  <Th>Text / Call</Th>
+                  <Th>Time</Th>
+                  <Th>Action</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {items.map((m) => (
-                  <tr key={m.id}>
-                    <td className="px-3 py-2 font-mono">{m.id}</td>
-                    <td className="px-3 py-2 font-mono">{m.kind}</td>
-                    <td className="px-3 py-2">{m.sender || '-'}</td>
-                    <td className="px-3 py-2">{m.text || m.date || '-'}</td>
-                    <td className="px-3 py-2 font-mono text-zinc-400">{m.time || '-'}</td>
-                    <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => void onDeleteMessage(selectedChatId, m.id)}
-                        className="rounded border border-red-200 px-2 py-1 text-[11px] text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+              <tbody>
+                {items.length === 0 ? (
+                  <TableEmptyRow
+                    colSpan={6}
+                    message={`No messages in Chat #${selectedChatId}. Send a message above to add one.`}
+                  />
+                ) : (
+                  items.map((m) => (
+                    <tr key={m.id}>
+                      <Td className="font-mono text-[var(--ui-text-muted)]">{m.id}</Td>
+                      <Td>
+                        <Badge>{m.kind}</Badge>
+                      </Td>
+                      <Td>{m.sender || '-'}</Td>
+                      <Td className="max-w-xs break-words">{m.text || m.date || '-'}</Td>
+                      <Td className="font-mono text-[var(--ui-text-muted)] whitespace-nowrap">
+                        {m.time || '-'}
+                      </Td>
+                      <Td>
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          disabled={deletingMsgId !== null}
+                          aria-label={`Delete message ${m.id}`}
+                          onClick={() =>
+                            setPendingDeleteMsg({
+                              chatId: selectedChatId,
+                              messageId: m.id,
+                              preview: String(m.text || m.date || `#${m.id}`).slice(0, 48),
+                            })
+                          }
+                        >
+                          {deletingMsgId === m.id ? 'Deleting...' : 'Delete'}
+                        </Button>
+                      </Td>
+                    </tr>
+                  ))
+                )}
               </tbody>
-            </table>
-          </div>
+            </Table>
+          </TableWrap>
         </div>
       )}
 
       {tab === 'tasks' && (
-        <div className="grid gap-3">
-          <form
-            onSubmit={handleAddTask}
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <input
-              type="text"
-              value={taskTitle}
-              onChange={(e) => setTaskTitle(e.target.value)}
-              placeholder="New admin task title..."
-              className="min-w-48 flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <input
-              type="text"
-              value={taskDetails}
-              onChange={(e) => setTaskDetails(e.target.value)}
-              placeholder="Details (optional)..."
-              className="min-w-44 flex-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <select
-              aria-label="Linked chat"
-              value={taskLinkedChatId}
-              onChange={(e) => setTaskLinkedChatId(e.target.value)}
-              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            >
-              <option value="">No linked chat</option>
-              {chats.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  Chat #{c.id} — {c.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              disabled={taskBusy}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {taskBusy ? 'Adding...' : 'Add Task'}
-            </button>
-          </form>
+        <div className="flex flex-col gap-3">
+          <Card className="p-2.5">
+            <form onSubmit={handleAddTask} className="flex flex-wrap items-center gap-1.5">
+              <Input
+                type="text"
+                compact
+                autoWidth
+                aria-label="New admin task title"
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="New admin task title..."
+                className="min-w-44 max-w-full flex-1"
+              />
+              <Input
+                type="text"
+                compact
+                autoWidth
+                aria-label="Task details"
+                value={taskDetails}
+                onChange={(e) => setTaskDetails(e.target.value)}
+                placeholder="Details (optional)..."
+                className="min-w-40 max-w-full flex-1"
+              />
+              <Select
+                compact
+                autoWidth
+                aria-label="Linked chat"
+                value={taskLinkedChatId}
+                onChange={(e) => setTaskLinkedChatId(e.target.value)}
+                className="max-w-full min-w-[140px]"
+              >
+                <option value="">No linked chat</option>
+                {chats.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    Chat #{c.id} — {c.name}
+                  </option>
+                ))}
+              </Select>
+              <Button type="submit" variant="primary" size="xs" disabled={taskBusy}>
+                {taskBusy ? 'Adding...' : 'Add Task'}
+              </Button>
+            </form>
+          </Card>
 
-          <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400">
+          {pendingDeleteTask && (
+            <ConfirmBar
+              message={`Delete admin task #${pendingDeleteTask.taskId} ("${pendingDeleteTask.title}")?`}
+              confirmLabel="Delete Task"
+              busy={deletingTaskId !== null}
+              onCancel={() => setPendingDeleteTask(null)}
+              onConfirm={async () => {
+                if (deletingTaskId !== null) return;
+                const targetId = pendingDeleteTask.taskId;
+                setDeletingTaskId(targetId);
+                try {
+                  await onDeleteTask(targetId);
+                  setPendingDeleteTask(null);
+                  setTaskDrafts((prev) => {
+                    const next = { ...prev };
+                    delete next[targetId];
+                    return next;
+                  });
+                } finally {
+                  setDeletingTaskId(null);
+                }
+              }}
+            />
+          )}
+
+          <TableWrap>
+            <Table>
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">ID</th>
-                  <th className="px-3 py-2.5">Title & Details</th>
-                  <th className="px-3 py-2.5">Chat</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5">Priority</th>
-                  <th className="px-3 py-2.5">Action</th>
+                  <Th>ID</Th>
+                  <Th>Title &amp; Details</Th>
+                  <Th>Chat</Th>
+                  <Th>Status</Th>
+                  <Th>Priority</Th>
+                  <Th>Action</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {tasks.map((task) => {
-                  const draft = taskDrafts[task.id] ?? {
-                    title: task.title,
-                    priority: (task.priority === 'high' ? 'high' : 'normal') as
-                      | 'normal'
-                      | 'high',
-                    details: task.details || '',
-                  };
-                  return (
-                    <tr key={task.id}>
-                      <td className="px-3 py-2 font-mono">{task.id}</td>
-                      <td className="grid gap-1 px-3 py-2">
-                        <input
-                          type="text"
-                          value={draft.title}
-                          onChange={(e) =>
-                            setTaskDrafts((prev) => ({
-                              ...prev,
-                              [task.id]: { ...draft, title: e.target.value },
-                            }))
-                          }
-                          className="min-w-44 rounded border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-                        />
-                        <input
-                          type="text"
-                          value={draft.details}
-                          placeholder="Details..."
-                          onChange={(e) =>
-                            setTaskDrafts((prev) => ({
-                              ...prev,
-                              [task.id]: { ...draft, details: e.target.value },
-                            }))
-                          }
-                          className="min-w-44 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
-                        />
-                      </td>
-                      <td className="px-3 py-2 font-mono text-zinc-500">
-                        {task.linkedChatId ? `#${task.linkedChatId}` : '-'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <select
-                          value={task.status}
-                          onChange={(e) =>
-                            void onPatchTask(task.id, {
-                              status: e.target.value as AdminTask['status'],
-                            })
-                          }
-                          className="rounded border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-                        >
-                          <option value="pending">pending</option>
-                          <option value="in_progress">in_progress</option>
-                          <option value="done">done</option>
-                        </select>
-                      </td>
-                      <td className="px-3 py-2">
-                        <select
-                          value={draft.priority}
-                          onChange={(e) =>
-                            setTaskDrafts((prev) => ({
-                              ...prev,
-                              [task.id]: {
-                                ...draft,
-                                priority: e.target.value as 'normal' | 'high',
-                              },
-                            }))
-                          }
-                          className="rounded border border-zinc-200 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
-                        >
-                          <option value="normal">normal</option>
-                          <option value="high">high</option>
-                        </select>
-                      </td>
-                      <td className="flex gap-1.5 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await onPatchTask(task.id, {
-                              title: draft.title,
-                              priority: draft.priority,
-                              details: draft.details.trim() ? draft.details.trim() : null,
-                            });
-                            if (ok) {
-                              setTaskDrafts((prev) => {
-                                const next = { ...prev };
-                                delete next[task.id];
-                                return next;
-                              });
+              <tbody>
+                {tasks.length === 0 ? (
+                  <TableEmptyRow
+                    colSpan={6}
+                    message="No admin tasks yet. Create a task above."
+                  />
+                ) : (
+                  tasks.map((task) => {
+                    const draft = taskDrafts[task.id] ?? {
+                      title: task.title,
+                      priority: (task.priority === 'high' ? 'high' : 'normal') as
+                        | 'normal'
+                        | 'high',
+                      details: task.details || '',
+                    };
+                    return (
+                      <tr key={task.id}>
+                        <Td className="font-mono text-[var(--ui-text-muted)]">{task.id}</Td>
+                        <Td>
+                          <div className="flex min-w-44 flex-col gap-1">
+                            <Input
+                              type="text"
+                              compact
+                              aria-label={`Task ${task.id} title`}
+                              value={draft.title}
+                              onChange={(e) =>
+                                setTaskDrafts((prev) => ({
+                                  ...prev,
+                                  [task.id]: { ...draft, title: e.target.value },
+                                }))
+                              }
+                            />
+                            <Input
+                              type="text"
+                              compact
+                              aria-label={`Task ${task.id} details`}
+                              value={draft.details}
+                              placeholder="Details..."
+                              onChange={(e) =>
+                                setTaskDrafts((prev) => ({
+                                  ...prev,
+                                  [task.id]: { ...draft, details: e.target.value },
+                                }))
+                              }
+                              className="text-[11px] text-[var(--ui-text-muted)]"
+                            />
+                          </div>
+                        </Td>
+                        <Td className="font-mono text-[var(--ui-text-muted)]">
+                          {task.linkedChatId ? `#${task.linkedChatId}` : '-'}
+                        </Td>
+                        <Td>
+                          <Select
+                            compact
+                            autoWidth
+                            aria-label={`Task ${task.id} status`}
+                            value={task.status}
+                            onChange={(e) =>
+                              void onPatchTask(task.id, {
+                                status: e.target.value as AdminTask['status'],
+                              })
                             }
-                          }}
-                          className="rounded bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteTask(task.id)}
-                          className="rounded border border-red-200 px-2 py-1 text-[11px] text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                          >
+                            <option value="pending">pending</option>
+                            <option value="in_progress">in_progress</option>
+                            <option value="done">done</option>
+                          </Select>
+                        </Td>
+                        <Td>
+                          <Select
+                            compact
+                            autoWidth
+                            aria-label={`Task ${task.id} priority`}
+                            value={draft.priority}
+                            onChange={(e) =>
+                              setTaskDrafts((prev) => ({
+                                ...prev,
+                                [task.id]: {
+                                  ...draft,
+                                  priority: e.target.value as 'normal' | 'high',
+                                },
+                              }))
+                            }
+                            className="font-mono"
+                          >
+                            <option value="normal">normal</option>
+                            <option value="high">high</option>
+                          </Select>
+                        </Td>
+                        <Td>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant="primary"
+                              size="xs"
+                              onClick={async () => {
+                                const ok = await onPatchTask(task.id, {
+                                  title: draft.title,
+                                  priority: draft.priority,
+                                  details: draft.details.trim() ? draft.details.trim() : null,
+                                });
+                                if (ok) {
+                                  setTaskDrafts((prev) => {
+                                    const next = { ...prev };
+                                    delete next[task.id];
+                                    return next;
+                                  });
+                                }
+                              }}
+                            >
+                              Save
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="xs"
+                              disabled={deletingTaskId !== null}
+                              aria-label={`Delete task ${task.id}`}
+                              onClick={() =>
+                                setPendingDeleteTask({
+                                  taskId: task.id,
+                                  title: task.title,
+                                })
+                              }
+                            >
+                              {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
+                            </Button>
+                          </div>
+                        </Td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
-            </table>
-          </div>
+            </Table>
+          </TableWrap>
         </div>
       )}
     </div>

@@ -127,7 +127,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
     "meta": {
       "title": "Messenger Help & Support Center",
       "label": "Support Center",
-      "description": "Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.",
+      "description": "Read-only guidance for messaging, audio calls, privacy indicators, and account diagnostics.",
       "category": "Support Center",
       "responseEta": "Typical response under 1–4 hours"
     },
@@ -330,7 +330,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
     "meta": {
       "title": "Messenger Help & Support Center",
       "label": "Support Center",
-      "description": "Guidance for messaging, audio calls, privacy, account diagnostics, and follow-up tickets.",
+      "description": "Read-only guidance for messaging, audio calls, privacy indicators, and account diagnostics.",
       "category": "Support Center",
       "responseEta": "Typical response under 1–4 hours"
     },

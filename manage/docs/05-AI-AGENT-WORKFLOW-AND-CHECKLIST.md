@@ -6,8 +6,7 @@
 
 ## 1. Decision Tree: Which Group Should I Use?
 - **Create under `src/pages/entry/<FolderName>/` (`group: "entry"`)** when the page is:
-  - A primary provider inbox / entry shell (like `ChatsPage`, `InstagramEntryPage`), OR
-  - A workspace/control view (`WorkspacePage`).
+  - A primary provider inbox / entry shell (like `ChatsPage`, `InstagramEntryPage`).
 - **Create under `src/pages/trg/<FolderName>/` (`group: "trg"`)** when the page is:
   - A destination/target page opened after entry popup acceptance or support navigation (like `SupportPage`, `windowsLight`).
 

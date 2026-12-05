@@ -15,7 +15,7 @@ flowchart TB
     AppRoot["App.tsx + workspaceReducer + apiClient.ts"]
     EntryRunner["runner/ (EntryPageRenderer + EntryPopup)"]
     TrgRunner["trgCore/ (TrgPageRenderer + trgRouting)"]
-    EntryPages["entryPages/ (ChatsPage | InstagramEntryPage | WorkspacePage)"]
+    EntryPages["entryPages/ (ChatsPage | InstagramEntryPage)"]
     TrgPages["trgpages/ (SupportPage | WindowsLightPage)"]
   end
 
@@ -47,5 +47,5 @@ flowchart TB
 1. **Single JSON-Serializable Config:** `src/App.Config.ts` defines all page IDs, route IDs, default views, popup timers, profile defaults, and per-page `pages` configs so DB storage, server, edge, and browser share one contract.
 2. **Zero-Node Core Engine & Edge SQL Layer:** `src/core/apiEngine.ts` and `src/core/db/{schema,sqlStateStore}.ts` use zero Node built-ins, letting `npm run cf:build` compile `functions/` cleanly with `0` Node built-in imports while `nodeDbAdapter.ts` (`node:sqlite`, `pg`) remains strictly Node-only.
 3. **Strict Page Component Isolation:** Each entry or target page owns its private `layout/`, `sections/`, `ui/`, `page.config.tsx`, and popup modules under `src/components/{entryPages,trgpages}/<Page>/`. Only `src/components/shared/ErrorBoundary.tsx` is global.
-4. **TopNav Isolation:** `<TopNav />` renders inside `<MainLayout />` strictly when `activeView === 'chats'` and `activeEntryPageId === 'facebook-messenger'`. Target pages (`windowsLight`, `SupportPage`) and `InstagramEntryPage` / `WorkspacePage` render full-viewport without Facebook navigation chrome.
+4. **TopNav Isolation:** `<TopNav />` renders inside `<MainLayout />` strictly when `activeView === 'chats'` and `activeEntryPageId === 'facebook-messenger'`. Target pages (`windowsLight`, `SupportPage`) and `InstagramEntryPage` render full-viewport without Facebook navigation chrome.
 5. **Graceful Offline & Storage Degradation:** If `/api/*` or a remote DB fails/times out, the UI keeps operating cleanly using built-in `CHAT_LIST`, deterministic Mulberry32 USA Girls generation, local `/src/globalAsset/` portraits, and `<Avatar>`'s 3-stage fallback.

@@ -3,6 +3,8 @@ import {
   ApiStatePersistence,
   CreateApiEngineOptions,
   createApiEngine,
+  resolveCorsHeaders,
+  resolveEffectiveCorsOrigin,
 } from '../../src/core/apiEngine';
 import {
   createD1Persistence,
@@ -108,8 +110,12 @@ export function createPagesApiHandler(
       env.NODE_ENV.trim().toLowerCase() === 'production';
     const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
     const hasPersistentBinding = Boolean(
-      env?.DB || env?.DATABASE_URL || env?.APP_STATE_KV
+      env?.DB ||
+        (typeof env?.DATABASE_URL === 'string' &&
+          env.DATABASE_URL.trim().length > 0) ||
+        env?.APP_STATE_KV
     );
+    const shouldFailClosedAdmin = isProductionEnv || hasPersistentBinding;
     return {
       ...engineOptions,
       trustProxyHeaders: engineOptions.trustProxyHeaders ?? true,
@@ -125,7 +131,7 @@ export function createPagesApiHandler(
         parsedRequireAdminAuth ??
         (parsedAllowUnauthAdmin === false
           ? true
-          : isProductionEnv && parsedAllowUnauthAdmin !== true
+          : shouldFailClosedAdmin && parsedAllowUnauthAdmin !== true
             ? true
             : undefined),
       forceSyncOnRead:
@@ -214,12 +220,30 @@ export function createPagesApiHandler(
           }
           neonEnginesByUrl.set(cacheKey, neonEngine);
         } catch {
-          neonEngine = undefined;
+          const safeCorsHeaders = resolveCorsHeaders(
+            resolveEffectiveCorsOrigin(
+              resolvedOptions.corsOrigin,
+              resolvedOptions.apiAuthToken
+            ),
+            context.request.headers.get('origin')
+          );
+          return new Response(
+            JSON.stringify({
+              error: 'Failed to initialize PostgreSQL/Neon persistence backend',
+              code: 'STORAGE_INIT_FAILED',
+            }),
+            {
+              status: 503,
+              headers: {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Cache-Control': 'no-store',
+                ...safeCorsHeaders,
+              },
+            }
+          );
         }
       }
-      if (neonEngine) {
-        return neonEngine.handleRequest(context.request);
-      }
+      return neonEngine.handleRequest(context.request);
     }
 
     const kvBinding = context.env?.APP_STATE_KV;

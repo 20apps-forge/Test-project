@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AdminApiError,
   applyAdminChatProfiles,
@@ -28,6 +27,7 @@ import { LivePreviewPane } from './components/LivePreviewPane';
 import { OverviewSection } from './components/OverviewSection';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { Badge, Button, Toast } from './components/ui';
 import type {
   AdminChat,
   AdminHealth,
@@ -43,6 +43,28 @@ import type {
 } from './types';
 
 const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const STATIC_SECTIONS = new Set<string>([
+  'overview',
+  'global',
+  'live-data',
+  'history',
+  'json-inspector',
+]);
+
+function readInitialSectionFromUrl(): AdminSection {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('section')?.trim() || '';
+    if (STATIC_SECTIONS.has(raw)) {
+      return raw as AdminSection;
+    }
+    if (raw.startsWith('page:') && raw.length > 5) {
+      return raw as AdminSection;
+    }
+  } catch {
+    // ignore URL parse issues
+  }
+  return 'overview';
+}
 
 function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T;
@@ -82,7 +104,7 @@ export default function App() {
   const [tasks, setTasks] = useState<AdminTask[]>([]);
   const [selectedChatId, setSelectedChatId] = useState(1);
 
-  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+  const [activeSection, setActiveSection] = useState<AdminSection>(readInitialSectionFromUrl);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
@@ -90,7 +112,11 @@ export default function App() {
 
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncNonce, setSyncNonce] = useState(0);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
+  const [invalidJsonPaths, setInvalidJsonPaths] = useState<string[]>([]);
   const [alert, setAlert] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
 
   const [theme, setTheme] = useState<AdminTheme>(() => {
@@ -111,6 +137,28 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (activeSection === 'overview') {
+        url.searchParams.delete('section');
+      } else {
+        url.searchParams.set('section', activeSection);
+      }
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // ignore history errors
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (!alert || alert.type !== 'ok') return;
+    const timer = window.setTimeout(() => {
+      setAlert((prev) => (prev === alert ? null : prev));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [alert]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && mobileNavOpen) {
         setMobileNavOpen(false);
@@ -119,6 +167,15 @@ export default function App() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileNavOpen]);
+
+  const handleJsonErrorChange = useCallback((pathStr: string, hasError: boolean) => {
+    setInvalidJsonPaths((prev) => {
+      const exists = prev.includes(pathStr);
+      if (hasError && !exists) return [...prev, pathStr];
+      if (!hasError && exists) return prev.filter((p) => p !== pathStr);
+      return prev;
+    });
+  }, []);
 
   const applySnapshot = async (base: string, token: string) => {
     const snap = await connectAndSync(base, token);
@@ -133,8 +190,20 @@ export default function App() {
     if (snap.chats.length > 0 && !snap.chats.some((c) => c.id === selectedChatId)) {
       setSelectedChatId(snap.chats[0].id);
     }
+    setActiveSection((prev) => {
+      if (!prev.startsWith('page:')) return prev;
+      const pageId = prev.slice(5);
+      const validIds = new Set([
+        ...(snap.schema?.entryPageIds || []),
+        ...(snap.schema?.trgPageIds || []),
+      ]);
+      return validIds.has(pageId) ? prev : 'overview';
+    });
     setConnected(true);
     setDirty(false);
+    setInvalidJsonPaths([]);
+    setConfirmRefreshOpen(false);
+    setSyncNonce((prev) => prev + 1);
   };
 
   const handleConnect = async (rawBase: string, token: string) => {
@@ -146,6 +215,8 @@ export default function App() {
   };
 
   const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
     setAlert(null);
     try {
       await applySnapshot(apiBaseUrl, authToken);
@@ -156,6 +227,8 @@ export default function App() {
         type: 'error',
         message: err instanceof Error ? err.message : 'Sync failed',
       });
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -165,6 +238,8 @@ export default function App() {
     setPreviewOpen(false);
     setAlert(null);
     setConfirmResetOpen(false);
+    setConfirmRefreshOpen(false);
+    setInvalidJsonPaths([]);
   };
 
   const handleUpdatePath = (pathParts: string[], value: unknown) => {
@@ -192,6 +267,13 @@ export default function App() {
 
   const handleSaveConfigPatch = async (patch: Record<string, unknown>) => {
     if (saving) return;
+    if (invalidJsonPaths.length > 0) {
+      setAlert({
+        type: 'error',
+        message: `Fix invalid JSON in ${invalidJsonPaths.join(', ')} before saving.`,
+      });
+      return;
+    }
     setSaving(true);
     setAlert(null);
     try {
@@ -199,8 +281,11 @@ export default function App() {
       const res = await saveConfigPatch(apiBaseUrl, authToken, cleanPatch);
       setDraftConfig(deepClone(res.config));
       const history = await fetchConfigHistory(apiBaseUrl, authToken);
-      setConfigHistory(history);
+      if (history !== null) {
+        setConfigHistory(history);
+      }
       setDirty(false);
+      setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
       setAlert({ type: 'ok', message: 'Configuration saved to database.' });
     } catch (err) {
@@ -228,9 +313,13 @@ export default function App() {
       const res = await resetConfigToDefaults(apiBaseUrl, authToken);
       setDraftConfig(deepClone(res.config));
       const history = await fetchConfigHistory(apiBaseUrl, authToken);
-      setConfigHistory(history);
+      if (history !== null) {
+        setConfigHistory(history);
+      }
       setDirty(false);
+      setInvalidJsonPaths([]);
       setConfirmResetOpen(false);
+      setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
       setAlert({ type: 'ok', message: 'Configuration reset to defaults and persisted.' });
     } catch (err) {
@@ -252,6 +341,8 @@ export default function App() {
       setDraftConfig(deepClone(res.config));
       if (Array.isArray(res.history)) setConfigHistory(res.history);
       setDirty(false);
+      setInvalidJsonPaths([]);
+      setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
       setAlert({ type: 'ok', message: `Configuration rolled back to snapshot ${id}.` });
     } catch (err) {
@@ -269,41 +360,32 @@ export default function App() {
   }
 
   let sectionTitle = 'Overview & DB Health';
-  let sectionSubtitle =
-    'Live storage telemetry from /api/admin/health and auto-discovered page registry.';
   const showConfigActions = activeSection === 'global' || activeSection.startsWith('page:');
+  const activePageId = activeSection.startsWith('page:') ? activeSection.slice(5) : null;
 
   if (activeSection === 'global') {
     sectionTitle = 'Global App Config';
-    sectionSubtitle =
-      'Controls site identity, routing defaults, popup behavior, and profile generation.';
-  } else if (activeSection.startsWith('page:')) {
-    const pageId = activeSection.slice(5);
-    const meta = schema?.manifests?.[pageId]?.meta;
-    sectionTitle = meta?.title || pageId;
-    sectionSubtitle = meta?.description || `Dynamic configuration for ${pageId}`;
+  } else if (activePageId) {
+    const meta = schema?.manifests?.[activePageId]?.meta;
+    sectionTitle = meta?.title || activePageId;
   } else if (activeSection === 'live-data') {
-    sectionTitle = 'Live Data (Database)';
-    sectionSubtitle =
-      'Inspect and mutate live Chats, Messages, Profiles, and Admin Tasks directly via /api/admin/* endpoints.';
+    sectionTitle = 'Live Data';
   } else if (activeSection === 'history') {
-    sectionTitle = 'Config Rollback History';
-    sectionSubtitle =
-      'Restore any of the last 10 configuration snapshots in 1 click via /api/admin/config/rollback.';
+    sectionTitle = 'Config History';
   } else if (activeSection === 'json-inspector') {
-    sectionTitle = 'JSON Inspector & Export';
-    sectionSubtitle =
-      'Inspect, export, or apply raw JSON config patches directly to /api/admin/config.';
+    sectionTitle = 'JSON Inspector';
   }
 
   const { pages: _ignoredPages, schemaVersion: _v, ...globalSections } = draftConfig || {};
+  const contentWidthClass = previewOpen ? 'w-full' : 'mx-auto w-full max-w-5xl';
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="flex min-h-screen flex-col bg-[var(--ui-bg)] text-[var(--ui-text)]">
       <TopBar
         health={health}
         dirty={dirty}
         previewOpen={previewOpen}
+        mobileOpen={mobileNavOpen}
         theme={theme}
         onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)}
         onTogglePreview={() => {
@@ -313,280 +395,293 @@ export default function App() {
           });
         }}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        onRefresh={() => void handleRefresh()}
+        onRefresh={() => {
+          if (dirty) {
+            setConfirmRefreshOpen(true);
+          } else {
+            void handleRefresh();
+          }
+        }}
         onDisconnect={handleDisconnect}
       />
 
-      <div className="flex min-h-0 flex-1 flex-wrap xl:flex-nowrap">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <Sidebar
           schema={schema}
           activeSection={activeSection}
           mobileOpen={mobileNavOpen}
           onSelectSection={(sec) => {
             setActiveSection(sec);
+            setInvalidJsonPaths([]);
+            setAlert(null);
             setMobileNavOpen(false);
           }}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
 
-        <main className="min-w-0 flex-1 px-4 py-5 pb-12 sm:px-6 xl:max-w-[980px]">
-          {alert && (
+        <main className="min-w-0 flex-1 pb-14">
+          <div className="sticky top-11 z-20 border-b border-[var(--ui-border)] bg-[var(--ui-bg)]/95 backdrop-blur-xs">
             <div
-              role="alert"
-              className={`mb-4 flex items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-xs ${
-                alert.type === 'ok'
-                  ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-900/60 dark:bg-green-950/50 dark:text-green-300'
-                  : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
-              }`}
+              className={`${contentWidthClass} flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6`}
             >
-              <span>{alert.message}</span>
-              <button
-                type="button"
-                aria-label="Dismiss"
-                onClick={() => setAlert(null)}
-                className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
-            <div>
-              <h2 className="text-lg font-semibold">{sectionTitle}</h2>
-              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                {sectionSubtitle}
-              </p>
-            </div>
-
-            {showConfigActions && (
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setConfirmResetOpen(true)}
-                  className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:bg-zinc-900 dark:text-red-400 dark:hover:bg-red-950/40"
-                >
-                  Reset Defaults
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    if (activeSection.startsWith('page:')) {
-                      const pageId = activeSection.slice(5);
-                      const pageObj = draftConfig?.pages?.[pageId] || {};
-                      void handleSaveConfigPatch({ pages: { [pageId]: pageObj } });
-                    } else {
-                      void handleSaveConfigPatch(globalSections);
-                    }
-                  }}
-                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {saving ? 'Saving...' : 'Save Changes'}
-                </button>
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="min-w-0 truncate text-sm font-medium text-[var(--ui-text)]">
+                  {sectionTitle}
+                </h2>
+                {activePageId && <Badge>{activePageId}</Badge>}
               </div>
-            )}
+
+              {showConfigActions && (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    variant="danger"
+                    size="xs"
+                    disabled={saving}
+                    onClick={() => setConfirmResetOpen(true)}
+                  >
+                    Reset Defaults
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="xs"
+                    disabled={saving || invalidJsonPaths.length > 0}
+                    title={
+                      invalidJsonPaths.length > 0
+                        ? `Fix invalid JSON in: ${invalidJsonPaths.join(', ')}`
+                        : undefined
+                    }
+                    onClick={() => {
+                      if (activeSection.startsWith('page:')) {
+                        const pageId = activeSection.slice(5);
+                        const pageObj = draftConfig?.pages?.[pageId] || {};
+                        void handleSaveConfigPatch({ pages: { [pageId]: pageObj } });
+                      } else {
+                        void handleSaveConfigPatch(globalSections);
+                      }
+                    }}
+                  >
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
 
-          {confirmResetOpen && showConfigActions && (
-            <div className="mb-4">
-              <ConfirmBar
-                message="Reset Global App Config & Page Configs to factory defaults?"
-                confirmLabel="Confirm Reset"
-                busy={saving}
-                onCancel={() => setConfirmResetOpen(false)}
-                onConfirm={() => void handleResetConfig()}
+          <div className={`${contentWidthClass} px-4 py-4 sm:px-6`}>
+            {confirmRefreshOpen && (
+              <div className="mb-3">
+                <ConfirmBar
+                  message="You have unsaved configuration changes. Refresh from database and discard unsaved edits?"
+                  confirmLabel="Discard & Refresh"
+                  busy={refreshing}
+                  onCancel={() => setConfirmRefreshOpen(false)}
+                  onConfirm={() => void handleRefresh()}
+                />
+              </div>
+            )}
+
+            {confirmResetOpen && showConfigActions && (
+              <div className="mb-3">
+                <ConfirmBar
+                  message="Reset Global App Config & Page Configs to factory defaults?"
+                  confirmLabel="Confirm Reset"
+                  busy={saving}
+                  onCancel={() => setConfirmResetOpen(false)}
+                  onConfirm={() => void handleResetConfig()}
+                />
+              </div>
+            )}
+
+            {activeSection === 'overview' && (
+              <OverviewSection
+                health={health}
+                schema={schema}
+                draftConfig={draftConfig}
+                historyCount={configHistory.length}
               />
-            </div>
-          )}
+            )}
 
-          {activeSection === 'overview' && (
-            <OverviewSection
-              health={health}
-              schema={schema}
-              draftConfig={draftConfig}
-              historyCount={configHistory.length}
-            />
-          )}
+            {activeSection === 'global' && (
+              <ConfigSection
+                targetObj={globalSections}
+                basePath={[]}
+                cardTitlePrefix="Core Settings"
+                schema={schema}
+                onUpdatePath={handleUpdatePath}
+                onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
+                onJsonErrorChange={handleJsonErrorChange}
+              />
+            )}
 
-          {activeSection === 'global' && (
-            <ConfigSection
-              targetObj={globalSections}
-              basePath={[]}
-              cardTitlePrefix="Core Settings"
-              schema={schema}
-              onUpdatePath={handleUpdatePath}
-              onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
-            />
-          )}
+            {activeSection.startsWith('page:') && (
+              <ConfigSection
+                targetObj={draftConfig?.pages?.[activeSection.slice(5)] || {}}
+                basePath={['pages', activeSection.slice(5)]}
+                cardTitlePrefix={`${activeSection.slice(5)} Config`}
+                schema={schema}
+                onUpdatePath={handleUpdatePath}
+                onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
+                onJsonErrorChange={handleJsonErrorChange}
+              />
+            )}
 
-          {activeSection.startsWith('page:') && (
-            <ConfigSection
-              targetObj={draftConfig?.pages?.[activeSection.slice(5)] || {}}
-              basePath={['pages', activeSection.slice(5)]}
-              cardTitlePrefix={`${activeSection.slice(5)} Config`}
-              schema={schema}
-              onUpdatePath={handleUpdatePath}
-              onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
-            />
-          )}
-
-          {activeSection === 'live-data' && (
-            <LiveDataSection
-              chats={chats}
-              threadsByChatId={threadsByChatId}
-              profileConfig={profileConfig}
-              tasks={tasks}
-              selectedChatId={selectedChatId}
-              onSelectChatId={setSelectedChatId}
-              onApplyProfiles={async (payload) => {
-                try {
-                  const res = await applyAdminChatProfiles(apiBaseUrl, authToken, payload);
-                  setChats(res.chats);
-                  setProfileConfig(res.profileConfig);
-                  setPreviewNonce(Date.now());
-                  setAlert({
-                    type: 'ok',
-                    message: `Applied ${res.profileConfig.mode}/${res.profileConfig.scope} profiles (${res.profileConfig.sourceUsed || 'ok'}).`,
-                  });
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Profile update failed',
-                  });
-                }
-              }}
-              onPatchChat={async (chatId, patch) => {
-                try {
-                  const res = await patchAdminChat(apiBaseUrl, authToken, chatId, patch);
-                  setChats((prev) =>
-                    prev.map((c) => (c.id === chatId ? { ...c, ...res.chat } : c))
-                  );
-                  setPreviewNonce(Date.now());
-                  setAlert({ type: 'ok', message: `Chat #${chatId} updated.` });
-                  return true;
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Update failed',
-                  });
-                  return false;
-                }
-              }}
-              onSendMessage={async (chatId, text) => {
-                try {
-                  const res = await sendAdminChatMessage(apiBaseUrl, authToken, chatId, text);
-                  setThreadsByChatId((prev) => ({
-                    ...prev,
-                    [String(chatId)]: [...(prev[String(chatId)] || []), res.item],
-                  }));
-                  if (res.chat) {
+            {activeSection === 'live-data' && (
+              <LiveDataSection
+                chats={chats}
+                threadsByChatId={threadsByChatId}
+                profileConfig={profileConfig}
+                tasks={tasks}
+                selectedChatId={selectedChatId}
+                syncNonce={syncNonce}
+                onSelectChatId={setSelectedChatId}
+                onApplyProfiles={async (payload) => {
+                  try {
+                    const res = await applyAdminChatProfiles(apiBaseUrl, authToken, payload);
+                    setChats(res.chats);
+                    setProfileConfig(res.profileConfig);
+                    setPreviewNonce(Date.now());
+                    setAlert({
+                      type: 'ok',
+                      message: `Applied ${res.profileConfig.mode}/${res.profileConfig.scope} profiles (${res.profileConfig.sourceUsed || 'ok'}).`,
+                    });
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Profile update failed',
+                    });
+                  }
+                }}
+                onPatchChat={async (chatId, patch) => {
+                  try {
+                    const res = await patchAdminChat(apiBaseUrl, authToken, chatId, patch);
                     setChats((prev) =>
                       prev.map((c) => (c.id === chatId ? { ...c, ...res.chat } : c))
                     );
+                    setPreviewNonce(Date.now());
+                    setAlert({ type: 'ok', message: `Chat #${chatId} updated.` });
+                    return true;
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Update failed',
+                    });
+                    return false;
                   }
-                  setPreviewNonce(Date.now());
-                  setAlert({
-                    type: 'ok',
-                    message: `Message #${res.item.id} added to Chat #${chatId}.`,
-                  });
-                  return true;
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Send failed',
-                  });
-                  return false;
-                }
-              }}
-              onDeleteMessage={async (chatId, messageId) => {
-                try {
-                  const res = await deleteAdminChatMessage(
-                    apiBaseUrl,
-                    authToken,
-                    chatId,
-                    messageId
-                  );
-                  setThreadsByChatId((prev) => ({
-                    ...prev,
-                    [String(chatId)]: res.items,
-                  }));
-                  if (res.chat) {
-                    setChats((prev) =>
-                      prev.map((c) => (c.id === chatId ? { ...c, ...res.chat } : c))
+                }}
+                onSendMessage={async (chatId, text) => {
+                  try {
+                    const res = await sendAdminChatMessage(apiBaseUrl, authToken, chatId, text);
+                    setThreadsByChatId((prev) => ({
+                      ...prev,
+                      [String(chatId)]: [...(prev[String(chatId)] || []), res.item],
+                    }));
+                    if (res.chat) {
+                      setChats((prev) =>
+                        prev.map((c) => (c.id === chatId ? { ...c, ...res.chat } : c))
+                      );
+                    }
+                    setPreviewNonce(Date.now());
+                    setAlert({
+                      type: 'ok',
+                      message: `Message #${res.item.id} added to Chat #${chatId}.`,
+                    });
+                    return true;
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Send failed',
+                    });
+                    return false;
+                  }
+                }}
+                onDeleteMessage={async (chatId, messageId) => {
+                  try {
+                    const res = await deleteAdminChatMessage(
+                      apiBaseUrl,
+                      authToken,
+                      chatId,
+                      messageId
                     );
+                    setThreadsByChatId((prev) => ({
+                      ...prev,
+                      [String(chatId)]: res.items,
+                    }));
+                    if (res.chat) {
+                      setChats((prev) =>
+                        prev.map((c) => (c.id === chatId ? { ...c, ...res.chat } : c))
+                      );
+                    }
+                    setPreviewNonce(Date.now());
+                    setAlert({ type: 'ok', message: `Message #${messageId} deleted.` });
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Delete failed',
+                    });
                   }
-                  setPreviewNonce(Date.now());
-                  setAlert({ type: 'ok', message: `Message #${messageId} deleted.` });
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Delete failed',
-                  });
-                }
-              }}
-              onCreateTask={async (payload) => {
-                try {
-                  const res = await createAdminTask(apiBaseUrl, authToken, payload);
-                  setTasks((prev) => [res.task, ...prev]);
-                  setAlert({ type: 'ok', message: `Task #${res.task.id} created.` });
-                  return true;
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Create task failed',
-                  });
-                  return false;
-                }
-              }}
-              onPatchTask={async (taskId, patch) => {
-                try {
-                  const res = await patchAdminTask(apiBaseUrl, authToken, taskId, patch);
-                  setTasks((prev) =>
-                    prev.map((t) => (t.id === taskId ? { ...t, ...res.task } : t))
-                  );
-                  setAlert({ type: 'ok', message: `Task #${taskId} updated.` });
-                  return true;
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Update task failed',
-                  });
-                  return false;
-                }
-              }}
-              onDeleteTask={async (taskId) => {
-                try {
-                  const res = await deleteAdminTask(apiBaseUrl, authToken, taskId);
-                  setTasks(res.tasks);
-                  setAlert({ type: 'ok', message: `Task #${taskId} deleted.` });
-                } catch (err) {
-                  setAlert({
-                    type: 'error',
-                    message: err instanceof Error ? err.message : 'Delete task failed',
-                  });
-                }
-              }}
-            />
-          )}
+                }}
+                onCreateTask={async (payload) => {
+                  try {
+                    const res = await createAdminTask(apiBaseUrl, authToken, payload);
+                    setTasks((prev) => [res.task, ...prev]);
+                    setAlert({ type: 'ok', message: `Task #${res.task.id} created.` });
+                    return true;
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Create task failed',
+                    });
+                    return false;
+                  }
+                }}
+                onPatchTask={async (taskId, patch) => {
+                  try {
+                    const res = await patchAdminTask(apiBaseUrl, authToken, taskId, patch);
+                    setTasks((prev) =>
+                      prev.map((t) => (t.id === taskId ? { ...t, ...res.task } : t))
+                    );
+                    setAlert({ type: 'ok', message: `Task #${taskId} updated.` });
+                    return true;
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Update task failed',
+                    });
+                    return false;
+                  }
+                }}
+                onDeleteTask={async (taskId) => {
+                  try {
+                    const res = await deleteAdminTask(apiBaseUrl, authToken, taskId);
+                    setTasks(res.tasks);
+                    setAlert({ type: 'ok', message: `Task #${taskId} deleted.` });
+                  } catch (err) {
+                    setAlert({
+                      type: 'error',
+                      message: err instanceof Error ? err.message : 'Delete task failed',
+                    });
+                  }
+                }}
+              />
+            )}
 
-          {activeSection === 'history' && (
-            <HistorySection
-              history={configHistory}
-              saving={saving}
-              onRollback={handleRollback}
-            />
-          )}
+            {activeSection === 'history' && (
+              <HistorySection
+                history={configHistory}
+                saving={saving}
+                onRollback={handleRollback}
+              />
+            )}
 
-          {activeSection === 'json-inspector' && (
-            <JsonInspectorSection
-              draftConfig={draftConfig}
-              saving={saving}
-              onApplyJson={handleSaveConfigPatch}
-              onError={(msg) => setAlert({ type: 'error', message: msg })}
-            />
-          )}
+            {activeSection === 'json-inspector' && (
+              <JsonInspectorSection
+                draftConfig={draftConfig}
+                saving={saving}
+                onApplyJson={handleSaveConfigPatch}
+                onError={(msg) => setAlert({ type: 'error', message: msg })}
+              />
+            )}
+          </div>
         </main>
 
         {previewOpen && (
@@ -599,6 +694,14 @@ export default function App() {
           />
         )}
       </div>
+
+      {alert && (
+        <Toast
+          type={alert.type}
+          message={alert.message}
+          onDismiss={() => setAlert(null)}
+        />
+      )}
     </div>
   );
 }

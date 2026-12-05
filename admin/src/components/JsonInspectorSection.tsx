@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GlobalAppConfig } from '../types';
+import { Button, Card, Textarea } from './ui';
 
 interface JsonInspectorSectionProps {
   draftConfig: GlobalAppConfig | null;
@@ -51,29 +52,29 @@ export function JsonInspectorSection({
   };
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap gap-2 rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <button
-          type="button"
-          onClick={handleExport}
-          className="rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
-        >
-          Export Config JSON
-        </button>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => void handleApply()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Apply & Save JSON'}
-        </button>
-      </div>
+    <div className="flex flex-col gap-3">
+      <Card className="flex flex-wrap items-center justify-between gap-2 p-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="secondary" size="xs" onClick={handleExport}>
+            Export Config JSON
+          </Button>
+          <Button
+            variant="primary"
+            size="xs"
+            disabled={saving}
+            onClick={() => void handleApply()}
+          >
+            {saving ? 'Saving...' : 'Apply & Save JSON'}
+          </Button>
+        </div>
+      </Card>
 
-      <textarea
+      <Textarea
+        aria-label="Raw Config JSON"
+        rows={18}
         value={rawText}
         onChange={(e) => setRawText(e.target.value)}
-        className="min-h-96 w-full rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-900 outline-none focus:border-blue-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+        className="min-h-96 font-mono"
       />
     </div>
   );

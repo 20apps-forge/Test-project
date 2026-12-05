@@ -6,7 +6,7 @@
 ## 2. When to Use This Directory
 - Learning standard usage patterns (`apiClient.ts`, `workspaceReducer`, chat filtering, profile switching).
 - Extending the application with new Entry Pages, Target Pages, popups, or notice models while preserving page isolation.
-- Updating runtime configuration via `src/App.Config.ts`, URL query parameters, or `PATCH /api/config`.
+- Updating runtime configuration via `src/App.Config.ts`, URL query parameters, or `PATCH /api/admin/config`.
 - Embedding `createApiEngine()` into custom HTTP runtimes or customizing `globalAsset` media overrides.
 
 ## 3. Update Instructions

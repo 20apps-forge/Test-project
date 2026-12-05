@@ -8,8 +8,7 @@ src/
 │   │   ├── ChatsPage/
 │   │   │   ├── page.manifest.json  # Pure JSON metadata, assets, default config
 │   │   │   └── Page.tsx            # React view (MUST export default!)
-│   │   ├── InstagramEntryPage/
-│   │   └── WorkspacePage/
+│   │   └── InstagramEntryPage/
 │   └── trg/
 │       ├── SupportPage/
 │       └── windowsLight/

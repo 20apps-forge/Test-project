@@ -17,8 +17,9 @@ pages_build_output_dir = "dist"
 # [vars]
 # REQUIRE_AUTH_FOR_READS = "false"
 # FORCE_SYNC_ON_READ = "true"
-# CORS_ALLOWED_ORIGIN = "*"
+# Explicit comma-separated origin allowlist (wildcard '*' is ignored when API_AUTH_TOKEN is set)
+# CORS_ALLOWED_ORIGIN = "https://admin.example.com"
 # RATE_LIMIT_MAX_MUTATING_PER_MIN = "120"
-# (Set API_AUTH_TOKEN via: npx wrangler pages secret put API_AUTH_TOKEN)
+# (Set API_AUTH_TOKEN via: npx wrangler pages secret put API_AUTH_TOKEN; required for /api/admin/* whenever DB, DATABASE_URL, or APP_STATE_KV is bound)
 
 

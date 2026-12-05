@@ -1,4 +1,5 @@
 import type { AdminHealth, AdminSchema, GlobalAppConfig } from '../types';
+import { Card } from './ui';
 
 interface OverviewSectionProps {
   health: AdminHealth | null;
@@ -28,18 +29,20 @@ export function OverviewSection({
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {metrics.map(([label, value]) => (
-        <div
-          key={label}
-          className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          <div className="mb-1.5 text-xs text-zinc-500 dark:text-zinc-400">{label}</div>
-          <div className="truncate font-mono text-base font-semibold text-zinc-950 dark:text-zinc-50">
-            {value}
-          </div>
-        </div>
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-2.5 @[600px]:grid-cols-4">
+        {metrics.map(([label, value]) => (
+          <Card key={label} className="p-3">
+            <div className="mb-1 text-[11px] text-[var(--ui-text-muted)]">{label}</div>
+            <div
+              title={value}
+              className="truncate font-mono text-sm font-medium text-[var(--ui-text)]"
+            >
+              {value}
+            </div>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

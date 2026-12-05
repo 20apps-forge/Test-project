@@ -44,7 +44,7 @@ export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
         id: 'help-calls',
         heading: 'Missed audio & video call logs',
         summary:
-          'Review missed call timestamps inside each thread or schedule a follow-up task in Workspace.',
+          'Review missed call timestamps inside each thread or track follow-up tasks in the Admin Control Center.',
       },
       {
         id: 'help-filters',
@@ -54,9 +54,9 @@ export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
       },
       {
         id: 'help-sync',
-        heading: 'Message delivery & offline recovery',
+        heading: 'Conversation sync & persistence',
         summary:
-          'Messages posted from the composer sync with the local Express API and persist across reloads.',
+          'Conversations and thread histories sync read-only from the configured backend API and persist across reloads.',
       },
     ],
   },
@@ -65,15 +65,15 @@ export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
     componentPageId: TRG_PAGE_IDS.support,
     title: 'Privacy & Safety Support',
     subtitle:
-      'Manage conversation muting, notification visibility, and reporting workflows.',
+      'Review conversation mute indicators, notification visibility, and reporting guidance.',
     category: 'Privacy & Safety',
     responseEta: 'Priority safety review under 1 hour',
     topics: [
       {
         id: 'privacy-mute',
-        heading: 'Mute conversation alerts',
+        heading: 'Conversation mute indicators',
         summary:
-          'Silence notifications for specific threads using the Mute toggle in the right-hand Chat info panel.',
+          'View mute status per thread while administrators manage notification preferences from the Admin Control Center.',
       },
       {
         id: 'privacy-links',
@@ -85,7 +85,7 @@ export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
         id: 'privacy-report',
         heading: 'Escalating suspicious activity',
         summary:
-          'Submit a conversation follow-up ticket below to track review status inside Workspace Tasks.',
+          'Administrators track conversation follow-up tasks and review status inside the Admin Control Center.',
       },
     ],
   },
@@ -102,19 +102,19 @@ export const BUILTIN_TRG_ROUTE_METADATA: Record<TrgPageId, TrgPageConfig> = {
         id: 'acct-providers',
         heading: 'Multi-provider entry routing',
         summary:
-          'Switch active entry surfaces between Facebook Messenger and Instagram Direct via src/App.Config.ts.',
+          'Switch active entry surfaces between Facebook Messenger and Instagram Direct via the Admin Control Center or src/App.Config.ts.',
       },
       {
         id: 'acct-read',
-        heading: 'Read receipt synchronization',
+        heading: 'Unread highlight & thread sync',
         summary:
-          'Opening an unread thread automatically updates read status on the backend API.',
+          'Selecting an unread thread clears its local unread highlight while persistent unread flags are managed in the Admin Control Center.',
       },
       {
         id: 'acct-export',
-        heading: 'Workspace escalation tracking',
+        heading: 'Admin escalation tracking',
         summary:
-          'Every support request submitted here creates a tracked follow-up item in Workspace Control.',
+          'Operational follow-up items, live chat updates, and configuration snapshots are managed in the Admin Control Center.',
       },
     ],
   },

@@ -2,7 +2,7 @@
 
 | Term | Meaning in `messenger-clone` |
 | :--- | :--- |
-| **`entryPages`** | Top-level entry view surfaces (`src/entryPages/`): `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`), and `WorkspacePage` (`workspace-control`). |
+| **`entryPages`** | Top-level read-only entry view surfaces (`src/pages/entry/` & `src/entryPages/`): `ChatsPage` (`facebook-messenger`) and `InstagramEntryPage` (`instagram-direct`). |
 | **`trgpages`** | Target destination pages (`src/trgpages/`) rendered via `TrgPageRenderer` after confirming an entry popup or timed `autoTrgRouting`: `SupportPage` (`support-center`) and `WindowsLightPage` (`windows-light-page`). |
 | **`TrgRouteId`** | Target route identifier in `TRG_ROUTE_IDS`: `'support-help' | 'support-privacy' | 'support-account' | 'windows-light'`. |
 | **`EntryPopup` vs `<Page>EntryPopup`** | `src/runner/entryPopup.tsx` renders the shared config-driven confirmation dialog triggered by UI actions; `<Page>EntryPopup` (e.g., `ChatsEntryPopup`) lives inside page-isolated component directories for timed/surface-specific entry modals. |

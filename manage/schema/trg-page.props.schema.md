@@ -15,13 +15,9 @@ export interface TrgPageCommonProps {
   activeChat: ChatItem | null;
   entryProviderLabel: string;
   onSelectTrgPage: (id: TrgPageId) => void;
-  onSubmitTicket: (
-    title: string,
-    linkedChatId?: number,
-    details?: string
-  ) => Promise<boolean> | boolean | void;
   onBackToEntry: () => void;
-  onOpenWorkspace: () => void;
+  secondaryTargetLabel?: string;
+  onSelectSecondaryTarget?: () => void;
   pageConfig?: Record<string, unknown>;
 }
 ```

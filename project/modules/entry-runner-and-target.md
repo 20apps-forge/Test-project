@@ -1,24 +1,19 @@
 # Entry Pages, Runner, Target Controller & Target Support Pages
 
-## 1. Provider Entry Pages (`src/entryPages/`)
-Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
+## 1. Provider Entry Pages (`src/pages/entry/` & `src/entryPages/`)
+Replaced legacy `src/pages/` so read-only entry surfaces are isolated by provider ID (all runtime config, profile, chat, message, task, and rollback controls live in the decoupled standalone `admin/` Control Center V2 via `/api/admin/*`):
 - `ChatsPage.tsx` (`CHATS_ENTRY_PAGE_ID = 'facebook-messenger'`): Composes `ChatSidebar`, `ChatArea`, `ChatInfoPanel`, and timed `ChatsEntryPopup` using optional `pageConfig?: ChatsPageConfig` (defaulting 1:1 to `CHATS_PAGE_CONFIG`), and syncs `<link rel="icon">` to `src/globalAsset/entryPages/ChatsPage/photos/logo.webp` on mount.
-- `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact Direct inbox & messaging thread interface template accepting optional `pageConfig?: InstagramPageConfig` (`INSTAGRAM_PAGE_CONFIG` fallback), sharing backend `chats`, `threadsByChatId`, composer handlers, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
-- `WorkspacePage.tsx` (`WORKSPACE_ENTRY_PAGE_ID = 'workspace-control'`): Non-modal **Task & Workspace Control** hub (accepting optional `pageConfig?: WorkspacePageConfig` or reading `appConfig.pages['workspace-control']` with `WORKSPACE_PAGE_CONFIG` fallback) managing:
-  - **Entry & Target Support Runner:** Select `activeEntryPageId` (`runner/entryRouting`) and `activeTrgPageId` (`trgCore/trgRouting`), trigger `EntryPopup`, or jump directly to the target page (`Open Support Page`).
-  - **Runtime & `App.Config` Control:** Live backend runtime telemetry (`GET /api/health` -> `Express Node.js` / `Cloudflare Pages Functions` + `storageMode`) and persistent `PATCH /api/config` form (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `popup.enabled`, `popup.autoShowOnEntry`, `popup.autoShowDelayMs`, and active entry/target defaults).
-  - **Mockup Chat Profiles:** Switch `Profile Source Mode` (`auto` / `builtin` / `default`) and `Profile Scope` (`direct` / `all`), run `Shuffle Profiles` or `Reset Default` via `POST /api/chats/profiles` (with client-side offline built-in fallback), and view live `Active Source` status.
-  - **Follow-Up Tasks:** Add tasks (with optional linked conversation), filter (`All Tasks`, `Pending`, `In Progress`, `Done`), cycle status (`PATCH /api/workspace/tasks/:id`), and jump to linked chats (`Open Chat`).
+- `InstagramEntryPage.tsx` (`INSTAGRAM_ENTRY_PAGE_ID = 'instagram-direct'`): Compact read-only Direct inbox & messaging thread interface template accepting optional `pageConfig?: InstagramPageConfig` (`INSTAGRAM_PAGE_CONFIG` fallback), sharing backend `chats`, `threadsByChatId`, mobile `Back to chats`, and `"Support"` / `"Support Center"` navigation (`onOpenEntryPopup('instagram-support')`).
 
 ---
 
 ## 2. Entry Runner & Popup (`src/runner/`)
 - `entryRouting.tsx`:
   - Exports `ACTIVE_ENTRY_PAGE_ID = 'facebook-messenger'` (sourced from `GLOBAL_APP_CONFIG.routing.activeEntryPageId`).
-  - Exports `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `resolveEntryPageId(requestedId)`, `getEntryPageMeta(entryPageId)`, and `<EntryPageRenderer />` (forwarding optional `pagesConfig` slices to `ChatsPage` and `InstagramEntryPage`).
+  - Exports `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `resolveEntryPageId(requestedId)`, `getEntryPageMeta(entryPageId)`, `resolveEntryComponent(...)`, and `<EntryPageRenderer />` (forwarding optional `pagesConfig` slices to `ChatsPage` and `InstagramEntryPage`).
 - `entryPopup.tsx`:
-  - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId, popupConfig, routingConfig })`: Computes dialog copy, default target `TrgPageId`, and enabled footer actions (`showTargetSelector`, `showWorkspaceShortcut`).
-  - `<EntryPopup />`: Renders `role="dialog"` overlay with Destination Target Page dropdown, `"Cancel"`, `"Workspace"` shortcut, and `"Continue"` button invoking `onContinue(selectedTrgId)` -> renders target via `TrgPageRenderer`.
+  - `buildEntryPopupConfig({ entryPageId, sourceTrigger, requestedTrgPageId, popupConfig, routingConfig })`: Computes dialog copy, default target `TrgPageId`, and enabled footer actions (`showTargetSelector`).
+  - `<EntryPopup />`: Renders `role="dialog"` overlay with Destination Target Page dropdown, `"Cancel"`, and `"Continue"` button invoking `onContinue(selectedTrgId)` -> renders target via `TrgPageRenderer`.
 
 ---
 

@@ -8,7 +8,7 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 
 | Check | Command | Coverage |
 | :--- | :--- | :--- |
-| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` (`122` tests across `16` files; runs `pretest` `npm run pages:sync` first). |
+| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` (`127` tests across `16` files; runs `pretest` `npm run pages:sync` first). |
 | **App TypeScript Lint** | `npm run lint:app` | `tsc --noEmit` against `tsconfig.json` (`exclude: ["dist", "functions", ".wrangler"]`). |
 | **Functions TypeScript Lint** | `npm run lint:functions` | `tsc -p functions/tsconfig.json --noEmit` (`@cloudflare/workers-types`, `strict: true`). |
 | **Admin TypeScript Lint** | `npm run lint:admin` | `tsc --noEmit` inside `admin/`. |
@@ -16,7 +16,7 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 
 ---
 
-## Automated Test Suite Inventory (16 Files, 122 Tests)
+## Automated Test Suite Inventory (16 Files, 127 Tests)
 
 | Test File | Scope Verified |
 | :--- | :--- |
@@ -28,11 +28,11 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 | `src/core/workspaceStore.test.ts` | Initial state, `21` reducer actions (incl. `MERGE_CHAT_THREAD`, `preserveMobileView`), `clampRuntimeDelayMs`, and `formatRuntimeDisplay()` across all storage modes. |
 | `src/data/mockChats.test.ts` | `filterChats` (`All`/`Unread`/`Groups`/`Communities` + `chat.name` search), `getActiveChat` null safety, `getThreadItems`. |
 | `src/data/profileGenerator.test.ts` | Deterministic Mulberry32 output, `randomuser.me` HTTPS/name validation, fallback padding, `all -> direct` baseline restoration. |
-| `src/globalAsset/globalAsset.test.ts` | `GLOBAL_ASSET_REGISTRY`, `logo.webp`, and `girl-01..12.jpg` disk existence, JPEG headers, and unique SHA-256 verification. |
+| `src/globalAsset/globalAsset.test.ts` | `GLOBAL_ASSET_REGISTRY`, `logo.webp`, `windowsLight` `bg.png`/`logo.png`/`icon.svg`/popup SVGs, and `girl-01..12.jpg` disk existence, JPEG headers, and unique SHA-256 verification. |
 | `src/runner/entryRouting.test.ts` | `resolveEntryPageId`, `getEntryPageMeta`, `resolveEntryComponent` modular removal fallback, `App.tsx` shared `MainLayout` decoupling, and dynamic `EntryPopup` copy (`buildEntryPopupConfig`). |
 | `src/trgCore/trgRouting.test.ts` | `buildTargetRegistry`, `mergeInstalledTargetManifests`, `resolveTargetPage`, `resolveTargetByTrigger`, `resolveTrgComponent` modular removal fallback, and uninstalled built-in route exclusion. |
-| `src/components/trgpages/windowsLight/windowsLight.test.ts` | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |
+| `src/components/trgpages/windowsLight/windowsLight.test.ts` | `windowsLight` background image discovery (`bg.png`), `trgPopup` & `noticeModel` registry resolution, `GLOBAL_ASSET_REGISTRY` favicon/popup icon wiring, removed cross-page routing buttons, and fixed bottom-right `FloatingCardNoticeModel` positioning. |
 | `server.test.ts` | End-to-end Express HTTP tests, `ETag`/`304` on `/api/config`, `/api/chats`, and `/api/chats/:id/messages`, `ReadableStream` >100 KB early abort, pre-auth brute-force `429`, fail-closed `503` mutation guard, `403 ADMIN_ONLY` public write locks, `ENABLE_ADMIN_STATIC=true`, `Permissions-Policy`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
-| `functions/api/cloudflareApi.test.ts` | Direct Cloudflare Pages Function `onRequest` tests, default fail-closed `/api/admin/*` (`503 ADMIN_AUTH_NOT_CONFIGURED`), `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, differential D1 batching (`105+` msgs/tasks), Neon HTTP timeout, `KvRevisionConflictError`, and `ETag`/`304` cache headers. |
+| `functions/api/cloudflareApi.test.ts` | Direct Cloudflare Pages Function `onRequest` tests, default fail-closed `/api/admin/*` (`503 ADMIN_AUTH_NOT_CONFIGURED`), `DB + APP_R2 -> DB -> DATABASE_URL -> APP_R2 -> APP_STATE_KV -> memory` precedence, `cloudflare-d1+r2` dual primary/mirror failover, `cloudflare-r2` standalone `_r2Rev` optimistic concurrency (`409 KV_REVISION_CONFLICT`), idempotent 1st-build create vs 2nd-build reuse in `scripts/cf-auto-provision.ts`, differential D1 batching (`105+` msgs/tasks), Neon HTTP timeout, `KvRevisionConflictError`, and `ETag`/`304` cache headers. |
 | `scripts/manageApp.test.ts` | Isolated `node:vm` sandbox tests for dev-only `manage/{app,zip}.js`: manifest schema parity, path traversal guard, `meta` editor + validation, read-only status badges, `loadLiveDevRuntimeStatus()` health parity, array prototype-key rejection, deferred ZIP Blob revoke, CRC-32/bounds/ZIP-bomb caps, and `manage/` + `admin/{node_modules,dist}` export exclusion. |
 | `scripts/adminApp.test.ts` | Admin Control Center V2 source contract tests: React `ErrorBoundary`, Drawer accessibility/ARIA guards (`SBA-01`..`SBA-05`), flat `--radius: 0rem` tokens, stable `ConfigSection` key rows, `LiveDataSection` concurrency/validation guards, and isolated `admin/package.json` + Vite vendor chunking. |

@@ -17,7 +17,6 @@ export interface EntryPageRendererProps {
   threadItems: ThreadItem[];
   searchQuery: string;
   activeFilter: ChatFilter;
-  messageDraft: string;
   mobileShowThread: boolean;
   openAccordions: string[];
   isInChatSearchOpen: boolean;
@@ -31,20 +30,14 @@ export interface EntryPageRendererProps {
   onSearchChange: (query: string) => void;
   onFilterChange: (filter: ChatFilter) => void;
   onResetFilters: () => void;
-  onMessageDraftChange: (draft: string) => void;
-  onSendMessage: (text: string) => void;
-  onSendLike: () => void;
-  onToggleMute: (chatId: number) => void;
   onToggleAccordion: (title: string) => void;
   onToggleInChatSearch: () => void;
   onInChatSearchChange: (query: string) => void;
   onDismissError: () => void;
-  onOpenWorkspace: () => void;
   onOpenEntryPopup: (sourceTrigger?: string) => void;
   onAcceptTimedEntryPopup?: () => void;
 }
 ```
-*(Note: `WorkspacePage` is a special `group: "entry"` page with `pageId: "workspace-control"` filtered out of `ENTRY_PAGE_REGISTRY` in `src/runner/entryRouting.tsx` L35.)*
 
 ## 3. Config Contract (`manifest.config`)
 - Must be a plain JSON object containing `"pageId": "<same-pageId>"`.

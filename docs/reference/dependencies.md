@@ -1,6 +1,6 @@
 # Dependencies Reference
 
-Verified against `/package.json`, `/package-lock.json`, and `/bun.lock` (`bun audit`: `0` vulnerabilities).
+Verified against `/package.json`, `/package-lock.json`, and `/admin/package-lock.json` (`npm audit --omit=dev`: `0` vulnerabilities).
 
 ---
 
@@ -20,8 +20,9 @@ Verified against `/package.json`, `/package-lock.json`, and `/bun.lock` (`bun au
 | `@vitejs/plugin-react` | `^6.1.1` | Fast React JSX transform & Vite integration. |
 | `tailwindcss` | `^4.3.3` | Utility CSS v4 engine (`@import "tailwindcss";` + `@theme`). |
 | `@tailwindcss/vite` | `^4.3.3` | Zero-config Tailwind CSS v4 Vite plugin. |
+| `tsx` | `^4.21.0` | TypeScript runtime executing `server.ts` in production (`npm start`), build scripts (`sync-pages.ts`, `cf-auto-provision.ts`), and `node:test` test suites. |
 
-> **Note:** `vite`, `@vitejs/plugin-react`, `tailwindcss`, and `@tailwindcss/vite` are listed under `dependencies` so cloud builders running production-only dependency steps prior to `npm run build` still have Vite and Tailwind installed.
+> **Note:** `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite`, and `tsx` are listed under `dependencies` so cloud builders and production containers running `npm ci --omit=dev` still have the build and runtime tools installed.
 
 ---
 
@@ -30,7 +31,6 @@ Verified against `/package.json`, `/package-lock.json`, and `/bun.lock` (`bun au
 | Package | Version Constraint | Role |
 | :--- | :--- | :--- |
 | `typescript` | `^7.0.2` | Type checking (`tsc --noEmit` & `tsc -p functions/tsconfig.json --noEmit`). |
-| `tsx` | `^4.21.0` | TypeScript runtime executing `server.ts` and `node:test` test suites. |
 | `@cloudflare/workers-types` | `^5.20261129.1` | `PagesFunction<Env>`, `D1Database`, and `KVNamespace` types for `functions/tsconfig.json`. |
 | `wrangler` | `^4.170.0` | Cloudflare Pages Function bundling (`cf:build`), local edge dev (`cf:dev`), and deploy (`cf:deploy`). |
 | `@types/express` | `^4.17.21` | Express TypeScript declarations. |

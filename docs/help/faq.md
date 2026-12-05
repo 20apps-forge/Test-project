@@ -3,8 +3,8 @@
 **Q: Why is there both `server.ts` and `functions/api/[[path]].ts`?**  
 A: `server.ts` hosts local Express development (`vite.middlewares`) and optional standalone Node production serving (`npm start`), while `functions/api/[[path]].ts` deploys the identical `/api/*` logic edge-side on Cloudflare Pages Functions. Both delegate to `createApiEngine()` in `src/core/apiEngine.ts`.
 
-**Q: Where is application state persisted right now?**  
-A: In memory inside the active `createApiEngine()` instance. Restarting the Node server or cold-starting a Cloudflare Worker isolate restores initial fixture state from `src/data/mockChats.ts`, `src/core/config.ts`, and `src/App.Config.ts`.
+**Q: Where is application state persisted?**  
+A: By default (with zero `.env` or Cloudflare bindings), state lives in memory inside the active `createApiEngine()` instance and seeds from `src/data/mockChats.ts`, `src/core/config.ts`, and `src/App.Config.ts`. When configured via `.env` on Node.js (`DB_DRIVER=sqlite|postgresql|neon`, `SQLITE_PATH`, `DATABASE_URL`) or Cloudflare Pages bindings (`DB` D1, `APP_R2` R2, `DATABASE_URL` Neon, or `APP_STATE_KV` KV — or auto-provisioned at build time via `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), all `7` tables and snapshots persist durably across restarts and Worker isolates.
 
 **Q: Why do `vite`, `@vitejs/plugin-react`, and `tailwindcss` live under `dependencies` instead of `devDependencies`?**  
 A: So build environments (including Cloudflare Pages build images or container builders running `npm run build`) always retain Vite and Tailwind CSS even if devDependencies are pruned earlier.

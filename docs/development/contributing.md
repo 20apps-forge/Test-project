@@ -6,7 +6,7 @@ All changes in `messenger-clone` must comply with `/AGENTS.md`.
 
 ## 1. Non-Negotiable Architecture Rules
 
-1. **No Settings Modal:** Configuration controls (`Tasks`, `Entry Provider` switcher, `Target Page` selector, `Mockup Chat Profiles`) live inside `src/entryPages/WorkspacePage.tsx` and `src/App.Config.ts`, never in a settings dialog.
+1. **Pure Read-Only Public App & Standalone Admin V2 (`admin/`):** Public `entryPages` and `trgPages` under `src/` are 100% read-only. Configuration controls (`Global App Config`, `Entry Provider` switcher, `Target Page` selector, `Mockup Chat Profiles`, `Chats/Messages`, `Tasks`, `Rollback History`) live inside the decoupled standalone `admin/` Control Center V2 (`admin/src/**`, using `/api/admin/*`) and `src/App.Config.ts`, never inside `src/` or a settings modal dialog.
 2. **Strict Page Isolation:** UI primitives and section components under `src/components/entryPages/<Page>/` and `src/components/trgpages/<Page>/` must never be imported across page boundaries. Shared utilities belong strictly in `src/components/shared/`, `src/core/`, `src/data/`, or `src/globalAsset/`.
 3. **Cloudflare Compatibility:** Any module imported by `src/core/apiEngine.ts`, `src/core/db/sqlStateStore.ts`, or `functions/` must remain 100% Web Standard compliant with zero Node.js built-ins.
 
@@ -26,4 +26,4 @@ All changes in `messenger-clone` must comply with `/AGENTS.md`.
 ```bash
 npm run lint && npm test && npm run cf:build
 ```
-All `58` tests (`13` suites), both TypeScript configs, Vite production bundling, and Cloudflare Pages Functions compilation must succeed with zero errors.
+All `127` tests (`16` suites), all three TypeScript configs (`lint:app`, `lint:functions`, `lint:admin`), Vite production bundling, and Cloudflare Pages Functions compilation must succeed with zero errors.

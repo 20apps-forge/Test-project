@@ -4,32 +4,35 @@ Common developer workflows using the existing `core/` client SDK, reducer, and `
 
 ---
 
-## 1. Calling the Typed Client SDK (`src/core/apiClient.ts`)
+## 1. Calling the Read-Only Typed Client SDK (`src/core/apiClient.ts`)
 
-Every function in `apiClient.ts` returns `Promise<ApiResult<T>>` and uses an internal `8000ms` abort timer, so callers handle `res.ok` deterministically without `try/catch`:
+Every function in `apiClient.ts` returns `Promise<ApiResult<T>>` and uses an internal `8000ms` abort timer (configurable via `setApiClientTimeoutMs`), so callers handle `res.ok` deterministically without `try/catch` (all mutating endpoints live under `/api/admin/*` and are called from `admin/src/api/adminApi.ts`):
 
 ```ts
 import {
+  fetchAppConfig,
   fetchChats,
-  sendChatMessage,
-  createWorkspaceTask,
+  fetchChatMessages,
+  setApiClientTimeoutMs,
 } from '../core/apiClient';
 
-async function loadAndReply(chatId: number, replyText: string) {
+async function loadPublicWorkspace(chatId: number) {
+  const configRes = await fetchAppConfig();
+  if (configRes.ok) {
+    setApiClientTimeoutMs(configRes.data.config.profiles.apiTimeoutMs);
+  }
+
   const chatsRes = await fetchChats();
   if (!chatsRes.ok) {
     console.error(`[${chatsRes.code}] ${chatsRes.error}`);
     return;
   }
 
-  const sendRes = await sendChatMessage(chatId, replyText);
-  if (!sendRes.ok) {
-    // Handles 400 INVALID_MESSAGE, 404 CHAT_NOT_FOUND, TIMEOUT, NETWORK_ERROR
-    console.warn(`[${sendRes.code}] ${sendRes.error}`);
-    return;
+  const threadRes = await fetchChatMessages(chatId);
+  if (!threadRes.ok) {
+    // Handles 400 INVALID_CHAT_ID, 404 CHAT_NOT_FOUND, TIMEOUT, NETWORK_ERROR
+    console.warn(`[${threadRes.code}] ${threadRes.error}`);
   }
-
-  await createWorkspaceTask(`Follow up chat #${chatId}`, chatId);
 }
 ```
 
@@ -59,7 +62,7 @@ state = workspaceReducer(state, {
   trgPageId: 'windows-light',
 });
 
-// Pressing Escape returns from 'support' or 'workspace' back to 'chats'
+// Pressing Escape returns from 'support' back to 'chats'
 state = workspaceReducer(state, { type: 'HANDLE_ESCAPE' });
 ```
 
@@ -79,7 +82,7 @@ const items = getThreadItems(active?.id, {});
 
 ## 4. Generating & Applying USA Girls Profiles
 
-Use `applyChatProfiles()` from `apiClient.ts` when connected to the API, or call the pure functions in `src/data/profileGenerator.ts` directly for deterministic offline testing:
+Use `POST /api/admin/chats/profiles` (`applyAdminProfiles()` in `admin/src/api/adminApi.ts`) when mutating server profiles from Admin Control Center V2, or call the pure functions in `src/data/profileGenerator.ts` directly for deterministic offline testing:
 
 ```ts
 import { CHAT_LIST } from '../data/mockChats';

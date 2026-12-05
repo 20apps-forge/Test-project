@@ -71,8 +71,16 @@ All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly
 | `REQUIRE_AUTH_FOR_READS` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'false'` | When `'true'` (and `API_AUTH_TOKEN` is set), requires auth on public `GET` endpoints (except `/api/health`) and forces `Cache-Control: private, no-store` on `GET /api/config`. |
 | `FORCE_SYNC_ON_READ` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | Dynamic (`true` on CF persistent bindings & Node `postgresql`/`neon`; `false` otherwise) | Reloads persisted state before `GET` reads for multi-isolate / multi-instance freshness; set `'true'` or `'false'` to explicitly override runtime default. |
 | `CORS_ALLOWED_ORIGIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'*'` (or same-origin when `API_AUTH_TOKEN` is set) | Single origin, `*`, or comma-separated allowlist matched dynamically against incoming `Origin` with `Vary: Origin`. |
-| `ADMIN_FRAME_ANCESTORS` | `.env.example`, `server.ts` | `undefined` | Optional space/comma-separated `http:`/`https:` Admin origins allowed to embed the public app in `LivePreviewPane` via `Content-Security-Policy: frame-ancestors 'self' <origins>` (replaces `X-Frame-Options: SAMEORIGIN`). |
+| `ADMIN_FRAME_ANCESTORS` | `.env.example`, `server.ts`, `vite.config.ts` | `undefined` | Optional space/comma-separated `http:`/`https:` Admin origins allowed to embed the public app in `LivePreviewPane` via `Content-Security-Policy: frame-ancestors 'self' <origins>` (replaces `X-Frame-Options: SAMEORIGIN`). |
+| `ENABLE_ADMIN_STATIC` | `server.ts` | `'false'` | When `'true'` in production Node (`NODE_ENV=production`), mounts prebuilt `admin/dist/` at `/admin/` on the Express server. |
 | `RATE_LIMIT_MAX_MUTATING_PER_MIN` | `.env.example`, `server.ts`, `functions/api/[[path]].ts` | `'120'` | Max mutating API requests per client IP per 60-second sliding window (`429 RATE_LIMITED`). |
+| `CLOUDFLARE_API_TOKEN` | `.env.example`, `scripts/cf-auto-provision.ts` | `undefined` | Cloudflare API token (`D1:Edit`, `R2:Edit`, `Cloudflare Pages:Edit`) enabling build-time idempotent D1 + R2 auto-provisioning during `npm run build` / `npm run cf:build`. |
+| `CLOUDFLARE_ACCOUNT_ID` | `.env.example`, `scripts/cf-auto-provision.ts` | `undefined` | 32-character Cloudflare Account ID paired with `CLOUDFLARE_API_TOKEN` for build-time auto-provisioning. |
+| `CF_AUTO_PROVISION` | `.env.example`, `scripts/cf-auto-provision.ts` | `'true'` (when token & account ID exist) | Set to `'false'` or `'0'` to explicitly skip build-time Cloudflare D1/R2 auto-provisioning. |
+| `CF_D1_DATABASE_NAME` | `.env.example`, `scripts/cf-auto-provision.ts` | `'messenger-db'` | Target Cloudflare D1 database name created/reused and initialized with `migrations/0001_initial.sql`. |
+| `CF_R2_BUCKET_NAME` | `.env.example`, `scripts/cf-auto-provision.ts` | `'messenger-storage'` | Target Cloudflare R2 bucket name created/reused and bound as `APP_R2`. |
+| `CF_PAGES_PROJECT_NAME` | `.env.example`, `scripts/cf-auto-provision.ts` | `CF_PAGES_PROJECT` or `'messenger-clone'` | Cloudflare Pages project name whose `production` and `preview` deployment configs receive `d1_databases.DB` and `r2_buckets.APP_R2` bindings. |
+| `CF_AUTO_PROVISION_REQUIRE_R2` | `.env.example`, `scripts/cf-auto-provision.ts` | `'false'` | When `'true'`, fails the build if R2 provisioning fails; when `'false'` (default), degrades gracefully to D1-only if R2 is not enabled on the Cloudflare account. |
 
 ---
 

@@ -8,7 +8,7 @@ How to extend the modular Entry / Runner / Target architecture while adhering to
 
 - Never import UI primitives across pages (for example, `SupportPage` must not import from `src/components/entryPages/ChatsPage/`).
 - Each page owns its own `<Page>/{layout,sections,ui}/` folder under `src/components/entryPages/` or `src/components/trgpages/`.
-- Only `src/components/shared/` (`ErrorBoundary`) is shared across page boundaries.
+- Only `src/components/shared/` (`ErrorBoundary`, `MainLayout`) is shared across page boundaries.
 - Target pages (`windowsLight`, `SupportPage`) and alternate entry pages (`InstagramEntryPage`) render without the Facebook `TopNav` (`showChatsTopNav` in `src/App.tsx`).
 
 ---
@@ -25,16 +25,14 @@ To map a new UI interaction trigger to an existing `TrgRouteId`:
 
 ---
 
-## 3. Adding a New Target Page (`src/trgpages/`)
+## 3. Adding a New Target Page (`src/pages/trg/`)
 
-Follow the exact registration chain used by `WindowsLightPage`:
+Follow the manifest-driven package registration chain (`npm run pages:sync`):
 
-1. Add a component page ID to `TRG_PAGE_IDS` and route ID(s) to `TRG_ROUTE_IDS` in `src/App.Config.ts`.
-2. Add the page metadata entry to `TRG_PAGE_REGISTRY` in `src/trgCore/trgRouting.ts`.
-3. Create an isolated component kit under `src/components/trgpages/<YourPage>/{ui,sections,trgPopup.tsx,index.ts}` and re-export it from `src/components/trgpages/index.ts`.
-4. Create the page container in `src/trgpages/<YourPage>.tsx`, export `<YOUR>_TRG_PAGE_ID`, and re-export from `src/trgpages/index.ts`.
-5. Register the asset bucket under `src/globalAsset/trgpages/<YourPage>/{photos,videos,audio}/` and `GLOBAL_ASSET_REGISTRY.trgpages` in `src/globalAsset/index.ts`.
-6. Add a `case` branch for `<YOUR>_TRG_PAGE_ID` inside `TrgPageRenderer` (`src/trgCore/TrgPageRenderer.tsx`).
+1. Create `src/pages/trg/<YourPage>/page.manifest.json` (`group: "trg"`, unique `pageId` and `routeIds`, `meta`, `assets`, and default `config`) and `src/pages/trg/<YourPage>/Page.tsx` (with both named export and `export default`).
+2. Optionally create an isolated component kit under `src/components/trgpages/<YourPage>/{ui,sections,trgPopup.tsx,page.config.tsx,index.ts}` and re-export it from `src/components/trgpages/index.ts`.
+3. Optionally register static media under `src/globalAsset/trgpages/<YourPage>/{photos,videos,audio}/` and `GLOBAL_ASSET_REGISTRY.trgpages` in `src/globalAsset/index.ts`.
+4. Run `npm run pages:sync` to regenerate `src/generated/pages.manifest.gen.ts` and `src/generated/pages.ui.gen.ts` (`TRG_PAGE_REGISTRY` and `TrgPageRenderer` automatically discover and render the new target page without manual switch/case edits).
 
 ---
 
@@ -42,6 +40,6 @@ Follow the exact registration chain used by `WindowsLightPage`:
 
 `src/components/trgpages/windowsLight/` exposes two independent popup primitives and two notice models:
 - **Popups (`trgPopup.tsx`):** `TopBannerTrgPopup` (`top-banner-popup`) and `MainDialogTrgPopup` (`main-dialog-popup`).
-- **Notice Models (`sections/NoticeModels.tsx`):** `FloatingCardNoticeModel` (`floating-card-notice`, inline below `lg`, `fixed bottom-12 right-3` at `lg+`) and `BottomBarNoticeModel` (`bottom-bar-notice`, `fixed bottom-0` status strip).
+- **Notice Models (`sections/NoticeModels.tsx`):** `FloatingCardNoticeModel` (`floating-card-notice`, fixed `bottom-11 right-3 z-40` across all viewports) and `BottomBarNoticeModel` (`bottom-bar-notice`, `fixed bottom-0` read-only status strip).
 
 All four components are controlled purely via props (`isOpen`, callbacks, `actionFeedback`, `overlapBanner`) inside `src/trgpages/windowsLight.tsx`, with interactive reopen recovery when both popups are closed.

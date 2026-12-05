@@ -104,6 +104,8 @@ export type ServerThreadItem = ThreadItem;
 export type ApiStorageMode =
   | 'memory'
   | 'cloudflare-kv'
+  | 'cloudflare-r2'
+  | 'cloudflare-d1+r2'
   | 'sqlite'
   | 'postgresql'
   | 'cloudflare-d1'
@@ -116,17 +118,26 @@ export interface ApiIncomingRequest {
   text: () => Promise<string>;
 }
 
+export interface ConfigHistoryEntry {
+  id: string;
+  createdAt: string;
+  reason: string;
+  config: GlobalAppConfig;
+}
+
 export interface ApiEngineStateSnapshot {
   appConfig: GlobalAppConfig;
   chats: ChatItem[];
   messagesByChatId: Record<number, ThreadItem[]>;
   tasks: WorkspaceTask[];
   profileConfig: ProfileConfig;
+  configHistory?: ConfigHistoryEntry[];
 }
 
 export interface ApiStatePersistence {
-  loadState: () => Promise<Partial<ApiEngineStateSnapshot> | null>;
-  saveState: (snapshot: ApiEngineStateSnapshot) => Promise<void>;
+  load: () => Promise<Partial<ApiEngineStateSnapshot> | null>;
+  save: (snapshot: ApiEngineStateSnapshot) => Promise<void>;
+  ping?: () => Promise<boolean>;
 }
 
 export interface CreateApiEngineOptions {
@@ -164,7 +175,15 @@ export interface ApiHealthInfo {
 export interface CloudflarePagesEnv {
   DB?: D1Database;
   DATABASE_URL?: string;
+  APP_R2?: R2BucketLike;
   APP_STATE_KV?: KVNamespace;
+  API_AUTH_TOKEN?: string;
+  REQUIRE_AUTH_FOR_READS?: string;
+  REQUIRE_ADMIN_AUTH?: string;
+  ALLOW_UNAUTHENTICATED_ADMIN?: string;
+  FORCE_SYNC_ON_READ?: string;
+  CORS_ALLOWED_ORIGIN?: string;
+  RATE_LIMIT_MAX_MUTATING_PER_MIN?: string;
   [key: string]: unknown;
 }
 ```

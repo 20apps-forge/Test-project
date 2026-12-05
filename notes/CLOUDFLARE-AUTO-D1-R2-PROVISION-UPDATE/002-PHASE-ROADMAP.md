@@ -48,3 +48,20 @@
 
 ### Phase 02 Verification Gate
 - `npm run pages:sync && npm test && npm run lint && npm run cf:build:all` + Playwright live browser check.
+
+---
+
+## Phase 03 — Setup-Wizard ENV Preservation & `wrangler.template.toml` Dynamic Generation (`CF-AUTO-06`)
+
+### What Will Be Implemented (`CF-AUTO-06`)
+1. **Replace Tracked `/wrangler.toml` with `/wrangler.template.toml`:**
+   - Remove `/wrangler.toml` from Git and add `wrangler.toml` to `/.gitignore` and `package.json` `"clean"` script so Cloudflare Pages Pre-build (`10:58:42Z`) does not activate `Wrangler configuration file (BETA)` mode before `npm run build` runs, ensuring 100% of setup-wizard environment variables reach `process.env`.
+2. **Enhance `/scripts/cf-auto-provision.ts`:**
+   - Auto-detect Cloudflare Pages project name via `resolvePagesProjectName(env)` (`CF_PAGES_PROJECT_NAME` -> `<project>` from `CF_PAGES_URL` `https://<hash>.<project>.pages.dev` -> `'messenger-clone'`).
+   - Persist `CLOUDFLARE_API_TOKEN` and `API_AUTH_TOKEN` as encrypted `{ type: 'secret_text', value }` secrets + non-secret variables as `{ type: 'plain_text', value }` alongside `d1_databases` and `r2_buckets` in `PATCH /pages/projects/{pagesProjectName}`.
+   - Generate `/wrangler.toml` from `/wrangler.template.toml` during provisioning with `name = "<pagesProjectName>"`, `[[d1_databases]]`, `[[r2_buckets]]`, and `[vars]` (`CLOUDFLARE_ACCOUNT_ID`, etc.) so Cloudflare Pages Post-build (`10:58:54Z`) binds D1 & R2 immediately without wiping Dashboard variables.
+3. **Update Unit Tests & Docs (`Baseline 51`):**
+   - Update `/functions/api/cloudflareApi.test.ts` to verify `resolvePagesProjectName`, dynamic generation from `wrangler.template.toml`, `[vars]` injection, and `env_vars` (`secret_text` / `plain_text`) patching.
+
+### Phase 03 Verification Gate
+- `npm run pages:sync && npm test && npm run lint && npm run build && npm run cf:build`

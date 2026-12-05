@@ -7,16 +7,37 @@ export const AUTO_PROVISION_BEGIN_MARKER =
 export const AUTO_PROVISION_END_MARKER =
   '# END AUTO-PROVISIONED BINDINGS' as const;
 
+export const NON_SECRET_WRANGLER_VAR_KEYS = [
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CF_PAGES_PROJECT_NAME',
+  'CF_D1_DATABASE_NAME',
+  'CF_R2_BUCKET_NAME',
+  'CORS_ALLOWED_ORIGIN',
+  'ADMIN_FRAME_ANCESTORS',
+  'REQUIRE_AUTH_FOR_READS',
+  'ALLOW_UNAUTHENTICATED_ADMIN',
+  'FORCE_SYNC_ON_READ',
+  'RATE_LIMIT_MAX_MUTATING_PER_MIN',
+] as const;
+
+export const SECRET_PAGES_VAR_KEYS = [
+  'CLOUDFLARE_API_TOKEN',
+  'API_AUTH_TOKEN',
+] as const;
+
 export interface WranglerProvisionedBindings {
   d1DatabaseName: string;
   d1DatabaseId: string;
   r2BucketName: string;
+  pagesProjectName?: string;
+  vars?: Record<string, string | undefined>;
 }
 
 export interface CloudflareAutoProvisionOptions {
   env?: Record<string, string | undefined>;
   fetchFn?: typeof fetch;
   wranglerTomlPath?: string;
+  wranglerTemplatePath?: string;
   migrationSqlPath?: string;
   logger?: (message: string) => void;
 }
@@ -58,9 +79,47 @@ function assertSafeTomlScalar(label: string, value: string): string {
 }
 
 /**
- * Deterministically updates the `# BEGIN AUTO-PROVISIONED BINDINGS` ...
- * `# END AUTO-PROVISIONED BINDINGS` block inside `wrangler.toml` with active
- * `[[d1_databases]]` (`DB`) and `[[r2_buckets]]` (`APP_R2`) bindings.
+ * Resolves the active Cloudflare Pages project name:
+ * 1. Explicit `CF_PAGES_PROJECT_NAME` env var when set.
+ * 2. Auto-detected from `CF_PAGES_URL` injected automatically by Cloudflare Pages builds
+ *    (e.g. `https://501e2800.public-bsd.pages.dev` -> `public-bsd`).
+ * 3. Fallback default `'messenger-clone'`.
+ */
+export function resolvePagesProjectName(
+  env: Record<string, string | undefined>
+): string {
+  const explicit = (env.CF_PAGES_PROJECT_NAME ?? '').trim();
+  if (explicit) {
+    return assertSafeTomlScalar('CF_PAGES_PROJECT_NAME', explicit);
+  }
+
+  const rawPagesUrl = (env.CF_PAGES_URL ?? '').trim();
+  if (rawPagesUrl) {
+    try {
+      const parsed = new URL(
+        rawPagesUrl.includes('://') ? rawPagesUrl : `https://${rawPagesUrl}`
+      );
+      const host = parsed.hostname.toLowerCase();
+      if (host.endsWith('.pages.dev')) {
+        const prefix = host.slice(0, -'.pages.dev'.length);
+        const parts = prefix.split('.').filter(Boolean);
+        const candidate = parts[parts.length - 1];
+        if (candidate && /^[a-z0-9-]+$/i.test(candidate)) {
+          return assertSafeTomlScalar('CF_PAGES_URL project', candidate);
+        }
+      }
+    } catch {
+      // Ignore malformed CF_PAGES_URL and fall back to default
+    }
+  }
+
+  return 'messenger-clone';
+}
+
+/**
+ * Deterministically updates `wrangler.toml` (generated from `wrangler.template.toml`)
+ * between `# BEGIN AUTO-PROVISIONED BINDINGS` and `# END AUTO-PROVISIONED BINDINGS`
+ * with active `[[d1_databases]]` (`DB`), `[[r2_buckets]]` (`APP_R2`), and `[vars]`.
  */
 export function injectWranglerBindings(
   rawToml: string,
@@ -76,7 +135,31 @@ export function injectWranglerBindings(
     bindings.r2BucketName
   );
 
-  const replacementBlock = [
+  let normalizedToml = rawToml;
+  if (bindings.pagesProjectName) {
+    const safeProjectName = assertSafeTomlScalar(
+      'pagesProjectName',
+      bindings.pagesProjectName
+    );
+    normalizedToml = normalizedToml.replace(
+      /^name\s*=\s*"[^"\r\n]*"/m,
+      `name = "${safeProjectName}"`
+    );
+  }
+
+  const varLines: string[] = [];
+  if (bindings.vars) {
+    for (const [rawKey, rawVal] of Object.entries(bindings.vars)) {
+      if (typeof rawVal !== 'string') continue;
+      const trimmedVal = rawVal.trim();
+      if (!trimmedVal) continue;
+      if (!/^[A-Z0-9_]+$/i.test(rawKey)) continue;
+      const safeVal = assertSafeTomlScalar(rawKey, trimmedVal);
+      varLines.push(`${rawKey} = "${safeVal}"`);
+    }
+  }
+
+  const blockLines = [
     AUTO_PROVISION_BEGIN_MARKER,
     '[[d1_databases]]',
     'binding = "DB"',
@@ -86,19 +169,27 @@ export function injectWranglerBindings(
     '[[r2_buckets]]',
     'binding = "APP_R2"',
     `bucket_name = "${safeR2Name}"`,
-    AUTO_PROVISION_END_MARKER,
-  ].join('\n');
+  ];
 
-  const beginIdx = rawToml.indexOf(AUTO_PROVISION_BEGIN_MARKER);
-  const endIdx = rawToml.indexOf(AUTO_PROVISION_END_MARKER);
+  if (varLines.length > 0) {
+    blockLines.push('', '[vars]', ...varLines);
+  }
+
+  blockLines.push(AUTO_PROVISION_END_MARKER);
+  const replacementBlock = blockLines.join('\n');
+
+  const beginIdx = normalizedToml.indexOf(AUTO_PROVISION_BEGIN_MARKER);
+  const endIdx = normalizedToml.indexOf(AUTO_PROVISION_END_MARKER);
 
   if (beginIdx !== -1 && endIdx !== -1 && endIdx > beginIdx) {
-    const before = rawToml.slice(0, beginIdx);
-    const after = rawToml.slice(endIdx + AUTO_PROVISION_END_MARKER.length);
+    const before = normalizedToml.slice(0, beginIdx);
+    const after = normalizedToml.slice(
+      endIdx + AUTO_PROVISION_END_MARKER.length
+    );
     return `${before}${replacementBlock}${after}`;
   }
 
-  const trimmed = rawToml.replace(/\s+$/, '');
+  const trimmed = normalizedToml.replace(/\s+$/, '');
   return `${trimmed}\n\n${replacementBlock}\n`;
 }
 
@@ -126,10 +217,15 @@ async function parseCloudflareJson<T>(
 
 /**
  * Idempotent build-time Cloudflare D1 + R2 auto-provisioner:
- * - Skips cleanly (exit 0) when `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is absent.
+ * - Because `/wrangler.toml` is gitignored and only `/wrangler.template.toml` is committed,
+ *   Cloudflare Pages Pre-build never wipes plain-text variables entered during project setup.
+ * - Skips cleanly (exit 0) without generating `/wrangler.toml` when `CLOUDFLARE_API_TOKEN`
+ *   or `CLOUDFLARE_ACCOUNT_ID` is absent.
  * - On 1st build: creates D1 database (`messenger-db`), runs `migrations/0001_initial.sql`,
- *   creates R2 bucket (`messenger-clone-r2`), patches Pages project bindings (if present),
- *   and writes active `[[d1_databases]]` + `[[r2_buckets]]` into `wrangler.toml`.
+ *   creates R2 bucket (`messenger-clone-r2`), patches Pages project bindings + upgrades
+ *   `CLOUDFLARE_API_TOKEN` / `API_AUTH_TOKEN` to encrypted `secret_text` secrets, and
+ *   generates `/wrangler.toml` from `/wrangler.template.toml` with `[[d1_databases]]`,
+ *   `[[r2_buckets]]`, and `[vars]`.
  * - On 2nd+ rebuilds: detects existing D1 database and R2 bucket via Cloudflare REST API v4
  *   and reuses them without creating duplicate resources.
  */
@@ -161,10 +257,7 @@ export async function runCloudflareAutoProvision(
     'CF_R2_BUCKET_NAME',
     env.CF_R2_BUCKET_NAME ?? 'messenger-clone-r2'
   );
-  const pagesProjectName = assertSafeTomlScalar(
-    'CF_PAGES_PROJECT_NAME',
-    env.CF_PAGES_PROJECT_NAME ?? 'messenger-clone'
-  );
+  const pagesProjectName = resolvePagesProjectName(env);
   const forceMigrate =
     (env.CF_D1_FORCE_MIGRATE ?? '').trim().toLowerCase() === 'true';
 
@@ -174,6 +267,9 @@ export async function runCloudflareAutoProvision(
   );
   const wranglerTomlPath =
     options.wranglerTomlPath ?? path.join(repoRoot, 'wrangler.toml');
+  const wranglerTemplatePath =
+    options.wranglerTemplatePath ??
+    path.join(repoRoot, 'wrangler.template.toml');
   const migrationSqlPath =
     options.migrationSqlPath ??
     path.join(repoRoot, 'migrations', '0001_initial.sql');
@@ -197,7 +293,9 @@ export async function runCloudflareAutoProvision(
     }
   }
 
-  async function findExistingD1ByName(): Promise<CloudflareD1Record | undefined> {
+  async function findExistingD1ByName(): Promise<
+    CloudflareD1Record | undefined
+  > {
     const listD1Res = await fetchWithTimeout(
       `${apiBase}/d1/database?name=${encodeURIComponent(d1DatabaseName)}`,
       {
@@ -369,7 +467,41 @@ export async function runCloudflareAutoProvision(
     );
   }
 
-  // 4. Optional Cloudflare Pages project binding sync (non-fatal if Pages project not yet created)
+  // Build non-secret [vars] and Pages API env_vars payload so setup-wizard variables
+  // are preserved across builds and secrets are upgraded to encrypted `secret_text`.
+  const resolvedNonSecretVars: Record<string, string> = {};
+  for (const key of NON_SECRET_WRANGLER_VAR_KEYS) {
+    const rawVal = (env[key] ?? '').trim();
+    if (rawVal && !/["\\\r\n]/.test(rawVal)) {
+      resolvedNonSecretVars[key] = rawVal;
+    }
+  }
+  resolvedNonSecretVars.CLOUDFLARE_ACCOUNT_ID = accountId;
+  resolvedNonSecretVars.CF_PAGES_PROJECT_NAME = pagesProjectName;
+  resolvedNonSecretVars.CF_D1_DATABASE_NAME = d1DatabaseName;
+  resolvedNonSecretVars.CF_R2_BUCKET_NAME = r2BucketName;
+
+  const pagesEnvVarsPayload: Record<
+    string,
+    { type: 'plain_text' | 'secret_text'; value: string }
+  > = {};
+  for (const [key, value] of Object.entries(resolvedNonSecretVars)) {
+    pagesEnvVarsPayload[key] = {
+      type: 'plain_text',
+      value,
+    };
+  }
+  for (const secretKey of SECRET_PAGES_VAR_KEYS) {
+    const secretVal = (env[secretKey] ?? '').trim();
+    if (secretVal) {
+      pagesEnvVarsPayload[secretKey] = {
+        type: 'secret_text',
+        value: secretVal,
+      };
+    }
+  }
+
+  // 4. Cloudflare Pages project binding + env_vars sync (non-fatal if Pages project not yet created)
   let pagesProjectPatched = false;
   try {
     const getPagesRes = await fetchWithTimeout(
@@ -390,10 +522,12 @@ export async function runCloudflareAutoProvision(
               production: {
                 d1_databases: { DB: { id: d1DatabaseId } },
                 r2_buckets: { APP_R2: { name: r2BucketName } },
+                env_vars: pagesEnvVarsPayload,
               },
               preview: {
                 d1_databases: { DB: { id: d1DatabaseId } },
                 r2_buckets: { APP_R2: { name: r2BucketName } },
+                env_vars: pagesEnvVarsPayload,
               },
             },
           }),
@@ -403,7 +537,7 @@ export async function runCloudflareAutoProvision(
       if (patchPagesRes.ok && patchPagesJson?.success !== false) {
         pagesProjectPatched = true;
         log(
-          `[cf-provision] Synced D1 (DB) and R2 (APP_R2) bindings on Pages project "${pagesProjectName}"`
+          `[cf-provision] Synced D1 (DB), R2 (APP_R2), and environment secrets/vars on Pages project "${pagesProjectName}"`
         );
       }
     }
@@ -411,20 +545,31 @@ export async function runCloudflareAutoProvision(
     // Non-fatal: wrangler.toml bindings remain authoritative for build/deploy.
   }
 
-  // 5. Update wrangler.toml between auto-provision markers
+  // 5. Generate or update wrangler.toml from existing wrangler.toml or wrangler.template.toml
   let wranglerTomlUpdated = false;
-  if (fs.existsSync(wranglerTomlPath)) {
-    const currentToml = fs.readFileSync(wranglerTomlPath, 'utf8');
-    const nextToml = injectWranglerBindings(currentToml, {
+  const sourceTomlPath = fs.existsSync(wranglerTomlPath)
+    ? wranglerTomlPath
+    : fs.existsSync(wranglerTemplatePath)
+      ? wranglerTemplatePath
+      : null;
+
+  if (sourceTomlPath) {
+    const currentToml = fs.existsSync(wranglerTomlPath)
+      ? fs.readFileSync(wranglerTomlPath, 'utf8')
+      : '';
+    const templateToml = fs.readFileSync(sourceTomlPath, 'utf8');
+    const nextToml = injectWranglerBindings(templateToml, {
       d1DatabaseName,
       d1DatabaseId,
       r2BucketName,
+      pagesProjectName,
+      vars: resolvedNonSecretVars,
     });
     if (nextToml !== currentToml) {
       fs.writeFileSync(wranglerTomlPath, nextToml, 'utf8');
       wranglerTomlUpdated = true;
       log(
-        `[cf-provision] Updated wrangler.toml with DB="${d1DatabaseName}" (${d1DatabaseId}) and APP_R2="${r2BucketName}"`
+        `[cf-provision] Generated wrangler.toml for project "${pagesProjectName}" with DB="${d1DatabaseName}" (${d1DatabaseId}) and APP_R2="${r2BucketName}"`
       );
     } else {
       log(
@@ -465,7 +610,7 @@ if (isMainModule) {
       process.exit(1);
     }
     console.warn(
-      `${message} (continuing build with existing wrangler.toml; set CF_AUTO_PROVISION_STRICT=true to fail build on API errors)`
+      `${message} (continuing build; set CF_AUTO_PROVISION_STRICT=true to fail build on API errors)`
     );
   });
 }

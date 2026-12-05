@@ -35,15 +35,15 @@ This repository contains **3 decoupled, production-ready Cloudflare Pages surfac
 - **Functions directory:** `functions/` *(auto-detected by Cloudflare Pages; `public/_routes.json` scopes Worker invocations strictly to `/api/*`)*
 
 ### Zero-Touch Build-Time D1 & R2 Auto-Provisioning (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`)
-If you add the following two build environment variables in Cloudflare Pages (**Settings → Environment variables**) or your CI build environment:
+Because `/wrangler.toml` is gitignored and only `/wrangler.template.toml` is tracked in Git, Cloudflare Pages Pre-build never activates `Wrangler configuration file (BETA)` mode prior to `npm run build`. Any environment variables you enter in the initial Cloudflare Pages setup wizard (or in **Settings → Variables and secrets**) are passed directly into the build environment without being wiped:
 ```text
 CLOUDFLARE_API_TOKEN=<token-with-D1:Edit-R2:Edit-Pages:Edit>
 CLOUDFLARE_ACCOUNT_ID=<your-cloudflare-account-id>
 ```
-then `npm run build` / `npm run cf:build` automatically runs `scripts/cf-auto-provision.ts`:
-1. **First Build:** Automatically creates the D1 database (`CF_D1_DATABASE_NAME`, default `messenger-db`), initializes all `7` SQL tables from `migrations/0001_initial.sql`, creates the R2 bucket (`CF_R2_BUCKET_NAME`, default `messenger-clone-r2`), patches the Cloudflare Pages project bindings (`CF_PAGES_PROJECT_NAME`, default `messenger-clone`), and writes the active `[[d1_databases]]` (`DB`) and `[[r2_buckets]]` (`APP_R2`) bindings into `wrangler.toml`.
+When these two variables are present, `npm run build` / `npm run cf:build` automatically runs `scripts/cf-auto-provision.ts`:
+1. **First Build:** Auto-detects the Pages project name from `CF_PAGES_PROJECT_NAME` or `CF_PAGES_URL` (`resolvePagesProjectName`, e.g. `https://<hash>.<project>.pages.dev` -> `<project>`), creates the D1 database (`CF_D1_DATABASE_NAME`, default `messenger-db`), initializes all `7` SQL tables from `migrations/0001_initial.sql`, creates the R2 bucket (`CF_R2_BUCKET_NAME`, default `messenger-clone-r2`), patches the Cloudflare Pages project via `PATCH /pages/projects/{project}` with `DB` + `APP_R2` bindings while upgrading `CLOUDFLARE_API_TOKEN` & `API_AUTH_TOKEN` to encrypted `secret_text` secrets, and dynamically generates `/wrangler.toml` from `/wrangler.template.toml` with `[[d1_databases]]`, `[[r2_buckets]]`, and non-secret `[vars]`.
 2. **Every Subsequent Rebuild / Redeploy:** Queries Cloudflare REST API v4 first (`GET /d1/database?name=messenger-db` and `GET /r2/buckets/messenger-clone-r2`), detects the already-created D1 UUID and R2 bucket, and **reuses them idempotently** without creating duplicate databases or buckets.
-3. **Without Credentials:** When `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is not set, `npm run cf:provision` logs `[cf-provision] Skipped` and exits `0`.
+3. **Without Credentials:** When `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is not set, `npm run cf:provision` logs `[cf-provision] Skipped` and exits `0` without creating `/wrangler.toml`.
 
 ### Edge Persistence Precedence (`DB + APP_R2 -> DB -> DATABASE_URL -> APP_R2 -> APP_STATE_KV -> memory`)
 `functions/api/[[path]].ts` selects the highest-priority persistence binding configured on the Pages project:

@@ -34,38 +34,83 @@ Public `entryPages` and `trgPages` are intentionally **100% read-only and config
 
 ---
 
-## Quick Start
+## Installation, Local Setup & Cloudflare Pages Deployment Guide
 
-### Prerequisites
-- Node.js `>=22.12.0` (`.nvmrc` / `.node-version` pinned to `22`)
-- npm (`package-lock.json` is canonical)
+> **Complete Step-by-Step Cloudflare Guide:** See **[`CLOUDFLARE-DEPLOY.md`](./CLOUDFLARE-DEPLOY.md)** and **[`docs/guides/cloudflare-deployment.md`](./docs/guides/cloudflare-deployment.md)** for the full downloadable A–Z Cloudflare Pages & Auto-D1/R2 setup manual.
 
-### Local Development (Express + Vite)
+### 1. Prerequisites
+- **Node.js `>=22.12.0`** (`.nvmrc` / `.node-version` pinned to `22`)
+- **npm** (`package-lock.json` and `admin/package-lock.json` are canonical)
+
+### 2. Step-by-Step Local Installation & Setup
 ```bash
+# Step 1: Install root dependencies (Public App + Express/Edge API + Page Manager)
 npm install
+
+# Step 2: Install and build standalone Admin Control Center V2 (admin/)
+cd admin && npm install && npm run build && cd ..
+
+# Step 3 (Optional): Copy .env.example to .env for local Node/SQLite/Postgres/Auth configuration
+cp .env.example .env
+
+# Step 4: Sync page manifests and start the local full-stack Express + Vite server (http://localhost:3000)
 npm run dev
 ```
-The Express + Vite server listens on `http://localhost:3000`. To also run or build the standalone React Admin Control Center V2:
-```bash
-cd admin && npm install && npm run build   # Vite dev server serves admin/dist/ at http://localhost:3000/admin/ (redirects /admin -> /admin/; production Express mounts /admin/ only if ENABLE_ADMIN_STATIC=true)
-# or: cd admin && npm run dev              # standalone Vite dev server on http://localhost:3001
-```
-Configure optional Node persistence in `.env` (see `.env.example`: `DB_DRIVER=sqlite|postgresql|neon|memory`, `SQLITE_PATH=./data/messenger.sqlite`, `DATABASE_URL=...`). Verify health at:
-```bash
-curl http://localhost:3000/api/health
-```
+- **Public App:** `http://localhost:3000/`
+- **Admin Control Center V2 (Dev Mode):** `http://localhost:3000/admin/` (served from `admin/dist/` in dev mode; or run standalone on port `3001` via `cd admin && npm run dev`)
+- **Page Manager (Dev-Only):** `http://localhost:3000/manage/`
+- **Health Check:** `curl http://localhost:3000/api/health`
 
-### Cloudflare Pages Build & Local Edge Preview
-```bash
-npm run cf:build
-npm run cf:dev
-```
-Production static assets emit cleanly to `dist/` and zero-Node Workers compile via Wrangler from `functions/api/[[path]].ts`. On Cloudflare Pages, persistence resolves in order `DB + APP_R2` (`cloudflare-d1+r2`) -> `DB` (Cloudflare D1) -> `DATABASE_URL` (Neon Postgres) -> `APP_R2` (Cloudflare R2) -> `APP_STATE_KV` -> `memory` (commented binding guides in `wrangler.toml`, or auto-provisioned during build via `scripts/cf-auto-provision.ts` when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set). For deploying `admin/` to its own Cloudflare Pages project, see [`admin/CLOUDFLARE-DEPLOY.md`](./admin/CLOUDFLARE-DEPLOY.md).
+### 3. Cloudflare Pages — Building All 3 Projects Separately
 
-### Lint & Automated Tests
+You can deploy the **Public Website + API Functions**, **Admin Control Center V2 (`admin/`)**, and **Page Manager (`manage/`)** as **3 completely separate Cloudflare Pages projects** from this same repository:
+
+| Project Surface | Cloudflare Root Directory | Build Command | Build Output Directory | Guide Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Public Website + `/api/*` Functions** (`messenger-clone`) | `/` *(repo root)* | `npm run build` | `dist` | [`CLOUDFLARE-DEPLOY.md`](./CLOUDFLARE-DEPLOY.md) |
+| **2. Admin Control Center V2** (`messenger-clone-admin`) | `admin` | `npm run build` | `dist` | [`admin/CLOUDFLARE-DEPLOY.md`](./admin/CLOUDFLARE-DEPLOY.md) |
+| **3. Page Package Manager** (`page-manager`) | `manage` | `npm run build` *(or empty)* | `.` | [`manage/CLOUDFLARE-DEPLOY.md`](./manage/CLOUDFLARE-DEPLOY.md) |
+
+#### A. Project 1 (`messenger-clone` — Public Website + Functions + Auto D1 & R2)
+- **Root directory:** `/` | **Build command:** `npm run build` | **Build output directory:** `dist`
+- **Environment Variables (Set during initial Cloudflare Pages project creation or in Settings → Variables and secrets):**
+  - `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` — Enables zero-touch **build-time auto-provisioning** (`scripts/cf-auto-provision.ts` + `wrangler.template.toml`). Because `/wrangler.toml` is gitignored and generated dynamically from `/wrangler.template.toml` only during provisioning, Cloudflare Pages Pre-build never wipes environment variables entered in the initial setup wizard. On the **1st build**, it auto-detects your Pages project name from `CF_PAGES_URL`, creates the D1 database (`messenger-db`), initializes all `7` SQL tables from `migrations/0001_initial.sql`, creates the R2 bucket (`messenger-clone-r2`), persists `CLOUDFLARE_API_TOKEN` & `API_AUTH_TOKEN` as encrypted `secret_text` secrets, and binds `DB` + `APP_R2`. On **all subsequent rebuilds**, it detects and reuses the existing D1 database and R2 bucket without creating duplicates.
+  - `API_AUTH_TOKEN` — Required secret token protecting `/api/admin/*`.
+  - `CORS_ALLOWED_ORIGIN` — Your deployed Admin URL (e.g. `https://messenger-clone-admin.pages.dev`).
+  - `ADMIN_FRAME_ANCESTORS` — Optional build-time variable (e.g. `https://messenger-clone-admin.pages.dev`) so the Admin **Live Split Preview** `<iframe>` can embed the public site across origins.
+- **Edge Persistence Precedence:** `DB + APP_R2` (`cloudflare-d1+r2`) -> `DB` (Cloudflare D1) -> `DATABASE_URL` (Neon Postgres) -> `APP_R2` (Cloudflare R2) -> `APP_STATE_KV` -> `memory`.
+
+#### B. Project 2 (`messenger-clone-admin` — Standalone Admin Control Center V2)
+- **Root directory:** `admin` | **Build command:** `npm run build` | **Build output directory:** `dist`
+- **Optional Environment Variable:** `VITE_API_BASE_URL=https://messenger-clone.pages.dev` (pre-fills the Public API URL on the Admin login screen; never put `API_AUTH_TOKEN` in `VITE_*`).
+
+#### C. Project 3 (`page-manager` — Standalone Page Manager)
+- **Root directory:** `manage` | **Build command:** `npm run build` *(or leave empty)* | **Build output directory:** `.`
+- Runs 100% in-browser offline ZIP/folder import, manifest editing, and clean `.zip` export with zero environment variables required.
+
+### 4. Complete CLI Build, Preview, Test & Deploy Commands
 ```bash
+# Sync page manifests, run strict TypeScript lint (app + functions + admin), and run all 128 tests
+npm run pages:sync
 npm run lint
 npm test
+
+# Build each Cloudflare Pages surface separately or all 3 together
+npm run cf:build          # 1) Public Website (dist/) + Edge Functions (.wrangler/functions-dist/)
+npm run cf:build:admin    # 2) Standalone Admin Control Center V2 (admin/dist/)
+npm run cf:build:manage   # 3) Standalone Page Manager (manage/)
+npm run cf:build:all      # Build & verify all 3 Cloudflare Pages surfaces at once
+
+# Local Cloudflare Wrangler Pages preview
+npm run cf:d1:init        # Initialize local D1 SQLite database (7 tables from migrations/0001_initial.sql)
+npm run cf:dev            # Preview Public Website + Functions locally
+npm run cf:dev:admin      # Preview Admin Control Center V2 locally on port 3001
+npm run cf:dev:manage     # Preview Page Manager locally on port 3002
+
+# Direct Wrangler CLI deployment to Cloudflare Pages
+npm run cf:deploy         # Deploy Public Website + Functions
+npm run cf:deploy:admin   # Deploy Standalone Admin Control Center V2
+npm run cf:deploy:manage  # Deploy Standalone Page Manager
 ```
 
 ---

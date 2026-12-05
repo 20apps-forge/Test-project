@@ -2,9 +2,9 @@
 ## Phase Completion Ledger (`CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE`)
 
 - **Locked Pre-Update Baseline:** [`notes/BASELINE/46_PRE_CLOUDFLARE_AUTO_D1_R2_PROVISION_BASELINE_FREEZE.md`](../BASELINE/46_PRE_CLOUDFLARE_AUTO_D1_R2_PROVISION_BASELINE_FREEZE.md)
-- **Active Post-Update Baseline:** [`notes/BASELINE/47_POST_CLOUDFLARE_AUTO_D1_R2_PROVISION_BASELINE_FREEZE.md`](../BASELINE/47_POST_CLOUDFLARE_AUTO_D1_R2_PROVISION_BASELINE_FREEZE.md)
-- **Completed Phases:** `2 / 2` (`Phase 01`, `Phase 02`)
-- **Remaining Phases:** `0` (`All 2 / 2 Phases Completed & Frozen at Baseline 47`)
+- **Active Post-Update Baseline:** [`notes/BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md`](../BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md)
+- **Completed Phases:** `3 / 3` (`Phase 01`, `Phase 02`, `Phase 03`)
+- **Remaining Phases:** `0` (`All 3 / 3 Phases Completed & Frozen at Baseline 51`)
 
 ---
 
@@ -14,10 +14,21 @@
 | :---: | :--- | :---: | :--- | :--- |
 | **`Phase 01`** | `CF-AUTO-01`, `CF-AUTO-02`, `CF-AUTO-03`, `CF-AUTO-04` | **COMPLETED** | `functions/api/r2StateStore.ts`, `functions/api/[[path]].ts`, `src/core/apiEngine.ts` (`ApiStorageMode`), `scripts/cf-auto-provision.ts`, `wrangler.toml`, `package.json`, `.env.example` | Edge R2 state store & D1+R2 mirror adapter (`createR2StateStore`, `createD1WithR2BackupPersistence`), `APP_R2` binding in `[[path]].ts` (`cloudflare-d1+r2` & `cloudflare-r2`), idempotent build-time D1/R2 auto-provisioner (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), and `wrangler.toml` / `package.json` wiring. |
 | **`Phase 02`** | `CF-AUTO-05` | **COMPLETED** | `functions/api/cloudflareApi.test.ts`, `docs/guides/cloudflare-deployment.md`, `project/**`, `notes/BASELINE/47_*.md` | Automated tests for 1st-build create vs. 2nd-build reuse + `DB+APP_R2` / `APP_R2` persistence, deployment docs sync, and `Baseline 47` freeze. |
+| **`Phase 03`** | `CF-AUTO-06` | **COMPLETED** | `wrangler.template.toml`, deleted `wrangler.toml`, `.gitignore`, `package.json`, `scripts/cf-auto-provision.ts`, `functions/api/cloudflareApi.test.ts`, `CLOUDFLARE-DEPLOY.md`, `README.md`, `docs/guides/cloudflare-deployment.md`, `notes/BASELINE/51_*.md` | Replaced committed `/wrangler.toml` with `/wrangler.template.toml` so Cloudflare Pages Pre-build never wipes setup-wizard ENV vars, added `resolvePagesProjectName` (`CF_PAGES_URL` auto-detection), persisted `CLOUDFLARE_API_TOKEN` & `API_AUTH_TOKEN` as `secret_text` secrets, and dynamically generated `/wrangler.toml` with `[vars]` during provisioning. |
 
 ---
 
 ## Detailed Phase Execution Log
+
+### `Phase 03` — Setup-Wizard ENV Preservation, `wrangler.template.toml` Dynamic Generation, `CF_PAGES_URL` Auto-Detection & `Baseline 51` Freeze (`COMPLETED` — `2026-12-05T03:36:00-08:00`)
+- **Resolved Findings:** `CF-AUTO-06`
+- **Touched Files:**
+  - `wrangler.template.toml` *(CREATED)* & `wrangler.toml` *(DELETED from Git tracking; added to `.gitignore` and `package.json` `"clean"`)*
+  - `scripts/cf-auto-provision.ts` *(UPDATED — `resolvePagesProjectName`, `NON_SECRET_WRANGLER_VAR_KEYS`, `SECRET_PAGES_VAR_KEYS`, `env_vars` `secret_text`/`plain_text` patching, and dynamic `wrangler.toml` generation from `wrangler.template.toml`)*
+  - `functions/api/cloudflareApi.test.ts` *(UPDATED — verified `wrangler.template.toml`, `resolvePagesProjectName`, `[vars]`, and `env_vars` `secret_text`/`plain_text`)*
+  - `CLOUDFLARE-DEPLOY.md`, `README.md`, `docs/guides/cloudflare-deployment.md`, `project/**`, `notes/BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md` *(UPDATED/CREATED)*
+- **Verification Output:** `npm run pages:sync`, `npm test` **`128 / 128` PASS (`0` failures)**, `npm run lint` (`0` errors), `npm run build` PASS, `npm run cf:build` PASS.
+- **Remaining:** `0` (`All 3 / 3 Phases Completed`).
 
 ### `Phase 02` — Automated Verification Suite (1st-Build Create vs. 2nd-Build Reuse Tests), Docs Sync & `Baseline 47` Freeze (`COMPLETED` — `2026-12-05T00:13:00-08:00`)
 - **Resolved Findings:** `CF-AUTO-05`

@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 50 Frozen & Verified (ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE 2/2 Phases Completed, 128/128 Tests Passing)`  
-**Completed Phases:** `Baseline 01–50 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (2/2) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
-**Remaining Phases:** `0` (`Baseline 50` frozen as active authoritative production baseline)  
-**Active Authoritative Baseline:** [`BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`](./BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md)
+**Current Active Stage:** `Baseline 51 Frozen & Verified (CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE Phase 03 Completed, 128/128 Tests Passing)`  
+**Completed Phases:** `Baseline 01–51 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (3/3) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
+**Remaining Phases:** `0` (`Baseline 51` frozen as active authoritative production baseline)  
+**Active Authoritative Baseline:** [`BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md`](./BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,10 @@
 ---
 
 ## Detailed Execution Records
+
+### `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE` — Phase 03: Setup-Wizard ENV Preservation, `wrangler.template.toml` Dynamic Generation, `CF_PAGES_URL` Auto-Detection & `Baseline 51` Freeze (`CF-AUTO-06`) (Completed — `3 / 3`) (2026-12-05T03:37:00-08:00)
+- **Strict Scope Lock Verified (`CF-AUTO-06`):** Replaced tracked `/wrangler.toml` with `/wrangler.template.toml`, added `/wrangler.toml` to `/.gitignore` and `package.json` `"clean"`, updated `scripts/cf-auto-provision.ts` (`resolvePagesProjectName` from `CF_PAGES_PROJECT_NAME` or `CF_PAGES_URL`, `secret_text`/`plain_text` `env_vars` sync on `PATCH /pages/projects/{project}`, and dynamic `wrangler.toml` generation with `[vars]`), updated `functions/api/cloudflareApi.test.ts`, and froze `notes/BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md`. Zero changes to `src/**`, `admin/**`, `manage/**`, or `server.ts`.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`128/128` passing across `16` test files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` PASS, `npm run cf:build` PASS, and `Baseline 51` frozen.
 
 ### `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 02: Regression Test Suite, Documentation Sync & `Baseline 50` Freeze (`PageN-04`) (Completed — `2 / 2`) (2026-12-05T02:28:00-08:00)
 - **Strict Scope Lock Verified (`PageN-04` — Tests, Docs & Baseline Freeze Only):** Modified only `scripts/adminApp.test.ts` (`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE Phases 01-02 (PageN-01..04)`), `docs/` & `project/` test inventory docs (`128 / 128` tests across `16` files), and froze `notes/BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`. Zero runtime source code or UI changes.

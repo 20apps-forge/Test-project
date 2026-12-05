@@ -4,9 +4,16 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
-## 0. `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 02: Regression Test Suite, Documentation Sync & `Baseline 50` Freeze (`2026-12-05`)
-- **Scope Lock Verified (`scripts/adminApp.test.ts`, `docs/**`, `project/**`, `notes/BASELINE/{50_*,MANIFEST,README}.md`, `notes/ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE/{003,005}-*.md`, `notes/{003,MANIFEST}.md` — Zero Application Runtime or UI Changes):**
+## 0. `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE` — Phase 03: Setup-Wizard ENV Preservation, `wrangler.template.toml` Dynamic Generation, `CF_PAGES_URL` Auto-Detection & `Baseline 51` Freeze (`2026-12-05`)
+- **Scope Lock Verified (`wrangler.template.toml`, deleted `wrangler.toml`, `.gitignore`, `package.json`, `scripts/cf-auto-provision.ts`, `functions/api/cloudflareApi.test.ts`, `CLOUDFLARE-DEPLOY.md`, `README.md`, `docs/guides/cloudflare-deployment.md`, `project/**`, `notes/**` — Zero `src/**`, `admin/**`, `manage/**`, `server.ts`, or `metadata.json` Changes):**
+  - Replaced tracked `/wrangler.toml` with `/wrangler.template.toml` and added `/wrangler.toml` to `/.gitignore` and `package.json` `"clean"` so Cloudflare Pages Pre-build (`10:58:42Z`) never activates `Wrangler configuration file (BETA)` mode before `npm run build` runs, preventing Cloudflare Pages from wiping plain-text environment variables entered in the initial setup wizard (`CF-AUTO-06`).
+  - Enhanced `scripts/cf-auto-provision.ts` with `resolvePagesProjectName(env)` (auto-detecting the Pages project name from `CF_PAGES_PROJECT_NAME` or `CF_PAGES_URL` `https://<hash>.<project>.pages.dev`), upgrading `CLOUDFLARE_API_TOKEN` & `API_AUTH_TOKEN` to encrypted `secret_text` secrets + non-secret vars as `plain_text` in `PATCH /pages/projects/{project}`, and dynamically generating `/wrangler.toml` from `/wrangler.template.toml` with `[[d1_databases]]`, `[[r2_buckets]]`, and `[vars]` during provisioning (`CF-AUTO-06`).
+  - Expanded `functions/api/cloudflareApi.test.ts` to verify `wrangler.template.toml` tracking, `resolvePagesProjectName`, `[vars]` injection, and `secret_text`/`plain_text` `env_vars` patching, and froze `notes/BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md` (`3 / 3` phases completed).
+
+## 0. `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 02: Regression Test Suite, Documentation Sync, `CLOUDFLARE-DEPLOY.md` & `Baseline 50` Freeze (`2026-12-05`)
+- **Scope Lock Verified (`scripts/adminApp.test.ts`, `CLOUDFLARE-DEPLOY.md`, `README.md`, `docs/**`, `project/**`, `notes/BASELINE/{50_*,MANIFEST,README}.md`, `notes/ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE/{003,005}-*.md`, `notes/{003,MANIFEST}.md` — Zero Application Runtime or UI Changes):**
   - Added `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE Phases 01-02 (PageN-01..04)` in `scripts/adminApp.test.ts` verifying `folderName?: string;` on `PageManifestSummary`, `title: manifest?.folderName || meta?.title || pageId` + `metaTitle` search filter in `Sidebar.tsx`, and `sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId` in `App.tsx` (`PageN-04`).
+  - Added downloadable root `CLOUDFLARE-DEPLOY.md` and expanded root `README.md` with step-by-step installation, local setup, and 3-project Cloudflare Pages build/deploy instructions (`Public Website + Functions`, `Admin Control Center V2`, and `Page Manager`).
   - Synchronized test suite counts (`128 / 128` across `16` files, `7` tests in `scripts/adminApp.test.ts`) across `docs/` and `project/`, and froze `notes/BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md` (`2 / 2` phases completed).
 
 ## 0. `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 01: Admin Control Center V2 Exact Page Name Resolution (`2026-12-05`)

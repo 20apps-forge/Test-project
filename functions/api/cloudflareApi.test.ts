@@ -1653,40 +1653,63 @@ test('CLOUDFLARE-DEPLOY Phase 01 (CF-01, CF-02, CF-04a): public/_headers no-stor
   assert.equal(await migratedStore.load(), null);
 });
 
-test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 1st-build D1+R2 create vs 2nd-build reuse, wrangler.toml binding injection, cloudflare-d1+r2 backup mirror/cold recovery, and standalone cloudflare-r2 409 conflict', async () => {
+test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked wrangler.toml + tracked wrangler.template.toml, CF_PAGES_URL project auto-detection, idempotent 1st-build D1+R2 create vs 2nd-build reuse, secret_text/plain_text env_vars sync, cloudflare-d1+r2 backup mirror/cold recovery, and standalone cloudflare-r2 409 conflict', async () => {
   const os = await import('node:os');
   const {
     AUTO_PROVISION_BEGIN_MARKER,
     AUTO_PROVISION_END_MARKER,
+    resolvePagesProjectName,
     runCloudflareAutoProvision,
   } = await import('../../scripts/cf-auto-provision');
   const { CLOUDFLARE_R2_STATE_KEY, R2BucketLike } = await import(
     './r2StateStore'
   );
 
-  // 0) Verify r2StateStore.ts has zero node: imports
+  // 0) Verify r2StateStore.ts has zero node: imports and repo tracks wrangler.template.toml (not wrangler.toml)
   const r2StoreSource = fs.readFileSync(
     path.resolve(process.cwd(), 'functions/api/r2StateStore.ts'),
     'utf8'
   );
   assert.doesNotMatch(r2StoreSource, /from\s+['"]node:|getBuiltinModule/);
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), 'wrangler.toml')),
+    false,
+    'Root wrangler.toml must not exist in clean repo so Cloudflare Pages Pre-build does not wipe setup-wizard ENV vars'
+  );
+  const templateWranglerPath = path.resolve(
+    process.cwd(),
+    'wrangler.template.toml'
+  );
+  assert.equal(fs.existsSync(templateWranglerPath), true);
+
+  // Verify resolvePagesProjectName auto-detection from CF_PAGES_URL
+  assert.equal(
+    resolvePagesProjectName({
+      CF_PAGES_URL: 'https://501e2800.public-bsd.pages.dev',
+    }),
+    'public-bsd'
+  );
+  assert.equal(
+    resolvePagesProjectName({
+      CF_PAGES_PROJECT_NAME: 'explicit-project',
+      CF_PAGES_URL: 'https://501e2800.public-bsd.pages.dev',
+    }),
+    'explicit-project'
+  );
+  assert.equal(resolvePagesProjectName({}), 'messenger-clone');
 
   const tmpDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'cf-auto-provision-test-')
   );
   const tempWranglerPath = path.join(tmpDir, 'wrangler.toml');
-  const repoWranglerContent = fs.readFileSync(
-    path.resolve(process.cwd(), 'wrangler.toml'),
-    'utf8'
-  );
-  fs.writeFileSync(tempWranglerPath, repoWranglerContent, 'utf8');
 
   try {
-    // 1) Missing credentials -> skips cleanly with zero network requests
+    // 1) Missing credentials -> skips cleanly with zero network requests and does NOT create wrangler.toml
     let networkCalls = 0;
     const skipRes = await runCloudflareAutoProvision({
       env: {},
       wranglerTomlPath: tempWranglerPath,
+      wranglerTemplatePath: templateWranglerPath,
       logger: () => {},
       fetchFn: async () => {
         networkCalls += 1;
@@ -1696,6 +1719,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
     assert.equal(skipRes.status, 'skipped');
     assert.equal(skipRes.reason, 'missing-credentials');
     assert.equal(networkCalls, 0);
+    assert.equal(fs.existsSync(tempWranglerPath), false);
 
     // 2) Simulated Cloudflare REST API v4 state across 1st build (create) and 2nd build (reuse)
     const cloudflareState = {
@@ -1705,6 +1729,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
       d1QueryCalls: 0,
       r2CreateCalls: 0,
       pagesPatchCalls: 0,
+      lastPatchedPagesUrl: '',
       lastPatchedPagesConfig: null as unknown,
     };
 
@@ -1799,20 +1824,21 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
         return new Response(
           JSON.stringify({
             success: true,
-            result: { name: 'messenger-clone' },
+            result: { name: 'public-bsd' },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
       if (url.includes('/pages/projects/') && method === 'PATCH') {
         cloudflareState.pagesPatchCalls += 1;
+        cloudflareState.lastPatchedPagesUrl = url;
         cloudflareState.lastPatchedPagesConfig = JSON.parse(
           String(init?.body ?? '{}')
         );
         return new Response(
           JSON.stringify({
             success: true,
-            result: { name: 'messenger-clone' },
+            result: { name: 'public-bsd' },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -1824,13 +1850,17 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
     const buildEnv = {
       CLOUDFLARE_API_TOKEN: 'cf-test-token-secret',
       CLOUDFLARE_ACCOUNT_ID: 'cf-test-account-12345',
+      API_AUTH_TOKEN: 'admin-bearer-secret-999',
+      CORS_ALLOWED_ORIGIN: 'https://admin-bsd.pages.dev',
+      CF_PAGES_URL: 'https://501e2800.public-bsd.pages.dev',
     };
 
-    // First build: creates D1, runs 0001_initial.sql, creates R2, patches Pages project, and updates wrangler.toml
+    // First build: creates D1, runs 0001_initial.sql, creates R2, patches Pages project (with secret_text + plain_text env_vars), and generates wrangler.toml from wrangler.template.toml
     const firstBuild = await runCloudflareAutoProvision({
       env: buildEnv,
       fetchFn: mockCloudflareFetch,
       wranglerTomlPath: tempWranglerPath,
+      wranglerTemplatePath: templateWranglerPath,
       logger: () => {},
     });
 
@@ -1841,14 +1871,43 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
     assert.equal(firstBuild.d1Migrated, true);
     assert.equal(firstBuild.r2BucketName, 'messenger-clone-r2');
     assert.equal(firstBuild.r2Created, true);
+    assert.equal(firstBuild.pagesProjectName, 'public-bsd');
     assert.equal(firstBuild.pagesProjectPatched, true);
     assert.equal(firstBuild.wranglerTomlUpdated, true);
     assert.equal(cloudflareState.d1CreateCalls, 1);
     assert.equal(cloudflareState.d1QueryCalls, 1);
     assert.equal(cloudflareState.r2CreateCalls, 1);
     assert.equal(cloudflareState.pagesPatchCalls, 1);
+    assert.match(cloudflareState.lastPatchedPagesUrl, /\/pages\/projects\/public-bsd$/);
+
+    const patchedProd = (
+      cloudflareState.lastPatchedPagesConfig as {
+        deployment_configs: {
+          production: {
+            env_vars: Record<string, { type: string; value: string }>;
+          };
+        };
+      }
+    ).deployment_configs.production;
+    assert.deepEqual(patchedProd.env_vars.CLOUDFLARE_API_TOKEN, {
+      type: 'secret_text',
+      value: 'cf-test-token-secret',
+    });
+    assert.deepEqual(patchedProd.env_vars.API_AUTH_TOKEN, {
+      type: 'secret_text',
+      value: 'admin-bearer-secret-999',
+    });
+    assert.deepEqual(patchedProd.env_vars.CLOUDFLARE_ACCOUNT_ID, {
+      type: 'plain_text',
+      value: 'cf-test-account-12345',
+    });
+    assert.deepEqual(patchedProd.env_vars.CORS_ALLOWED_ORIGIN, {
+      type: 'plain_text',
+      value: 'https://admin-bsd.pages.dev',
+    });
 
     const updatedToml = fs.readFileSync(tempWranglerPath, 'utf8');
+    assert.match(updatedToml, /^name = "public-bsd"/m);
     assert.ok(updatedToml.includes(AUTO_PROVISION_BEGIN_MARKER));
     assert.ok(updatedToml.includes(AUTO_PROVISION_END_MARKER));
     assert.match(
@@ -1859,12 +1918,22 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 
       updatedToml,
       /\[\[r2_buckets\]\]\nbinding = "APP_R2"\nbucket_name = "messenger-clone-r2"/
     );
+    assert.match(
+      updatedToml,
+      /\[vars\]\nCLOUDFLARE_ACCOUNT_ID = "cf-test-account-12345"/
+    );
+    assert.match(
+      updatedToml,
+      /CORS_ALLOWED_ORIGIN = "https:\/\/admin-bsd\.pages\.dev"/
+    );
+    assert.doesNotMatch(updatedToml, /cf-test-token-secret|admin-bearer-secret-999/);
 
     // Second build (rebuild/redeploy): reuses existing D1 & R2 with ZERO new creation calls
     const secondBuild = await runCloudflareAutoProvision({
       env: buildEnv,
       fetchFn: mockCloudflareFetch,
       wranglerTomlPath: tempWranglerPath,
+      wranglerTemplatePath: templateWranglerPath,
       logger: () => {},
     });
 

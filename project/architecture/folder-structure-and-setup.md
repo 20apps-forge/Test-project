@@ -3,11 +3,12 @@
 ## 1. Complete Workspace File Map (Verified)
 
 - `/` (Root)
-  - `README.md` — GitHub & SEO-friendly project overview, quick start, feature matrix, and documentation links.
+  - `README.md` — GitHub & SEO-friendly project overview, step-by-step installation, local setup, and 3-project Cloudflare Pages deployment guide.
+  - `CLOUDFLARE-DEPLOY.md` — Downloadable A–Z step-by-step Cloudflare Pages & Functions build, Auto-D1/R2 provisioning, and 3-project deployment manual.
   - `LICENSE` — Open-source MIT License.
   - `server.ts` — Single-origin Node.js HTTP + Express adapter delegating `/api/*` to shared `createApiEngine` + `resolveNodePersistence()` + `vite.middlewares` in dev or `dist/` static files in production on port `3000`.
   - `server.test.ts` — HTTP & SQL integration tests (`26` tests) for `/api/health` & `/api/admin/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS`, `ETag`/`304`, `/api/admin/*` CRUD + rollback + config history, `403 ADMIN_ONLY` legacy locks, `ReadableStream` >100 KB early abort, pre-auth brute-force `429`, `ENABLE_ADMIN_STATIC=true`, `resolveNodePersistence()`, and cold-restart SQLite persistence.
-  - `wrangler.toml` — Cloudflare Pages config (`pages_build_output_dir = "dist"`, `compatibility_date = "2026-11-29"`, commented optional `[[d1_databases]]` `DB` + `migrations/0001_initial.sql` init command, `[[r2_buckets]]` `APP_R2`, `[[kv_namespaces]]` `APP_STATE_KV`, and `CF-AUTO-PROVISION` marker block).
+  - `wrangler.template.toml` — Tracked Cloudflare Pages template (`pages_build_output_dir = "dist"`, `compatibility_date = "2026-11-29"`, commented optional `[[d1_databases]]` `DB` + `migrations/0001_initial.sql` init command, `[[r2_buckets]]` `APP_R2`, `[[kv_namespaces]]` `APP_STATE_KV`, and `CF-AUTO-PROVISION` marker block). `/wrangler.toml` is gitignored and generated dynamically by `scripts/cf-auto-provision.ts` only when `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set so Cloudflare Pages Pre-build never wipes setup-wizard environment variables.
   - `migrations/0001_initial.sql` — Checked-in Cloudflare D1 SQLite initial schema (`7` tables matching `src/core/db/schema.ts` 1:1).
   - `.nvmrc` & `.node-version` — Pinned Node.js `22.12.0` runtime alignment for CI/local tooling.
   - `package.json` & `package-lock.json` — Scripts (`pages:sync`, `cf:provision`, `dev`, `start`, `build`, `build:admin`, `build:all`, `preview`, `clean`, `lint`, `lint:app`, `lint:functions`, `lint:admin`, `test`, `cf:build`, `cf:build:all`, `cf:d1:init`, `cf:dev`, `cf:deploy`), `engines.node: >=22.12.0`, `db0`/`pg`/`@neondatabase/serverless`, and canonical npm lockfile.
@@ -26,10 +27,10 @@
   - `api/edgeDbAdapter.ts` — Zero-Node `db0` Edge adapter (`createD1Persistence`, `createNeonPersistence`, `isD1DatabaseLike`, `isValidPostgresConnectionUrl`).
   - `api/r2StateStore.ts` — Zero-Node Cloudflare R2 persistence adapter (`createR2StateStore`, `createD1WithR2BackupPersistence`, `isR2BucketLike`, `R2RevisionConflictError`) supporting `cloudflare-r2` standalone and `cloudflare-d1+r2` dual primary-D1 + R2 mirror/failover.
   - `api/kvStateStore.ts` — Safe KV persistence adapter (`createKvStateStore`, `isKvNamespaceLike`, `KvRevisionConflictError`) with `_kvRev` optimistic concurrency guards and shape validation.
-  - `api/cloudflareApi.test.ts` — Pages Function API test suite (`20` tests) covering `OPTIONS`, `HEAD /api/health`, `storageMode`, cross-isolate D1 SQL, `cloudflare-d1+r2` dual mode, `cloudflare-r2` standalone mode (`409 KV_REVISION_CONFLICT`), `APP_STATE_KV` state persistence (`pages`), `409 KV_REVISION_CONFLICT`, `migrations/0001_initial.sql` D1 schema parity, `scripts/cf-auto-provision.ts` idempotent 1st-build create vs 2nd-build reuse, `public/_headers` + `ADMIN_FRAME_ANCESTORS` CSP transform, Neon/KV precedence, and corrupt/throwing DB/KV degradation.
+  - `api/cloudflareApi.test.ts` — Pages Function API test suite (`20` tests) covering `OPTIONS`, `HEAD /api/health`, `storageMode`, cross-isolate D1 SQL, `cloudflare-d1+r2` dual mode, `cloudflare-r2` standalone mode (`409 KV_REVISION_CONFLICT`), `APP_STATE_KV` state persistence (`pages`), `409 KV_REVISION_CONFLICT`, `migrations/0001_initial.sql` D1 schema parity, `scripts/cf-auto-provision.ts` idempotent 1st-build create vs 2nd-build reuse + `wrangler.template.toml` dynamic generation + `CF_PAGES_URL` auto-detection, `public/_headers` + `ADMIN_FRAME_ANCESTORS` CSP transform, Neon/KV precedence, and corrupt/throwing DB/KV degradation.
 - `scripts/`
   - `sync-pages.ts` — Page manifest scanner, validator, and codegen CLI (`npm run pages:sync`).
-  - `cf-auto-provision.ts` — Build-time idempotent Cloudflare D1 (`messenger-db` + `migrations/0001_initial.sql`) & R2 (`messenger-storage`) auto-provisioner (`npm run cf:provision`).
+  - `cf-auto-provision.ts` — Build-time idempotent Cloudflare D1 (`messenger-db` + `migrations/0001_initial.sql`) & R2 (`messenger-clone-r2`) auto-provisioner (`npm run cf:provision`, `resolvePagesProjectName`, `injectWranglerBindings`, `runCloudflareAutoProvision`).
   - `manageApp.test.ts` & `adminApp.test.ts` — Automated test suites for `manage/` (`14` tests) and standalone `admin/` (`7` tests).
 - `admin/` — Standalone React 19 + Vite 8 + Tailwind CSS v4 Admin Control Center V2 (`admin/src/**`, `admin/wrangler.toml`, `admin/CLOUDFLARE-DEPLOY.md`).
 - `manage/` — Dev-only & standalone Cloudflare Pages Page Package Manager (`manage/app.js`, `manage/zip.js`, `manage/wrangler.toml`, `manage/CLOUDFLARE-DEPLOY.md`).
@@ -60,13 +61,13 @@
 
 | Command | Underlying Action | Where Configured | Purpose |
 | :--- | :--- | :--- | :--- |
-| `npm run cf:provision` | `tsx scripts/cf-auto-provision.ts` | `/package.json` line 9 | Idempotently provisions/reuses Cloudflare D1 (`messenger-db` + `migrations/0001_initial.sql`) & R2 (`messenger-storage`) during builds when `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set. |
-| `npm run dev` | `tsx server.ts` | `/package.json` line 11 | Starts Express API + Vite dev middleware on `http://0.0.0.0:3000`. |
-| `npm run build` | `vite build` | `/package.json` line 13 | Bundles frontend React app into `dist/` (runs `prebuild` `pages:sync && cf:provision`). |
-| `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 12 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
+| `npm run cf:provision` | `tsx scripts/cf-auto-provision.ts` | `/package.json` line 12 | Idempotently provisions/reuses Cloudflare D1 (`messenger-db` + `migrations/0001_initial.sql`) & R2 (`messenger-clone-r2`) and dynamically generates `/wrangler.toml` from `/wrangler.template.toml` during builds when `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set. |
+| `npm run dev` | `tsx server.ts` | `/package.json` line 14 | Starts Express API + Vite dev middleware on `http://0.0.0.0:3000`. |
+| `npm run build` | `vite build` | `/package.json` line 17 | Bundles frontend React app into `dist/` (runs `prebuild` `pages:sync && cf:provision`). |
+| `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 15 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
 | `npm run lint` | `tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit` + `npm --prefix admin run typecheck` | `/package.json` lines 21–25 | Runs strict TypeScript typechecking across app, Cloudflare `functions/`, and `admin/`. |
 | `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` | `/package.json` line 28 | Executes all `16` `.test.ts` unit, SQL, HTTP, Admin V2, Manage, and Cloudflare Worker test suites (`128` tests). |
-| `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | `/package.json` line 31 | Produces production `dist/` assets + zero-Node Cloudflare Worker bundle (runs `precf:build` `pages:sync && cf:provision`). |
-| `npm run cf:build:all` | `npm run cf:build && npm run cf:build:admin && npm run cf:build:manage` | `/package.json` line 38 | Builds all 3 Cloudflare Pages surfaces (`dist/` + `.wrangler/functions-dist/`, `admin/dist/`, and `manage/`). |
-| `npm run cf:d1:init` | `wrangler d1 execute messenger-db --local --file=./migrations/0001_initial.sql` | `/package.json` line 39 | Initializes local Cloudflare D1 SQLite database with the 7-table schema. |
-| `npm run cf:dev` | `wrangler pages dev dist` | `/package.json` line 30 | Runs local Cloudflare Pages + Functions preview against `dist/` (use `cf:dev:admin` / `cf:dev:manage` for Admin/Manage). |
+| `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | `/package.json` line 30 | Produces production `dist/` assets + zero-Node Cloudflare Worker bundle (runs `precf:build` `pages:sync && cf:provision`). |
+| `npm run cf:build:all` | `npm run cf:build && npm run cf:build:admin && npm run cf:build:manage` | `/package.json` line 39 | Builds all 3 Cloudflare Pages surfaces (`dist/` + `.wrangler/functions-dist/`, `admin/dist/`, and `manage/`). |
+| `npm run cf:d1:init` | `wrangler d1 execute messenger-db --local --config wrangler.template.toml --file=./migrations/0001_initial.sql` | `/package.json` line 40 | Initializes local Cloudflare D1 SQLite database with the 7-table schema. |
+| `npm run cf:dev` | `wrangler pages dev dist` | `/package.json` line 31 | Runs local Cloudflare Pages + Functions preview against `dist/` (use `cf:dev:admin` / `cf:dev:manage` for Admin/Manage). |

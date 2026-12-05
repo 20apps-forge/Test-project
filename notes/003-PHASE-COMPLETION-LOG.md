@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 51 Frozen & Verified (CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE Phase 03 Completed, 128/128 Tests Passing)`  
-**Completed Phases:** `Baseline 01–51 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (3/3) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
-**Remaining Phases:** `0` (`Baseline 51` frozen as active authoritative production baseline)  
-**Active Authoritative Baseline:** [`BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md`](./BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md)
+**Current Active Stage:** `Baseline 52 Frozen & Verified (CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE Phase 04 Completed, 128/128 Tests Passing)`  
+**Completed Phases:** `Baseline 01–52 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
+**Remaining Phases:** `0` (`Baseline 52` frozen as active authoritative production baseline)  
+**Active Authoritative Baseline:** [`BASELINE/52_POST_CLOUDFLARE_TOKEN_RECOVERY_BASELINE_FREEZE.md`](./BASELINE/52_POST_CLOUDFLARE_TOKEN_RECOVERY_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,10 @@
 ---
 
 ## Detailed Execution Records
+
+### `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE` — Phase 04: Token/Account Sanitization, Swapped-Credential Detection, Auto-Account Discovery on `10000: Authentication error` & `Baseline 52` Freeze (`CF-AUTO-07`) (Completed — `4 / 4`) (2026-12-05T04:20:00-08:00)
+- **Strict Scope Lock Verified (`CF-AUTO-07`):** Updated `scripts/cf-auto-provision.ts` (`sanitizeCloudflareToken`, `sanitizeCloudflareAccountId`, swapped-credential detection, bodyless `GET` headers, `GET /client/v4/accounts` Account ID auto-discovery recovery on `10000: Authentication error`, and `/user/tokens/verify` diagnostic hints), updated `functions/api/cloudflareApi.test.ts`, and froze `notes/BASELINE/52_POST_CLOUDFLARE_TOKEN_RECOVERY_BASELINE_FREEZE.md`. Zero changes to `src/**`, `admin/**`, `manage/**`, or `server.ts`.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`128/128` passing across `16` test files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` PASS, `npm run cf:build` PASS, and `Baseline 52` frozen.
 
 ### `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE` — Phase 03: Setup-Wizard ENV Preservation, `wrangler.template.toml` Dynamic Generation, `CF_PAGES_URL` Auto-Detection & `Baseline 51` Freeze (`CF-AUTO-06`) (Completed — `3 / 3`) (2026-12-05T03:37:00-08:00)
 - **Strict Scope Lock Verified (`CF-AUTO-06`):** Replaced tracked `/wrangler.toml` with `/wrangler.template.toml`, added `/wrangler.toml` to `/.gitignore` and `package.json` `"clean"`, updated `scripts/cf-auto-provision.ts` (`resolvePagesProjectName` from `CF_PAGES_PROJECT_NAME` or `CF_PAGES_URL`, `secret_text`/`plain_text` `env_vars` sync on `PATCH /pages/projects/{project}`, and dynamic `wrangler.toml` generation with `[vars]`), updated `functions/api/cloudflareApi.test.ts`, and froze `notes/BASELINE/51_POST_CLOUDFLARE_ENV_PRESERVATION_BASELINE_FREEZE.md`. Zero changes to `src/**`, `admin/**`, `manage/**`, or `server.ts`.

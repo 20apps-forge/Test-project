@@ -65,3 +65,20 @@
 
 ### Phase 03 Verification Gate
 - `npm run pages:sync && npm test && npm run lint && npm run build && npm run cf:build`
+
+---
+
+## Phase 04 — Token/Account Sanitization, Swapped-Credential Detection & Auto-Account Discovery on `10000: Authentication error` (`CF-AUTO-07`)
+
+### What Will Be Implemented (`CF-AUTO-07`)
+1. **Credential Sanitization & Swapped-Variable Recovery (`scripts/cf-auto-provision.ts`):**
+   - `sanitizeCloudflareToken(raw)`: strips surrounding quotes (`"..."`, `'...'`, `` `...` ``), inline `#` comments, `Authorization:` prefix, and `Bearer ` prefix.
+   - `sanitizeCloudflareAccountId(raw)`: strips quotes/comments and extracts the 32-character hex Account ID (`/[0-9a-f]{32}/i`) even if a full Cloudflare Dashboard URL was pasted.
+   - Detects if `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` were accidentally swapped (32-char lowercase hex vs 40-char base64url token) and swaps them automatically.
+   - Supports optional `CLOUDFLARE_EMAIL` + Global API Key (`X-Auth-Email` + `X-Auth-Key`) fallback when a 37-char hex Global API Key is provided or when Bearer auth fails and `CLOUDFLARE_EMAIL` is present.
+2. **Automatic Account ID Discovery & `10000: Authentication error` Recovery (`scripts/cf-auto-provision.ts`):**
+   - If `CLOUDFLARE_ACCOUNT_ID` is omitted or if `GET /accounts/${accountId}/d1/database` returns `10000: Authentication error` (which Cloudflare returns when `accountId` is a Zone ID, User ID, or typo that doesn't match the token's authorized account), automatically queries `GET https://api.cloudflare.com/client/v4/accounts` with the token, selects the authorized account ID, and retries provisioning seamlessly.
+   - If authentication still fails, queries `/client/v4/user/tokens/verify` to log a clear, masked diagnostic (`tokenLen=..., prefix=...`) explaining the exact reason.
+
+### Phase 04 Verification Gate
+- `npm run pages:sync && npm test && npm run lint && npm run build && npm run cf:build`

@@ -1653,12 +1653,14 @@ test('CLOUDFLARE-DEPLOY Phase 01 (CF-01, CF-02, CF-04a): public/_headers no-stor
   assert.equal(await migratedStore.load(), null);
 });
 
-test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked wrangler.toml + tracked wrangler.template.toml, CF_PAGES_URL project auto-detection, idempotent 1st-build D1+R2 create vs 2nd-build reuse, secret_text/plain_text env_vars sync, cloudflare-d1+r2 backup mirror/cold recovery, and standalone cloudflare-r2 409 conflict', async () => {
+test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked wrangler.toml + tracked wrangler.template.toml, CF_PAGES_URL project auto-detection, token/account sanitization & 10000 auth error auto-discovery recovery, idempotent 1st-build D1+R2 create vs 2nd-build reuse, secret_text/plain_text env_vars sync, cloudflare-d1+r2 backup mirror/cold recovery, and standalone cloudflare-r2 409 conflict', async () => {
   const os = await import('node:os');
   const {
     AUTO_PROVISION_BEGIN_MARKER,
     AUTO_PROVISION_END_MARKER,
     resolvePagesProjectName,
+    sanitizeCloudflareToken,
+    sanitizeCloudflareAccountId,
     runCloudflareAutoProvision,
   } = await import('../../scripts/cf-auto-provision');
   const { CLOUDFLARE_R2_STATE_KEY, R2BucketLike } = await import(
@@ -1698,6 +1700,22 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
   );
   assert.equal(resolvePagesProjectName({}), 'messenger-clone');
 
+  // Verify CF-AUTO-07 token and account ID sanitization
+  assert.equal(
+    sanitizeCloudflareToken('  "Bearer   cf-test-token-secret" # comment\r\n'),
+    'cf-test-token-secret'
+  );
+  assert.equal(
+    sanitizeCloudflareToken("'Authorization: Bearer cf-test-token-secret'"),
+    'cf-test-token-secret'
+  );
+  assert.equal(
+    sanitizeCloudflareAccountId(
+      '"https://dash.cloudflare.com/dca50997f526ba237c7377e4ee7f3ba1/pages/view/public-bsd"'
+    ),
+    'dca50997f526ba237c7377e4ee7f3ba1'
+  );
+
   const tmpDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'cf-auto-provision-test-')
   );
@@ -1721,7 +1739,9 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     assert.equal(networkCalls, 0);
     assert.equal(fs.existsSync(tempWranglerPath), false);
 
-    // 2) Simulated Cloudflare REST API v4 state across 1st build (create) and 2nd build (reuse)
+    // 2) Simulated Cloudflare REST API v4 state across 1st build (create) and 2nd build (reuse),
+    // including automatic recovery from 10000: Authentication error when CLOUDFLARE_ACCOUNT_ID has a wrong ID/Zone ID
+    const authorizedAccountId = 'dca50997f526ba237c7377e4ee7f3ba1';
     const cloudflareState = {
       d1Databases: [] as Array<{ uuid: string; name: string }>,
       r2Buckets: new Set<string>(),
@@ -1729,6 +1749,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
       d1QueryCalls: 0,
       r2CreateCalls: 0,
       pagesPatchCalls: 0,
+      accountsLookupCalls: 0,
       lastPatchedPagesUrl: '',
       lastPatchedPagesConfig: null as unknown,
     };
@@ -1736,6 +1757,38 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     const mockCloudflareFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+
+      assert.equal(headers.Authorization, 'Bearer cf-test-token-secret');
+      if (method === 'GET') {
+        assert.equal(headers['Content-Type'], undefined);
+      }
+
+      // Account auto-discovery: GET /client/v4/accounts
+      if (url === 'https://api.cloudflare.com/client/v4/accounts' && method === 'GET') {
+        cloudflareState.accountsLookupCalls += 1;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: [{ id: authorizedAccountId, name: 'Default account' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Simulate Cloudflare returning 10000: Authentication error when accountId in URL is not authorizedAccountId
+      if (
+        url.includes('/client/v4/accounts/') &&
+        !url.includes(`/client/v4/accounts/${authorizedAccountId}/`)
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 10000, message: 'Authentication error' }],
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
 
       // D1 list lookup: GET /accounts/:id/d1/database?name=...
       if (url.includes('/d1/database?name=') && method === 'GET') {
@@ -1847,15 +1900,17 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
       throw new Error(`Unexpected fetch in test: ${method} ${url}`);
     };
 
+    // Provide a quoted "Bearer ..." token and a mismatched/typo'd CLOUDFLARE_ACCOUNT_ID to verify 10000 auto-recovery
     const buildEnv = {
-      CLOUDFLARE_API_TOKEN: 'cf-test-token-secret',
-      CLOUDFLARE_ACCOUNT_ID: 'cf-test-account-12345',
+      CLOUDFLARE_API_TOKEN: '"Bearer cf-test-token-secret"',
+      CLOUDFLARE_ACCOUNT_ID: '"00000000000000000000000000000000"',
       API_AUTH_TOKEN: 'admin-bearer-secret-999',
       CORS_ALLOWED_ORIGIN: 'https://admin-bsd.pages.dev',
       CF_PAGES_URL: 'https://501e2800.public-bsd.pages.dev',
     };
 
-    // First build: creates D1, runs 0001_initial.sql, creates R2, patches Pages project (with secret_text + plain_text env_vars), and generates wrangler.toml from wrangler.template.toml
+    // First build: encounters 10000 on wrong accountId, auto-discovers authorizedAccountId via GET /client/v4/accounts,
+    // creates D1, runs 0001_initial.sql, creates R2, patches Pages project, and generates wrangler.toml
     const firstBuild = await runCloudflareAutoProvision({
       env: buildEnv,
       fetchFn: mockCloudflareFetch,
@@ -1865,6 +1920,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     });
 
     assert.equal(firstBuild.status, 'provisioned');
+    assert.equal(firstBuild.accountId, authorizedAccountId);
     assert.equal(firstBuild.d1DatabaseName, 'messenger-db');
     assert.equal(firstBuild.d1DatabaseId, 'd1-auto-uuid-0001');
     assert.equal(firstBuild.d1Created, true);
@@ -1874,6 +1930,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     assert.equal(firstBuild.pagesProjectName, 'public-bsd');
     assert.equal(firstBuild.pagesProjectPatched, true);
     assert.equal(firstBuild.wranglerTomlUpdated, true);
+    assert.equal(cloudflareState.accountsLookupCalls, 1);
     assert.equal(cloudflareState.d1CreateCalls, 1);
     assert.equal(cloudflareState.d1QueryCalls, 1);
     assert.equal(cloudflareState.r2CreateCalls, 1);
@@ -1899,7 +1956,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     });
     assert.deepEqual(patchedProd.env_vars.CLOUDFLARE_ACCOUNT_ID, {
       type: 'plain_text',
-      value: 'cf-test-account-12345',
+      value: authorizedAccountId,
     });
     assert.deepEqual(patchedProd.env_vars.CORS_ALLOWED_ORIGIN, {
       type: 'plain_text',
@@ -1920,7 +1977,7 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
     );
     assert.match(
       updatedToml,
-      /\[vars\]\nCLOUDFLARE_ACCOUNT_ID = "cf-test-account-12345"/
+      new RegExp(`\\[vars\\]\\nCLOUDFLARE_ACCOUNT_ID = "${authorizedAccountId}"`)
     );
     assert.match(
       updatedToml,
@@ -1930,7 +1987,10 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-03 (CF-AUTO-01..06): untracked w
 
     // Second build (rebuild/redeploy): reuses existing D1 & R2 with ZERO new creation calls
     const secondBuild = await runCloudflareAutoProvision({
-      env: buildEnv,
+      env: {
+        ...buildEnv,
+        CLOUDFLARE_ACCOUNT_ID: authorizedAccountId,
+      },
       fetchFn: mockCloudflareFetch,
       wranglerTomlPath: tempWranglerPath,
       wranglerTemplatePath: templateWranglerPath,

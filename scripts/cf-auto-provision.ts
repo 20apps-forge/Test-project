@@ -45,6 +45,7 @@ export interface CloudflareAutoProvisionOptions {
 export interface CloudflareAutoProvisionResult {
   status: 'skipped' | 'provisioned';
   reason?: 'missing-credentials';
+  accountId?: string;
   d1DatabaseName?: string;
   d1DatabaseId?: string;
   d1Created?: boolean;
@@ -68,6 +69,74 @@ interface CloudflareD1Record {
   name?: string;
 }
 
+interface CloudflareAccountRecord {
+  id?: string;
+  name?: string;
+}
+
+interface CloudflareTokenVerifyRecord {
+  id?: string;
+  status?: string;
+}
+
+function stripOuterQuotesAndComments(raw: string): string {
+  let cleaned = raw.trim();
+  // Strip inline ` # comment` when imported from raw .env lines
+  cleaned = cleaned.replace(/\s+#.*$/, '').trim();
+  while (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+      (cleaned.startsWith('`') && cleaned.endsWith('`')))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
+/**
+ * Sanitizes `CLOUDFLARE_API_TOKEN` values imported via `.env` or pasted from curl snippets:
+ * - Strips outer quotes (`"..."`, `'...'`, `` `...` ``) and inline `#` comments.
+ * - Strips accidental `Authorization:` and `Bearer ` prefixes.
+ * - Trims all leading/trailing whitespace and CR/LF characters.
+ */
+export function sanitizeCloudflareToken(raw: string | undefined): string {
+  if (!raw) return '';
+  let cleaned = stripOuterQuotesAndComments(raw);
+  cleaned = cleaned.replace(/^authorization\s*:\s*/i, '').trim();
+  while (/^bearer\s+/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^bearer\s+/i, '').trim();
+  }
+  cleaned = stripOuterQuotesAndComments(cleaned);
+  return cleaned.replace(/[\r\n\t ]+/g, '');
+}
+
+/**
+ * Sanitizes `CLOUDFLARE_ACCOUNT_ID` values:
+ * - Strips outer quotes, inline `#` comments, and whitespace.
+ * - Extracts the 32-character hexadecimal Account ID (`/[0-9a-f]{32}/i`) if a full
+ *   Cloudflare Dashboard URL (e.g. `https://dash.cloudflare.com/<accountId>/...`) was pasted.
+ */
+export function sanitizeCloudflareAccountId(raw: string | undefined): string {
+  if (!raw) return '';
+  const cleaned = stripOuterQuotesAndComments(raw);
+  if (/^[0-9a-f]{32}$/i.test(cleaned)) {
+    return cleaned.toLowerCase();
+  }
+  // If a URL or noisy string containing a 32-char hex ID was pasted, extract the 32-char hex ID
+  if (
+    cleaned.includes('/') ||
+    cleaned.includes(':') ||
+    cleaned.includes(' ')
+  ) {
+    const match = cleaned.match(/([0-9a-f]{32})/i);
+    if (match?.[1]) {
+      return match[1].toLowerCase();
+    }
+  }
+  return cleaned.replace(/[\r\n\t ]+/g, '');
+}
+
 function assertSafeTomlScalar(label: string, value: string): string {
   const trimmed = value.trim();
   if (!trimmed || /["\\\r\n]/.test(trimmed)) {
@@ -88,12 +157,14 @@ function assertSafeTomlScalar(label: string, value: string): string {
 export function resolvePagesProjectName(
   env: Record<string, string | undefined>
 ): string {
-  const explicit = (env.CF_PAGES_PROJECT_NAME ?? '').trim();
+  const explicit = stripOuterQuotesAndComments(
+    env.CF_PAGES_PROJECT_NAME ?? ''
+  );
   if (explicit) {
     return assertSafeTomlScalar('CF_PAGES_PROJECT_NAME', explicit);
   }
 
-  const rawPagesUrl = (env.CF_PAGES_URL ?? '').trim();
+  const rawPagesUrl = stripOuterQuotesAndComments(env.CF_PAGES_URL ?? '');
   if (rawPagesUrl) {
     try {
       const parsed = new URL(
@@ -193,16 +264,35 @@ export function injectWranglerBindings(
   return `${trimmed}\n\n${replacementBlock}\n`;
 }
 
+function isCloudflareAuthError(
+  status: number,
+  envelope: CloudflareApiEnvelope | null
+): boolean {
+  if (status === 401 || status === 403) return true;
+  return Boolean(
+    envelope?.errors?.some(
+      (e) =>
+        e.code === 10000 ||
+        e.code === 9109 ||
+        /authentication error|unauthorized|invalid api token|forbidden/i.test(
+          e.message ?? ''
+        )
+    )
+  );
+}
+
 function formatCloudflareError(
   context: string,
   status: number,
-  envelope: CloudflareApiEnvelope | null
+  envelope: CloudflareApiEnvelope | null,
+  extraHint?: string
 ): Error {
   const detail =
     envelope?.errors
       ?.map((e) => `${e.code ?? 'ERR'}: ${e.message ?? 'Unknown error'}`)
       .join('; ') || `HTTP ${status}`;
-  return new Error(`[cf-provision] ${context} failed (${detail})`);
+  const suffix = extraHint ? ` [${extraHint}]` : '';
+  return new Error(`[cf-provision] ${context} failed (${detail})${suffix}`);
 }
 
 async function parseCloudflareJson<T>(
@@ -215,20 +305,6 @@ async function parseCloudflareJson<T>(
   }
 }
 
-/**
- * Idempotent build-time Cloudflare D1 + R2 auto-provisioner:
- * - Because `/wrangler.toml` is gitignored and only `/wrangler.template.toml` is committed,
- *   Cloudflare Pages Pre-build never wipes plain-text variables entered during project setup.
- * - Skips cleanly (exit 0) without generating `/wrangler.toml` when `CLOUDFLARE_API_TOKEN`
- *   or `CLOUDFLARE_ACCOUNT_ID` is absent.
- * - On 1st build: creates D1 database (`messenger-db`), runs `migrations/0001_initial.sql`,
- *   creates R2 bucket (`messenger-clone-r2`), patches Pages project bindings + upgrades
- *   `CLOUDFLARE_API_TOKEN` / `API_AUTH_TOKEN` to encrypted `secret_text` secrets, and
- *   generates `/wrangler.toml` from `/wrangler.template.toml` with `[[d1_databases]]`,
- *   `[[r2_buckets]]`, and `[vars]`.
- * - On 2nd+ rebuilds: detects existing D1 database and R2 bucket via Cloudflare REST API v4
- *   and reuses them without creating duplicate resources.
- */
 export async function runCloudflareAutoProvision(
   options: CloudflareAutoProvisionOptions = {}
 ): Promise<CloudflareAutoProvisionResult> {
@@ -236,8 +312,27 @@ export async function runCloudflareAutoProvision(
   const fetchFn = options.fetchFn ?? globalThis.fetch;
   const log = options.logger ?? ((msg: string) => console.log(msg));
 
-  const apiToken = (env.CLOUDFLARE_API_TOKEN ?? '').trim();
-  const accountId = (env.CLOUDFLARE_ACCOUNT_ID ?? '').trim();
+  let apiToken = sanitizeCloudflareToken(
+    env.CLOUDFLARE_API_TOKEN ?? env.CF_API_TOKEN
+  );
+  const rawAccountInput = env.CLOUDFLARE_ACCOUNT_ID ?? env.CF_ACCOUNT_ID;
+  let accountId = sanitizeCloudflareAccountId(rawAccountInput);
+  const unextractedAccountTokenCandidate =
+    sanitizeCloudflareToken(rawAccountInput);
+
+  // Detect if CLOUDFLARE_API_TOKEN (32-char hex) and CLOUDFLARE_ACCOUNT_ID (40-char base64url token) were swapped
+  if (
+    /^[0-9a-f]{32}$/i.test(apiToken) &&
+    unextractedAccountTokenCandidate.length >= 35 &&
+    !/^[0-9a-f]{32}$/i.test(unextractedAccountTokenCandidate)
+  ) {
+    const swappedAccount = apiToken.toLowerCase();
+    apiToken = unextractedAccountTokenCandidate;
+    accountId = swappedAccount;
+    log(
+      '[cf-provision] Notice: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID appeared swapped; auto-corrected credentials.'
+    );
+  }
 
   if (!apiToken || !accountId) {
     log(
@@ -249,17 +344,25 @@ export async function runCloudflareAutoProvision(
     };
   }
 
+  const apiEmail = stripOuterQuotesAndComments(
+    env.CLOUDFLARE_EMAIL ?? env.CF_API_EMAIL ?? ''
+  );
+  let useGlobalApiKeyHeaders =
+    Boolean(apiEmail) && /^[0-9a-f]{37}$/i.test(apiToken);
+
   const d1DatabaseName = assertSafeTomlScalar(
     'CF_D1_DATABASE_NAME',
-    env.CF_D1_DATABASE_NAME ?? 'messenger-db'
+    stripOuterQuotesAndComments(env.CF_D1_DATABASE_NAME ?? '') || 'messenger-db'
   );
   const r2BucketName = assertSafeTomlScalar(
     'CF_R2_BUCKET_NAME',
-    env.CF_R2_BUCKET_NAME ?? 'messenger-clone-r2'
+    stripOuterQuotesAndComments(env.CF_R2_BUCKET_NAME ?? '') ||
+      'messenger-clone-r2'
   );
   const pagesProjectName = resolvePagesProjectName(env);
   const forceMigrate =
-    (env.CF_D1_FORCE_MIGRATE ?? '').trim().toLowerCase() === 'true';
+    stripOuterQuotesAndComments(env.CF_D1_FORCE_MIGRATE ?? '').toLowerCase() ===
+    'true';
 
   const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -274,11 +377,23 @@ export async function runCloudflareAutoProvision(
     options.migrationSqlPath ??
     path.join(repoRoot, 'migrations', '0001_initial.sql');
 
-  const apiBase = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}`;
-  const authHeaders: Record<string, string> = {
-    Authorization: `Bearer ${apiToken}`,
-    'Content-Type': 'application/json',
-  };
+  const getApiBase = () =>
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}`;
+
+  function buildAuthHeaders(withJsonBody: boolean): Record<string, string> {
+    const headers: Record<string, string> = useGlobalApiKeyHeaders
+      ? {
+          'X-Auth-Email': apiEmail,
+          'X-Auth-Key': apiToken,
+        }
+      : {
+          Authorization: `Bearer ${apiToken}`,
+        };
+    if (withJsonBody) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return headers;
+  }
 
   async function fetchWithTimeout(
     url: string,
@@ -293,23 +408,151 @@ export async function runCloudflareAutoProvision(
     }
   }
 
+  async function queryD1List(): Promise<{
+    res: Response;
+    json: CloudflareApiEnvelope<CloudflareD1Record[]> | null;
+  }> {
+    const res = await fetchWithTimeout(
+      `${getApiBase()}/d1/database?name=${encodeURIComponent(d1DatabaseName)}`,
+      {
+        method: 'GET',
+        headers: buildAuthHeaders(false),
+      }
+    );
+    const json = await parseCloudflareJson<CloudflareD1Record[]>(res);
+    return { res, json };
+  }
+
+  async function tryAutoRecoverAuthOrAccountId(): Promise<boolean> {
+    // 1. If CLOUDFLARE_EMAIL is provided and Bearer failed, try X-Auth-Key + X-Auth-Email
+    if (apiEmail && !useGlobalApiKeyHeaders) {
+      useGlobalApiKeyHeaders = true;
+      const retry = await queryD1List();
+      if (retry.res.ok && retry.json?.success !== false) {
+        log(
+          '[cf-provision] Authenticated using CLOUDFLARE_EMAIL + Global API Key headers.'
+        );
+        return true;
+      }
+      useGlobalApiKeyHeaders = false;
+    }
+
+    // 2. Query GET /client/v4/accounts to discover the exact Account ID authorized for this token
+    try {
+      const accountsRes = await fetchWithTimeout(
+        'https://api.cloudflare.com/client/v4/accounts',
+        {
+          method: 'GET',
+          headers: buildAuthHeaders(false),
+        }
+      );
+      const accountsJson =
+        await parseCloudflareJson<CloudflareAccountRecord[]>(accountsRes);
+      if (
+        accountsRes.ok &&
+        accountsJson?.success !== false &&
+        Array.isArray(accountsJson?.result) &&
+        accountsJson.result.length > 0
+      ) {
+        const validAccounts = accountsJson.result.filter(
+          (a) => typeof a?.id === 'string' && a.id.trim().length > 0
+        );
+        const matchedAccount =
+          validAccounts.find(
+            (a) => a.id!.trim().toLowerCase() === accountId.toLowerCase()
+          ) ?? validAccounts[0];
+        const discoveredId = matchedAccount?.id?.trim();
+        if (
+          discoveredId &&
+          discoveredId.toLowerCase() !== accountId.toLowerCase()
+        ) {
+          log(
+            `[cf-provision] Configured CLOUDFLARE_ACCOUNT_ID ("${accountId}") did not match token scope; auto-switched to authorized Account ID "${discoveredId}"`
+          );
+          accountId = discoveredId;
+          return true;
+        }
+      }
+    } catch {
+      // Ignore discovery error and proceed to diagnostic probe
+    }
+
+    return false;
+  }
+
+  async function buildAuthDiagnosticHint(): Promise<string> {
+    const maskedToken =
+      apiToken.length >= 8
+        ? `${apiToken.slice(0, 4)}...${apiToken.slice(-4)} (len=${apiToken.length})`
+        : `(len=${apiToken.length})`;
+
+    if (/^[0-9a-f]{37}$/i.test(apiToken) && !apiEmail) {
+      return `Token ${maskedToken} looks like a 37-char hex Global API Key instead of a Custom API Token. Either create a Custom API Token (My Profile -> API Tokens -> Create Custom Token with Account D1:Edit, Workers R2 Storage:Edit, Cloudflare Pages:Edit) or also set CLOUDFLARE_EMAIL`;
+    }
+
+    try {
+      const verifyUserRes = await fetchWithTimeout(
+        'https://api.cloudflare.com/client/v4/user/tokens/verify',
+        {
+          method: 'GET',
+          headers: buildAuthHeaders(false),
+        }
+      );
+      const verifyUserJson =
+        await parseCloudflareJson<CloudflareTokenVerifyRecord>(verifyUserRes);
+      if (verifyUserRes.ok && verifyUserJson?.result?.status === 'active') {
+        return `Token ${maskedToken} is valid & active, but lacks Account -> D1 -> Edit permission on Account ID "${accountId}" (or is restricted to a different account/IP in API Token settings)`;
+      }
+    } catch {
+      // Ignore diagnostic probe errors
+    }
+
+    try {
+      const verifyAcctRes = await fetchWithTimeout(
+        `${getApiBase()}/tokens/verify`,
+        {
+          method: 'GET',
+          headers: buildAuthHeaders(false),
+        }
+      );
+      const verifyAcctJson =
+        await parseCloudflareJson<CloudflareTokenVerifyRecord>(verifyAcctRes);
+      if (verifyAcctRes.ok && verifyAcctJson?.result?.status === 'active') {
+        return `Account token ${maskedToken} is valid & active on Account ID "${accountId}", but lacks Account -> D1 -> Edit permission`;
+      }
+    } catch {
+      // Ignore diagnostic probe errors
+    }
+
+    return `Token ${maskedToken} was rejected by Cloudflare for Account ID "${accountId}". Verify CLOUDFLARE_API_TOKEN is a valid Custom API Token with Account D1:Edit, Workers R2 Storage:Edit, and Cloudflare Pages:Edit permissions`;
+  }
+
   async function findExistingD1ByName(): Promise<
     CloudflareD1Record | undefined
   > {
-    const listD1Res = await fetchWithTimeout(
-      `${apiBase}/d1/database?name=${encodeURIComponent(d1DatabaseName)}`,
-      {
-        method: 'GET',
-        headers: authHeaders,
+    let { res: listD1Res, json: listD1Json } = await queryD1List();
+
+    if (
+      (!listD1Res.ok || listD1Json?.success === false) &&
+      isCloudflareAuthError(listD1Res.status, listD1Json)
+    ) {
+      const recovered = await tryAutoRecoverAuthOrAccountId();
+      if (recovered) {
+        const retry = await queryD1List();
+        listD1Res = retry.res;
+        listD1Json = retry.json;
       }
-    );
-    const listD1Json =
-      await parseCloudflareJson<CloudflareD1Record[]>(listD1Res);
+    }
+
     if (!listD1Res.ok || listD1Json?.success === false) {
+      const hint = isCloudflareAuthError(listD1Res.status, listD1Json)
+        ? await buildAuthDiagnosticHint()
+        : undefined;
       throw formatCloudflareError(
         `D1 list lookup for "${d1DatabaseName}"`,
         listD1Res.status,
-        listD1Json
+        listD1Json,
+        hint
       );
     }
     return Array.isArray(listD1Json?.result)
@@ -336,9 +579,9 @@ export async function runCloudflareAutoProvision(
       `[cf-provision] Reusing existing D1 database "${d1DatabaseName}" (${d1DatabaseId})`
     );
   } else {
-    const createD1Res = await fetchWithTimeout(`${apiBase}/d1/database`, {
+    const createD1Res = await fetchWithTimeout(`${getApiBase()}/d1/database`, {
       method: 'POST',
-      headers: authHeaders,
+      headers: buildAuthHeaders(true),
       body: JSON.stringify({ name: d1DatabaseName }),
     });
     const createD1Json =
@@ -394,10 +637,10 @@ export async function runCloudflareAutoProvision(
     const migrationSql = fs.readFileSync(migrationSqlPath, 'utf8').trim();
     if (migrationSql.length > 0) {
       const queryRes = await fetchWithTimeout(
-        `${apiBase}/d1/database/${encodeURIComponent(d1DatabaseId)}/query`,
+        `${getApiBase()}/d1/database/${encodeURIComponent(d1DatabaseId)}/query`,
         {
           method: 'POST',
-          headers: authHeaders,
+          headers: buildAuthHeaders(true),
           body: JSON.stringify({ sql: migrationSql }),
         }
       );
@@ -418,10 +661,10 @@ export async function runCloudflareAutoProvision(
 
   // 3. Check if R2 bucket already exists
   const getR2Res = await fetchWithTimeout(
-    `${apiBase}/r2/buckets/${encodeURIComponent(r2BucketName)}`,
+    `${getApiBase()}/r2/buckets/${encodeURIComponent(r2BucketName)}`,
     {
       method: 'GET',
-      headers: authHeaders,
+      headers: buildAuthHeaders(false),
     }
   );
   const getR2Json = await parseCloudflareJson(getR2Res);
@@ -435,10 +678,10 @@ export async function runCloudflareAutoProvision(
     getR2Json?.errors?.some((e) => e.code === 10006)
   ) {
     const createR2Res = await fetchWithTimeout(
-      `${apiBase}/r2/buckets/${encodeURIComponent(r2BucketName)}`,
+      `${getApiBase()}/r2/buckets/${encodeURIComponent(r2BucketName)}`,
       {
         method: 'PUT',
-        headers: authHeaders,
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({ name: r2BucketName }),
       }
     );
@@ -471,7 +714,7 @@ export async function runCloudflareAutoProvision(
   // are preserved across builds and secrets are upgraded to encrypted `secret_text`.
   const resolvedNonSecretVars: Record<string, string> = {};
   for (const key of NON_SECRET_WRANGLER_VAR_KEYS) {
-    const rawVal = (env[key] ?? '').trim();
+    const rawVal = stripOuterQuotesAndComments(env[key] ?? '');
     if (rawVal && !/["\\\r\n]/.test(rawVal)) {
       resolvedNonSecretVars[key] = rawVal;
     }
@@ -492,7 +735,10 @@ export async function runCloudflareAutoProvision(
     };
   }
   for (const secretKey of SECRET_PAGES_VAR_KEYS) {
-    const secretVal = (env[secretKey] ?? '').trim();
+    const secretVal =
+      secretKey === 'CLOUDFLARE_API_TOKEN'
+        ? apiToken
+        : stripOuterQuotesAndComments(env[secretKey] ?? '');
     if (secretVal) {
       pagesEnvVarsPayload[secretKey] = {
         type: 'secret_text',
@@ -505,18 +751,18 @@ export async function runCloudflareAutoProvision(
   let pagesProjectPatched = false;
   try {
     const getPagesRes = await fetchWithTimeout(
-      `${apiBase}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
+      `${getApiBase()}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
       {
         method: 'GET',
-        headers: authHeaders,
+        headers: buildAuthHeaders(false),
       }
     );
     if (getPagesRes.ok) {
       const patchPagesRes = await fetchWithTimeout(
-        `${apiBase}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
+        `${getApiBase()}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
         {
           method: 'PATCH',
-          headers: authHeaders,
+          headers: buildAuthHeaders(true),
           body: JSON.stringify({
             deployment_configs: {
               production: {
@@ -580,6 +826,7 @@ export async function runCloudflareAutoProvision(
 
   return {
     status: 'provisioned',
+    accountId,
     d1DatabaseName,
     d1DatabaseId,
     d1Created,

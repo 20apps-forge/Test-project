@@ -1699,4 +1699,256 @@ test('Phase 02 (AUDIT26-11 & AUDIT26-12): message delete recalculates chat.time 
   });
 });
 
+test('Phase 01 (BUG-01, BUG-04): deleted triggerTargetMap keys stay deleted across saves/restarts and profiles defaults apply via config PATCH and initialAppConfig', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'messenger-phase01-'));
+  const sqliteFile = path.join(tempRoot, 'phase01.sqlite');
 
+  try {
+    await withServer(
+      async (baseUrl) => {
+        // BUG-01: Delete existing trigger key by saving map without 'privacy-support'
+        const patchMapRes = await fetch(`${baseUrl}/api/admin/config`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            routing: {
+              triggerTargetMap: {
+                'account-help': 'support-account',
+                manual: 'windows-light',
+              },
+            },
+          }),
+        });
+        assert.equal(patchMapRes.status, 200);
+        const patchMapJson = (await patchMapRes.json()) as {
+          config: { routing: { triggerTargetMap: Record<string, string> } };
+        };
+        assert.deepEqual(patchMapJson.config.routing.triggerTargetMap, {
+          'account-help': 'support-account',
+          manual: 'windows-light',
+        });
+
+        // BUG-04: Saving profiles.defaultMode='builtin' and defaultScope='all' transforms chats immediately
+        const patchProfilesRes = await fetch(`${baseUrl}/api/admin/config`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profiles: {
+              defaultMode: 'builtin',
+              defaultScope: 'all',
+              randomizeOnReload: false,
+            },
+          }),
+        });
+        assert.equal(patchProfilesRes.status, 200);
+        const chatsAfterPatch = await fetch(`${baseUrl}/api/chats`);
+        const chatsJson = (await chatsAfterPatch.json()) as {
+          chats: Array<{ id: number; name: string }>;
+          profileConfig: { mode: string; scope: string; sourceUsed: string };
+        };
+        assert.equal(chatsJson.profileConfig.mode, 'builtin');
+        assert.equal(chatsJson.profileConfig.scope, 'all');
+        assert.equal(chatsJson.profileConfig.sourceUsed, 'builtin-local');
+        assert.notEqual(
+          chatsJson.chats.find((c) => c.id === 4)?.name,
+          'Ahmed Mahmoud HAmmad'
+        );
+      },
+      { dbDriver: 'sqlite', sqlitePath: sqliteFile }
+    );
+
+    // Reload from SQLite: deleted triggerTargetMap key MUST remain absent
+    await withServer(
+      async (baseUrl) => {
+        const cfgRes = await fetch(`${baseUrl}/api/config`);
+        assert.equal(cfgRes.status, 200);
+        const cfgJson = (await cfgRes.json()) as {
+          config: { routing: { triggerTargetMap: Record<string, string> } };
+        };
+        assert.deepEqual(cfgJson.config.routing.triggerTargetMap, {
+          'account-help': 'support-account',
+          manual: 'windows-light',
+        });
+        assert.equal('privacy-support' in cfgJson.config.routing.triggerTargetMap, false);
+      },
+      { dbDriver: 'sqlite', sqlitePath: sqliteFile }
+    );
+
+    // BUG-04: initialAppConfig.profiles applies auto mode on initial read without external network calls
+    await withServer(
+      async (baseUrl) => {
+        const chatsRes = await fetch(`${baseUrl}/api/chats`);
+        assert.equal(chatsRes.status, 200);
+        const chatsJson = (await chatsRes.json()) as {
+          chats: Array<{ id: number; name: string }>;
+          profileConfig: { mode: string; scope: string; sourceUsed: string };
+        };
+        assert.equal(chatsJson.profileConfig.mode, 'auto');
+        assert.equal(chatsJson.profileConfig.scope, 'direct');
+        assert.equal(chatsJson.profileConfig.sourceUsed, 'randomuser-api');
+        assert.equal(chatsJson.chats.find((c) => c.id === 1)?.name, 'Aria Bennett');
+      },
+      {
+        initialAppConfig: {
+          profiles: {
+            defaultMode: 'auto',
+            defaultScope: 'direct',
+            randomizeOnReload: false,
+          },
+        },
+        fetchRandomUsers: async () => ({
+          results: [
+            {
+              name: { first: 'Aria', last: 'Bennett' },
+              picture: { medium: 'https://randomuser.me/api/portraits/med/women/12.jpg' },
+            },
+          ],
+        }),
+      }
+    );
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('Phase 03 (BUG-05, BUG-10, BUG-13): streaming 100KB body abort, chat ETag/304 conditional reads, and opt-in ENABLE_ADMIN_STATIC serving', async () => {
+  const { createApiEngine } = await import('./src/core/apiEngine');
+  const { mountProductionStaticAssets } = await import('./server');
+  const express = (await import('express')).default;
+
+  // 1) BUG-05: Streaming chunked payload > 100KB without Content-Length aborts early without draining remaining chunks
+  const engine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'memory',
+  });
+  let chunksRead = 0;
+  let streamCancelled = false;
+  const oversizedStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      chunksRead += 1;
+      if (chunksRead > 50) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(new Uint8Array(40 * 1024).fill(97));
+    },
+    cancel() {
+      streamCancelled = true;
+    },
+  });
+  const streamReq = new Request('http://localhost/api/admin/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: oversizedStream,
+    duplex: 'half',
+  } as RequestInit);
+  const streamRes = await engine.handleRequest(streamReq);
+  assert.equal(streamRes.status, 413);
+  assert.equal(
+    ((await streamRes.json()) as { code: string }).code,
+    'PAYLOAD_TOO_LARGE'
+  );
+  assert.equal(streamCancelled, true);
+  assert.ok(
+    chunksRead >= 3 && chunksRead <= 4,
+    `Reader must abort early after exceeding 100KB (read ${chunksRead} of 50 chunks)`
+  );
+
+  // 2) BUG-13: Express /api/chats, /api/chats/:id/messages, and /api/admin/chats/:id/messages emit ETag & honor If-None-Match -> 304
+  await withServer(async (baseUrl) => {
+    const chatsRes = await fetch(`${baseUrl}/api/chats`);
+    assert.equal(chatsRes.status, 200);
+    const chatsEtag = chatsRes.headers.get('etag');
+    assert.ok(chatsEtag && chatsEtag.startsWith('"chats-'));
+    assert.equal(
+      chatsRes.headers.get('cache-control'),
+      'public, max-age=0, must-revalidate'
+    );
+
+    const chats304 = await fetch(`${baseUrl}/api/chats`, {
+      headers: { 'If-None-Match': chatsEtag },
+    });
+    assert.equal(chats304.status, 304);
+
+    const msgsRes = await fetch(`${baseUrl}/api/chats/4/messages`);
+    assert.equal(msgsRes.status, 200);
+    const msgsEtag = msgsRes.headers.get('etag');
+    assert.ok(msgsEtag && msgsEtag.startsWith('"msgs-4-'));
+
+    const msgs304 = await fetch(`${baseUrl}/api/chats/4/messages`, {
+      headers: { 'If-None-Match': msgsEtag },
+    });
+    assert.equal(msgs304.status, 304);
+
+    const adminMsgsRes = await fetch(`${baseUrl}/api/admin/chats/4/messages`);
+    assert.equal(adminMsgsRes.status, 200);
+    assert.equal(adminMsgsRes.headers.get('cache-control'), 'private, no-store');
+    const adminEtag = adminMsgsRes.headers.get('etag');
+    assert.ok(adminEtag && adminEtag.startsWith('"admin-msgs-4-'));
+
+    const adminMsgs304 = await fetch(`${baseUrl}/api/admin/chats/4/messages`, {
+      headers: { 'If-None-Match': adminEtag },
+    });
+    assert.equal(adminMsgs304.status, 304);
+  });
+
+  // 3) BUG-10: mountProductionStaticAssets serves /admin/ only when ENABLE_ADMIN_STATIC=true
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'messenger-admin-static-'));
+  try {
+    fs.mkdirSync(path.join(tempRoot, 'dist', 'assets'), { recursive: true });
+    fs.mkdirSync(path.join(tempRoot, 'admin', 'dist', 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(tempRoot, 'dist', 'index.html'), '<h1>Public App</h1>');
+    fs.writeFileSync(
+      path.join(tempRoot, 'admin', 'dist', 'index.html'),
+      '<h1>Admin V2 App</h1>'
+    );
+
+    const withTemporaryServer = async (
+      enableAdminStatic: boolean,
+      run: (url: string) => Promise<void>
+    ) => {
+      const staticApp = express();
+      mountProductionStaticAssets(staticApp, {
+        rootDir: tempRoot,
+        env: enableAdminStatic ? { ENABLE_ADMIN_STATIC: 'true' } : {},
+      });
+      const srv = http.createServer(staticApp);
+      await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+      const { port } = srv.address() as AddressInfo;
+      try {
+        await run(`http://127.0.0.1:${port}`);
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          srv.close((err) => (err ? reject(err) : resolve()))
+        );
+      }
+    };
+
+    await withTemporaryServer(false, async (url) => {
+      const res = await fetch(`${url}/admin/`);
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), '<h1>Public App</h1>');
+    });
+
+    await withTemporaryServer(true, async (url) => {
+      const bareRedirect = await fetch(`${url}/admin?section=config`, {
+        redirect: 'manual',
+      });
+      assert.equal(bareRedirect.status, 302);
+      assert.equal(
+        bareRedirect.headers.get('location'),
+        '/admin/?section=config'
+      );
+
+      const adminIndex = await fetch(`${url}/admin/`);
+      assert.equal(adminIndex.status, 200);
+      assert.equal(adminIndex.headers.get('cache-control'), 'no-store');
+      assert.equal(await adminIndex.text(), '<h1>Admin V2 App</h1>');
+
+      const missingAsset = await fetch(`${url}/admin/assets/missing.js`);
+      assert.equal(missingAsset.status, 404);
+    });
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});

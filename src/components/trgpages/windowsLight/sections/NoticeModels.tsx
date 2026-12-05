@@ -72,6 +72,8 @@ export function FloatingCardNoticeModel({
 export interface BottomBarNoticeModelProps {
   isOpen: boolean;
   onBackToEntry: () => void;
+  secondaryTargetLabel?: string;
+  onSelectSecondaryTarget?: () => void;
   config?: WindowsLightPageConfig['bottomBarNotice'];
 }
 
@@ -81,6 +83,8 @@ export interface BottomBarNoticeModelProps {
 export function BottomBarNoticeModel({
   isOpen,
   onBackToEntry,
+  secondaryTargetLabel,
+  onSelectSecondaryTarget,
   config = WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
 }: BottomBarNoticeModelProps) {
   if (!isOpen) return null;
@@ -97,6 +101,15 @@ export function BottomBarNoticeModel({
       </span>
 
       <div className="flex items-center gap-1.5 flex-shrink-0">
+        {secondaryTargetLabel && onSelectSecondaryTarget && (
+          <button
+            type="button"
+            onClick={onSelectSecondaryTarget}
+            className="px-2.5 py-1 rounded-[3px] bg-white/10 hover:bg-white/20 text-white/90 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+          >
+            {secondaryTargetLabel}
+          </button>
+        )}
         <button
           type="button"
           onClick={onBackToEntry}

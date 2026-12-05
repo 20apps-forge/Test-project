@@ -306,7 +306,10 @@ export function InstagramEntryPage({
                 {activeChat.name}
               </h3>
               <p className="text-xs text-neutral-500">
-                {pageConfig.thread.inactiveSubtitle} · {threadItems.length} messages
+                {(activeChat.isActive
+                  ? pageConfig.thread.activeSubtitle
+                  : pageConfig.thread.inactiveSubtitle)}{' '}
+                · {threadItems.length} messages
               </p>
             </div>
 

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { GLOBAL_APP_CONFIG, TRG_PAGE_IDS } from '../App.Config';
+import { resolveTrgComponent } from './TrgPageRenderer';
 import {
   ACTIVE_TRG_PAGE_ID,
   BUILTIN_TRG_ROUTE_METADATA,
@@ -147,4 +150,35 @@ test('resolveTargetByTrigger maps entry triggers via App.Config and supports run
     }),
     'support-privacy'
   );
+});
+
+test('Phase 04 (BUG-06): TrgPageRenderer decouples SUPPORT_TRG_PAGE_ID import and falls back to installed manifests', () => {
+  const rendererSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/trgCore/TrgPageRenderer.tsx'),
+    'utf8'
+  );
+  assert.equal(
+    rendererSrc.includes("from '../trgpages'"),
+    false,
+    'TrgPageRenderer.tsx must not statically import SUPPORT_TRG_PAGE_ID'
+  );
+
+  const DummyWindowsLight = () => null;
+  const resolved = resolveTrgComponent(
+    TRG_PAGE_IDS.support,
+    { [TRG_PAGE_IDS.windowsLight]: DummyWindowsLight },
+    [
+      {
+        schemaVersion: 1,
+        pageId: TRG_PAGE_IDS.windowsLight,
+        group: 'trg',
+        folderName: 'windowsLight',
+        routeIds: ['windows-light'],
+        meta: { title: 'DemoDesk', label: 'DemoDesk', description: 'Mockup' },
+        assets: { photos: {}, videos: {}, audio: {} },
+        config: { pageId: TRG_PAGE_IDS.windowsLight },
+      },
+    ]
+  );
+  assert.equal(resolved, DummyWindowsLight);
 });

@@ -223,6 +223,84 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   return app;
 }
 
+export interface MountProductionStaticOptions {
+  rootDir?: string;
+  env?: Record<string, string | undefined>;
+}
+
+function parseServerBoolFlag(raw: string | undefined): boolean | undefined {
+  const normalized = raw?.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
+    return true;
+  }
+  if (normalized === 'false' || normalized === '0' || normalized === 'no') {
+    return false;
+  }
+  return undefined;
+}
+
+export function mountProductionStaticAssets(
+  app: ReturnType<typeof express>,
+  options: MountProductionStaticOptions = {}
+): void {
+  const rootDir =
+    options.rootDir ?? path.dirname(fileURLToPath(import.meta.url));
+  const env = options.env ?? process.env;
+  const enableAdminStatic = parseServerBoolFlag(env.ENABLE_ADMIN_STATIC) === true;
+  const adminDistDir = path.resolve(rootDir, 'admin', 'dist');
+
+  if (enableAdminStatic && fs.existsSync(adminDistDir)) {
+    app.use('/admin', (req, res, next) => {
+      const requestPath = req.originalUrl.split('?')[0];
+      if (requestPath === '/admin') {
+        const queryIdx = req.originalUrl.indexOf('?');
+        const suffix = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
+        res.redirect(302, `/admin/${suffix}`);
+        return;
+      }
+      next();
+    });
+    app.use(
+      '/admin/assets',
+      express.static(path.join(adminDistDir, 'assets'), {
+        maxAge: '365d',
+        immutable: true,
+      })
+    );
+    app.use('/admin/assets', (_req, res) => {
+      res.status(404).type('text/plain').send('Asset not found');
+    });
+    app.use(
+      '/admin',
+      express.static(adminDistDir, { index: false, maxAge: '1h' })
+    );
+    app.get(['/admin/*', '/admin/'], (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(path.join(adminDistDir, 'index.html'));
+    });
+  }
+
+  const distDir = path.resolve(rootDir, 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '365d',
+        immutable: true,
+      })
+    );
+    app.use('/assets', (_req, res) => {
+      res.status(404).type('text/plain').send('Asset not found');
+    });
+    app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+}
+
 export async function startServer(port = Number(process.env.PORT) || 3000) {
   const app = createApiApp();
   const isProd = process.env.NODE_ENV === 'production';
@@ -251,25 +329,7 @@ export async function startServer(port = Number(process.env.PORT) || 3000) {
     viteServer = vite;
     app.use(vite.middlewares);
   } else {
-    const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(
-        '/assets',
-        express.static(path.join(distDir, 'assets'), {
-          maxAge: '365d',
-          immutable: true,
-        })
-      );
-      app.use('/assets', (_req, res) => {
-        res.status(404).type('text/plain').send('Asset not found');
-      });
-      app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-      app.get('*', (_req, res) => {
-        res.setHeader('Cache-Control', 'no-store');
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+    mountProductionStaticAssets(app);
   }
 
   const httpServer = app.listen(port, '0.0.0.0', () => {

@@ -1,3 +1,4 @@
+import { ComponentType } from 'react';
 import {
   AppPagesConfig,
   ENTRY_PAGE_IDS,
@@ -6,11 +7,9 @@ import {
   ProviderEntryPageId,
 } from '../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../data/mockChats';
-import {
-  INSTALLED_ENTRY_MANIFESTS,
-} from '../generated/pages.manifest.gen';
+import { PageManifestJson } from '../core/pageManifest';
+import { INSTALLED_ENTRY_MANIFESTS } from '../generated/pages.manifest.gen';
 import { ENTRY_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
-import { CHATS_ENTRY_PAGE_ID } from '../entryPages/ChatsPage';
 
 export type EntryPageId = ProviderEntryPageId;
 
@@ -55,16 +54,47 @@ export function resolveEntryPageId(
   ) {
     return requestedId as EntryPageId;
   }
-  return Object.prototype.hasOwnProperty.call(ENTRY_PAGE_REGISTRY, fallbackId)
-    ? fallbackId
-    : ACTIVE_ENTRY_PAGE_ID;
+  if (Object.prototype.hasOwnProperty.call(ENTRY_PAGE_REGISTRY, fallbackId)) {
+    return fallbackId;
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(
+      ENTRY_PAGE_REGISTRY,
+      ACTIVE_ENTRY_PAGE_ID
+    )
+  ) {
+    return ACTIVE_ENTRY_PAGE_ID;
+  }
+  return (ENTRY_PAGE_LIST[0]?.id ?? ACTIVE_ENTRY_PAGE_ID) as EntryPageId;
 }
 
 export function getEntryPageMeta(
   entryPageId?: string | null,
   fallbackId: EntryPageId = ACTIVE_ENTRY_PAGE_ID
 ): EntryPageMeta {
-  return ENTRY_PAGE_REGISTRY[resolveEntryPageId(entryPageId, fallbackId)];
+  const resolved = resolveEntryPageId(entryPageId, fallbackId);
+  return (
+    ENTRY_PAGE_REGISTRY[resolved] ??
+    ENTRY_PAGE_LIST[0] ?? {
+      id: resolved,
+      providerName: 'Messenger',
+      label: resolved,
+      description: 'Messaging entry workspace.',
+    }
+  );
+}
+
+export function resolveEntryComponent<TComponent extends ComponentType<any>>(
+  resolvedId: string,
+  components: Record<string, TComponent>,
+  manifests: readonly PageManifestJson[] = INSTALLED_ENTRY_MANIFESTS
+): TComponent | undefined {
+  const fallbackEntryId = manifests[0]?.pageId;
+  return (
+    components[resolvedId] ??
+    (fallbackEntryId ? components[fallbackEntryId] : undefined) ??
+    Object.values(components)[0]
+  );
 }
 
 export interface EntryPageRendererProps {
@@ -97,10 +127,11 @@ export interface EntryPageRendererProps {
 
 export function EntryPageRenderer(props: EntryPageRendererProps) {
   const resolvedId = resolveEntryPageId(props.activeEntryPageId);
-  const PageComponent =
-    ENTRY_PAGE_COMPONENTS[resolvedId] ??
-    ENTRY_PAGE_COMPONENTS[CHATS_ENTRY_PAGE_ID] ??
-    Object.values(ENTRY_PAGE_COMPONENTS)[0];
+  const PageComponent = resolveEntryComponent(
+    resolvedId,
+    ENTRY_PAGE_COMPONENTS,
+    INSTALLED_ENTRY_MANIFESTS
+  );
 
   if (!PageComponent) {
     return null;

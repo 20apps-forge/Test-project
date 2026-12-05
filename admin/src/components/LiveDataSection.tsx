@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConfirmBar } from './ConfirmBar';
 import {
   Badge,
@@ -54,6 +54,7 @@ interface LiveDataSectionProps {
     }
   ) => Promise<boolean>;
   onDeleteTask: (taskId: number) => Promise<void>;
+  onValidationError?: (message: string) => void;
 }
 
 export function LiveDataSection({
@@ -71,6 +72,7 @@ export function LiveDataSection({
   onCreateTask,
   onPatchTask,
   onDeleteTask,
+  onValidationError,
 }: LiveDataSectionProps) {
   const [tab, setTab] = useState<LiveDataTab>('chats');
   const [profileMode, setProfileMode] = useState<'default' | 'auto' | 'builtin'>(
@@ -101,9 +103,12 @@ export function LiveDataSection({
     title: string;
   } | null>(null);
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
+  const [busyChatIds, setBusyChatIds] = useState<Record<number, boolean>>({});
+  const [busyTaskIds, setBusyTaskIds] = useState<Record<number, boolean>>({});
   const [taskDrafts, setTaskDrafts] = useState<
     Record<number, { title: string; priority: 'normal' | 'high'; details: string }>
   >({});
+  const prevSyncNonceRef = useRef(syncNonce);
 
   const profileConfigMode = profileConfig?.mode;
   const profileConfigScope = profileConfig?.scope;
@@ -119,25 +124,93 @@ export function LiveDataSection({
     }
   }, [profileConfigScope]);
 
-  const chatsSyncKey = chats.map((c) => `${c.id}:${c.name}`).join('|');
+  const chatsSyncKey = chats.map((c) => c.id).join('|');
   useEffect(() => {
-    setChatNames({});
-    setPendingDeleteMsg(null);
-  }, [chatsSyncKey, syncNonce]);
+    const validChatIds = new Set(chats.map((c) => c.id));
+    setChatNames((prev) => {
+      let changed = false;
+      const next: Record<number, string> = {};
+      for (const [key, val] of Object.entries(prev)) {
+        const idNum = Number(key);
+        if (validChatIds.has(idNum)) {
+          next[idNum] = val;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [chatsSyncKey, chats]);
 
-  const tasksSyncKey = tasks
-    .map((t) => `${t.id}:${t.title}:${t.priority || 'normal'}:${t.details || ''}:${t.status}`)
-    .join('|');
+  const tasksSyncKey = tasks.map((t) => t.id).join('|');
   useEffect(() => {
-    setTaskDrafts({});
-    setPendingDeleteTask(null);
-  }, [tasksSyncKey, syncNonce]);
+    const validTaskIds = new Set(tasks.map((t) => t.id));
+    setTaskDrafts((prev) => {
+      let changed = false;
+      const next: Record<number, { title: string; priority: 'normal' | 'high'; details: string }> =
+        {};
+      for (const [key, val] of Object.entries(prev)) {
+        const idNum = Number(key);
+        if (validTaskIds.has(idNum)) {
+          next[idNum] = val;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setPendingDeleteTask((prev) => (prev && !validTaskIds.has(prev.taskId) ? null : prev));
+  }, [tasksSyncKey, tasks]);
+
+  useEffect(() => {
+    if (prevSyncNonceRef.current !== syncNonce) {
+      prevSyncNonceRef.current = syncNonce;
+      setChatNames({});
+      setTaskDrafts({});
+      setPendingDeleteMsg(null);
+      setPendingDeleteTask(null);
+    }
+  }, [syncNonce]);
 
   useEffect(() => {
     setPendingDeleteMsg(null);
   }, [selectedChatId]);
 
   const items = threadsByChatId[String(selectedChatId)] || [];
+
+  const runChatRowPatch = async (
+    chatId: number,
+    patch: Parameters<LiveDataSectionProps['onPatchChat']>[1]
+  ): Promise<boolean> => {
+    if (busyChatIds[chatId]) return false;
+    setBusyChatIds((prev) => ({ ...prev, [chatId]: true }));
+    try {
+      return await onPatchChat(chatId, patch);
+    } finally {
+      setBusyChatIds((prev) => {
+        const next = { ...prev };
+        delete next[chatId];
+        return next;
+      });
+    }
+  };
+
+  const runTaskRowPatch = async (
+    taskId: number,
+    patch: Parameters<LiveDataSectionProps['onPatchTask']>[1]
+  ): Promise<boolean> => {
+    if (busyTaskIds[taskId]) return false;
+    setBusyTaskIds((prev) => ({ ...prev, [taskId]: true }));
+    try {
+      return await onPatchTask(taskId, patch);
+    } finally {
+      setBusyTaskIds((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+    }
+  };
 
   const handleProfilesSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -154,6 +227,7 @@ export function LiveDataSection({
             ? parsedSeed
             : undefined,
       });
+      setChatNames({});
     } finally {
       setProfileBusy(false);
     }
@@ -161,7 +235,11 @@ export function LiveDataSection({
 
   const handleSendMsg = async (e: FormEvent) => {
     e.preventDefault();
-    if (msgBusy || !msgText.trim()) return;
+    if (msgBusy) return;
+    if (!msgText.trim()) {
+      onValidationError?.('Enter message text before sending.');
+      return;
+    }
     setMsgBusy(true);
     try {
       const ok = await onSendMessage(selectedChatId, msgText.trim());
@@ -175,7 +253,11 @@ export function LiveDataSection({
 
   const handleAddTask = async (e: FormEvent) => {
     e.preventDefault();
-    if (taskBusy || !taskTitle.trim()) return;
+    if (taskBusy) return;
+    if (!taskTitle.trim()) {
+      onValidationError?.('Enter a task title before adding.');
+      return;
+    }
     setTaskBusy(true);
     try {
       const parsedLinked = taskLinkedChatId ? Number(taskLinkedChatId) : undefined;
@@ -298,6 +380,7 @@ export function LiveDataSection({
                 ) : (
                   chats.map((chat) => {
                     const draftName = chatNames[chat.id] ?? chat.name;
+                    const rowBusy = Boolean(busyChatIds[chat.id]);
                     return (
                       <tr key={chat.id}>
                         <Td className="font-mono text-[var(--ui-text-muted)]">{chat.id}</Td>
@@ -307,6 +390,7 @@ export function LiveDataSection({
                             compact
                             aria-label={`Chat ${chat.id} name`}
                             value={draftName}
+                            disabled={rowBusy}
                             onChange={(e) =>
                               setChatNames((prev) => ({ ...prev, [chat.id]: e.target.value }))
                             }
@@ -320,7 +404,10 @@ export function LiveDataSection({
                           <Button
                             variant={chat.isUnread ? 'primary' : 'secondary'}
                             size="xs"
-                            onClick={() => void onPatchChat(chat.id, { isUnread: !chat.isUnread })}
+                            disabled={rowBusy}
+                            onClick={() =>
+                              void runChatRowPatch(chat.id, { isUnread: !chat.isUnread })
+                            }
                           >
                             {chat.isUnread ? 'Unread' : 'Read'}
                           </Button>
@@ -329,8 +416,9 @@ export function LiveDataSection({
                           <Button
                             variant={chat.hasBlueDot ? 'primary' : 'secondary'}
                             size="xs"
+                            disabled={rowBusy}
                             onClick={() =>
-                              void onPatchChat(chat.id, { hasBlueDot: !chat.hasBlueDot })
+                              void runChatRowPatch(chat.id, { hasBlueDot: !chat.hasBlueDot })
                             }
                           >
                             {chat.hasBlueDot ? 'Blue Dot' : 'None'}
@@ -340,7 +428,8 @@ export function LiveDataSection({
                           <Button
                             variant={chat.isMuted ? 'danger' : 'secondary'}
                             size="xs"
-                            onClick={() => void onPatchChat(chat.id, { isMuted: !chat.isMuted })}
+                            disabled={rowBusy}
+                            onClick={() => void runChatRowPatch(chat.id, { isMuted: !chat.isMuted })}
                           >
                             {chat.isMuted ? 'Muted' : 'Active'}
                           </Button>
@@ -350,8 +439,14 @@ export function LiveDataSection({
                             <Button
                               variant="primary"
                               size="xs"
+                              disabled={rowBusy}
                               onClick={async () => {
-                                const ok = await onPatchChat(chat.id, { name: draftName });
+                                const trimmedName = draftName.trim();
+                                if (!trimmedName) {
+                                  onValidationError?.(`Chat #${chat.id} name cannot be empty.`);
+                                  return;
+                                }
+                                const ok = await runChatRowPatch(chat.id, { name: trimmedName });
                                 if (ok) {
                                   setChatNames((prev) => {
                                     const next = { ...prev };
@@ -361,7 +456,7 @@ export function LiveDataSection({
                                 }
                               }}
                             >
-                              Save
+                              {rowBusy ? 'Saving...' : 'Save'}
                             </Button>
                             <Button
                               variant="secondary"
@@ -592,6 +687,7 @@ export function LiveDataSection({
                         | 'high',
                       details: task.details || '',
                     };
+                    const rowBusy = Boolean(busyTaskIds[task.id]);
                     return (
                       <tr key={task.id}>
                         <Td className="font-mono text-[var(--ui-text-muted)]">{task.id}</Td>
@@ -602,6 +698,7 @@ export function LiveDataSection({
                               compact
                               aria-label={`Task ${task.id} title`}
                               value={draft.title}
+                              disabled={rowBusy}
                               onChange={(e) =>
                                 setTaskDrafts((prev) => ({
                                   ...prev,
@@ -614,6 +711,7 @@ export function LiveDataSection({
                               compact
                               aria-label={`Task ${task.id} details`}
                               value={draft.details}
+                              disabled={rowBusy}
                               placeholder="Details..."
                               onChange={(e) =>
                                 setTaskDrafts((prev) => ({
@@ -634,8 +732,9 @@ export function LiveDataSection({
                             autoWidth
                             aria-label={`Task ${task.id} status`}
                             value={task.status}
+                            disabled={rowBusy}
                             onChange={(e) =>
-                              void onPatchTask(task.id, {
+                              void runTaskRowPatch(task.id, {
                                 status: e.target.value as AdminTask['status'],
                               })
                             }
@@ -651,6 +750,7 @@ export function LiveDataSection({
                             autoWidth
                             aria-label={`Task ${task.id} priority`}
                             value={draft.priority}
+                            disabled={rowBusy}
                             onChange={(e) =>
                               setTaskDrafts((prev) => ({
                                 ...prev,
@@ -671,9 +771,15 @@ export function LiveDataSection({
                             <Button
                               variant="primary"
                               size="xs"
+                              disabled={rowBusy || deletingTaskId !== null}
                               onClick={async () => {
-                                const ok = await onPatchTask(task.id, {
-                                  title: draft.title,
+                                const trimmedTitle = draft.title.trim();
+                                if (!trimmedTitle) {
+                                  onValidationError?.(`Task #${task.id} title cannot be empty.`);
+                                  return;
+                                }
+                                const ok = await runTaskRowPatch(task.id, {
+                                  title: trimmedTitle,
                                   priority: draft.priority,
                                   details: draft.details.trim() ? draft.details.trim() : null,
                                 });
@@ -686,12 +792,12 @@ export function LiveDataSection({
                                 }
                               }}
                             >
-                              Save
+                              {rowBusy ? 'Saving...' : 'Save'}
                             </Button>
                             <Button
                               variant="danger"
                               size="xs"
-                              disabled={deletingTaskId !== null}
+                              disabled={rowBusy || deletingTaskId !== null}
                               aria-label={`Delete task ${task.id}`}
                               onClick={() =>
                                 setPendingDeleteTask({

@@ -48,14 +48,18 @@ export function WhatsAppEntryPage({
   chats,
   activeChat,
   onSelectChat,
-  onOpenWorkspace,
+  onOpenEntryPopup,
 }: EntryPageRendererProps) {
   return (
     <main className="flex-1 flex flex-col bg-white p-4">
       <header className="flex items-center justify-between pb-3 border-b">
         <h1 className="text-lg font-semibold">WhatsApp Inbox</h1>
-        <button type="button" onClick={onOpenWorkspace} className="text-sm text-blue-600">
-          Workspace
+        <button
+          type="button"
+          onClick={() => onOpenEntryPopup('whatsapp-support')}
+          className="text-sm text-blue-600"
+        >
+          Support
         </button>
       </header>
       {/* Render chats & activeChat */}

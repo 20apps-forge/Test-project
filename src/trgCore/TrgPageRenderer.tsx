@@ -1,7 +1,9 @@
+import { ComponentType } from 'react';
+import { INSTALLED_TRG_MANIFESTS } from '../generated/pages.manifest.gen';
 import { TRG_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
 import { AppPagesConfig } from '../App.Config';
+import { PageManifestJson } from '../core/pageManifest';
 import { ChatItem } from '../data/mockChats';
-import { SUPPORT_TRG_PAGE_ID } from '../trgpages';
 import { resolveTargetPage, TrgPageId } from './trgRouting';
 
 export interface TrgPageRendererProps {
@@ -16,6 +18,19 @@ export interface TrgPageRendererProps {
   onBackToEntry: () => void;
 }
 
+export function resolveTrgComponent<TComponent extends ComponentType<any>>(
+  componentPageId: string,
+  components: Record<string, TComponent>,
+  manifests: readonly PageManifestJson[] = INSTALLED_TRG_MANIFESTS
+): TComponent | undefined {
+  const fallbackTrgId = manifests[0]?.pageId;
+  return (
+    components[componentPageId] ??
+    (fallbackTrgId ? components[fallbackTrgId] : undefined) ??
+    Object.values(components)[0]
+  );
+}
+
 /**
  * Dynamic target page renderer switching on each target route's registered
  * `componentPageId` (matching `EntryPageRenderer` symmetry).
@@ -26,10 +41,15 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
     props.fallbackTrgPageId
   );
 
-  const PageComponent =
-    TRG_PAGE_COMPONENTS[trgConfig.componentPageId] ??
-    TRG_PAGE_COMPONENTS[SUPPORT_TRG_PAGE_ID] ??
-    Object.values(TRG_PAGE_COMPONENTS)[0];
+  if (!trgConfig) {
+    return null;
+  }
+
+  const PageComponent = resolveTrgComponent(
+    trgConfig.componentPageId,
+    TRG_PAGE_COMPONENTS,
+    INSTALLED_TRG_MANIFESTS
+  );
 
   if (!PageComponent) {
     return null;

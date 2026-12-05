@@ -233,13 +233,13 @@ export function createPgPoolConnector(
       const bindStatement = (boundParams: Primitive[]) => ({
         bind: (...nextParams: Primitive[]) =>
           bindStatement([...boundParams, ...nextParams]),
-        all: async () => runQuery(rawSql, boundParams, false),
+        all: async () => runQuery(rawSql, boundParams, Boolean(txClient)),
         run: async () => {
           await runQuery(rawSql, boundParams, true);
           return { success: true };
         },
         get: async () => {
-          const rows = await runQuery(rawSql, boundParams, false);
+          const rows = await runQuery(rawSql, boundParams, Boolean(txClient));
           return rows[0];
         },
       });
@@ -262,13 +262,57 @@ export function createPgPoolConnector(
   };
 }
 
+export const DEFAULT_NODE_NEON_TIMEOUT_MS = 10_000;
+
+export interface NodeNeonHttpConnectorOptions {
+  timeoutMs?: number;
+}
+
+async function withNodeNeonTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  operation: string
+): Promise<T> {
+  const effectiveTimeout =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? timeoutMs
+      : DEFAULT_NODE_NEON_TIMEOUT_MS;
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timerId = setTimeout(() => {
+          reject(
+            new Error(
+              `Neon HTTP ${operation} timed out after ${effectiveTimeout}ms`
+            )
+          );
+        }, effectiveTimeout);
+      }),
+    ]);
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
 /**
  * Stateless HTTP `neon(databaseUrl, { fullResults: true })` connector for Node.js.
  */
 export function createNodeNeonHttpConnector(
   databaseUrl: string,
-  customSqlFn?: NodeNeonHttpQueryFn
+  customSqlFn?: NodeNeonHttpQueryFn,
+  options: NodeNeonHttpConnectorOptions = {}
 ): Connector<NodeNeonHttpQueryFn> {
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' &&
+    Number.isFinite(options.timeoutMs) &&
+    options.timeoutMs > 0
+      ? options.timeoutMs
+      : DEFAULT_NODE_NEON_TIMEOUT_MS;
+
   const sqlFn: NodeNeonHttpQueryFn =
     customSqlFn ??
     (neon(databaseUrl.trim(), {
@@ -282,6 +326,16 @@ export function createNodeNeonHttpConnector(
     if (Array.isArray(res)) return res;
     return Array.isArray(res?.rows) ? res.rows : [];
   };
+
+  const runTimedQuery = (
+    sql: string,
+    params: Primitive[] = []
+  ): Promise<{ rows?: unknown[] } | unknown[]> =>
+    withNodeNeonTimeout(
+      Promise.resolve().then(() => sqlFn.query(sql, params)),
+      timeoutMs,
+      'query'
+    );
 
   return {
     name: 'neon-http',
@@ -305,14 +359,25 @@ export function createNodeNeonHttpConnector(
         inTransaction = false;
         pendingTxQueries = [];
         if (queued.length === 0) return { success: true };
-        if (typeof sqlFn.transaction === 'function') {
-          await sqlFn.transaction((txn) =>
-            queued.map((q) => txn.query(q.sql, q.params))
-          );
-        } else {
-          for (const q of queued) {
-            await sqlFn.query(q.sql, q.params);
+        try {
+          if (typeof sqlFn.transaction === 'function') {
+            await withNodeNeonTimeout(
+              Promise.resolve().then(() =>
+                sqlFn.transaction!((txn) =>
+                  queued.map((q) => txn.query(q.sql, q.params))
+                )
+              ),
+              timeoutMs,
+              'transaction'
+            );
+          } else {
+            for (const q of queued) {
+              await runTimedQuery(q.sql, q.params);
+            }
           }
+        } finally {
+          inTransaction = false;
+          pendingTxQueries = [];
         }
         return { success: true };
       }
@@ -326,7 +391,7 @@ export function createNodeNeonHttpConnector(
         pendingTxQueries.push({ sql: normalizedSql, params: [] });
         return { success: true };
       }
-      await sqlFn.query(normalizedSql, []);
+      await runTimedQuery(normalizedSql, []);
       return { success: true };
     },
     prepare(rawSql: string) {
@@ -334,19 +399,18 @@ export function createNodeNeonHttpConnector(
       const bindStatement = (boundParams: Primitive[]) => ({
         bind: (...nextParams: Primitive[]) =>
           bindStatement([...boundParams, ...nextParams]),
-        all: async () =>
-          extractRows(await sqlFn.query(normalizedSql, boundParams)),
+        all: async () => extractRows(await runTimedQuery(normalizedSql, boundParams)),
         run: async () => {
           if (inTransaction) {
             pendingTxQueries.push({ sql: normalizedSql, params: boundParams });
             return { success: true };
           }
-          await sqlFn.query(normalizedSql, boundParams);
+          await runTimedQuery(normalizedSql, boundParams);
           return { success: true };
         },
         get: async () => {
           const rows = extractRows(
-            await sqlFn.query(normalizedSql, boundParams)
+            await runTimedQuery(normalizedSql, boundParams)
           );
           return rows[0];
         },

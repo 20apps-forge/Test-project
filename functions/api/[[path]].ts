@@ -42,6 +42,7 @@ export function createPagesApiHandler(
     storageLabel: engineOptions.persistence ? 'custom' : 'memory',
     trustProxyHeaders: true,
     ...engineOptions,
+    requireAdminAuth: engineOptions.requireAdminAuth ?? true,
   });
   const memoryEnginesBySecurityKey = new Map<string, ApiEngine>();
   const customPersistenceEnginesByBinding = new WeakMap<
@@ -105,9 +106,6 @@ export function createPagesApiHandler(
     const parsedAllowUnauthAdmin = parseOptionalBool(
       env?.ALLOW_UNAUTHENTICATED_ADMIN
     );
-    const isProductionEnv =
-      typeof env?.NODE_ENV === 'string' &&
-      env.NODE_ENV.trim().toLowerCase() === 'production';
     const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
     const hasPersistentBinding = Boolean(
       env?.DB ||
@@ -115,7 +113,11 @@ export function createPagesApiHandler(
           env.DATABASE_URL.trim().length > 0) ||
         env?.APP_STATE_KV
     );
-    const shouldFailClosedAdmin = isProductionEnv || hasPersistentBinding;
+    const resolvedRequireAdminAuth =
+      engineOptions.requireAdminAuth ??
+      (parsedAllowUnauthAdmin === false
+        ? true
+        : parsedRequireAdminAuth ?? parsedAllowUnauthAdmin !== true);
     return {
       ...engineOptions,
       trustProxyHeaders: engineOptions.trustProxyHeaders ?? true,
@@ -126,14 +128,7 @@ export function createPagesApiHandler(
           : undefined),
       requireAuthForReads:
         engineOptions.requireAuthForReads ?? parsedRequireAuthForReads,
-      requireAdminAuth:
-        engineOptions.requireAdminAuth ??
-        parsedRequireAdminAuth ??
-        (parsedAllowUnauthAdmin === false
-          ? true
-          : shouldFailClosedAdmin && parsedAllowUnauthAdmin !== true
-            ? true
-            : undefined),
+      requireAdminAuth: resolvedRequireAdminAuth,
       forceSyncOnRead:
         engineOptions.forceSyncOnRead ??
         parsedForceSyncOnRead ??
@@ -157,7 +152,7 @@ export function createPagesApiHandler(
     const hasCustomEnvSecurity = Boolean(
       resolvedOptions.apiAuthToken ||
         resolvedOptions.requireAuthForReads !== undefined ||
-        resolvedOptions.requireAdminAuth !== undefined ||
+        resolvedOptions.requireAdminAuth === false ||
         resolvedOptions.forceSyncOnRead !== undefined ||
         resolvedOptions.corsOrigin ||
         resolvedOptions.rateLimitMaxMutatingPerMinute

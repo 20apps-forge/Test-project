@@ -72,7 +72,22 @@ test('Cloudflare Pages Function default onRequest handles /api/health, HEAD, OPT
   assert.equal('storageMode' in health, false);
   assert.equal('storageHealthy' in health, false);
 
-  const adminHealthRes = await invokePagesFunction(onRequest, '/api/admin/health');
+  const defaultBlockedAdminRes = await invokePagesFunction(
+    onRequest,
+    '/api/admin/health'
+  );
+  assert.equal(defaultBlockedAdminRes.status, 503);
+  assert.equal(
+    ((await defaultBlockedAdminRes.json()) as { code: string }).code,
+    'ADMIN_AUTH_NOT_CONFIGURED'
+  );
+
+  const adminHealthRes = await invokePagesFunction(
+    onRequest,
+    '/api/admin/health',
+    undefined,
+    { ALLOW_UNAUTHENTICATED_ADMIN: 'true' }
+  );
   assert.equal(adminHealthRes.status, 200);
   const adminHealth = (await adminHealthRes.json()) as {
     ok: boolean;
@@ -99,6 +114,7 @@ test('Cloudflare Pages Function default onRequest handles /api/health, HEAD, OPT
 
 test('Cloudflare Pages Function handles config, chat messages, read/mute, tasks, and profile modes', async () => {
   const handler = createPagesApiHandler({
+    requireAdminAuth: false,
     fetchRandomUsers: async () => {
       throw new Error('Simulated edge fetch error');
     },
@@ -339,7 +355,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
 });
 
 test('Cloudflare Pages Function guards malformed JSON, oversized payloads, invalid IDs, and unknown routes', async () => {
-  const handler = createPagesApiHandler();
+  const handler = createPagesApiHandler({ requireAdminAuth: false });
 
   const badJsonRes = await invokePagesFunction(handler, '/api/admin/config', {
     method: 'PATCH',
@@ -998,6 +1014,7 @@ test('Phase 01 (AUDIT20-02, AUDIT20-03): fail-closed load outage blocks stale ov
   // 1) AUDIT20-02: If persistence.load() fails before a mutating request, engine returns 503 and NEVER calls save()
   let saveCalls = 0;
   const failReadHandler = createPagesApiHandler({
+    requireAdminAuth: false,
     persistence: {
       async load() {
         throw new Error('Transient read outage');
@@ -1147,7 +1164,7 @@ test('Phase 01 (ADMIN-01, ADMIN-02, ADMIN-05): Cloudflare Pages Function enforce
 });
 
 test('Phase 01 (PUBLIC-READONLY-ADMIN-V2): Edge blocks public writes with 403 ADMIN_ONLY, serves ETag/304 on /api/config, and supports config rollback', async () => {
-  const handler = createPagesApiHandler();
+  const handler = createPagesApiHandler({ requireAdminAuth: false });
 
   const pubPatch = await invokePagesFunction(handler, '/api/config', {
     method: 'PATCH',
@@ -1389,3 +1406,140 @@ test('Phase 01 (AUDIT26-01, 03, 04): Edge fails closed on /api/admin/* with pers
     close();
   }
 });
+
+test('Phase 03 (BUG-05, BUG-09, BUG-13): D1 differential pruning avoids full-table deletes, Neon HTTP enforces timeout, KV detects stale revisions, and chat reads emit ETag/304', async () => {
+  const { createKvStateStore, KvRevisionConflictError } = await import(
+    './kvStateStore'
+  );
+  const { d1: baseD1, close } = createMockD1Database();
+  const preparedSqlLog: string[] = [];
+  const loggingD1 = {
+    exec: baseD1.exec.bind(baseD1),
+    batch: baseD1.batch.bind(baseD1),
+    prepare(query: string) {
+      preparedSqlLog.push(query.trim());
+      return baseD1.prepare(query);
+    },
+  } as unknown as D1Database;
+
+  try {
+    const handler = createPagesApiHandler();
+    const d1AdminEnv: CloudflarePagesEnv = {
+      DB: loggingD1,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+    };
+
+    // 1) D1 differential write/prune avoids unconditional DELETE FROM when <= 90 rows exist
+    const taskRes = await invokePagesFunction(
+      handler,
+      '/api/admin/tasks',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Differential D1 Task', linkedChatId: 1 }),
+      },
+      d1AdminEnv
+    );
+    assert.equal(taskRes.status, 201);
+
+    const unconditionalDeletes = preparedSqlLog.filter((sql) =>
+      /^DELETE FROM (page_configs|chats|chat_messages|workspace_tasks)$/i.test(sql)
+    );
+    assert.deepEqual(
+      unconditionalDeletes,
+      [],
+      'D1 batch save must use NOT IN differential pruning instead of unconditional full-table DELETEs'
+    );
+    assert.ok(
+      preparedSqlLog.some((sql) => /DELETE FROM workspace_tasks WHERE id NOT IN/i.test(sql))
+    );
+
+    // 2) Chat read ETag & 304 Not Modified on /api/chats and /api/chats/:id/messages
+    const chats1 = await invokePagesFunction(handler, '/api/chats', undefined, {
+      DB: loggingD1,
+    });
+    assert.equal(chats1.status, 200);
+    const chatsEtag = chats1.headers.get('etag');
+    assert.ok(chatsEtag && chatsEtag.startsWith('"chats-'));
+    assert.equal(
+      chats1.headers.get('cache-control'),
+      'public, max-age=0, must-revalidate'
+    );
+    assert.equal(chats1.headers.get('vary'), 'Origin');
+
+    const chats304 = await invokePagesFunction(
+      handler,
+      '/api/chats',
+      { headers: { 'If-None-Match': chatsEtag } },
+      { DB: loggingD1 }
+    );
+    assert.equal(chats304.status, 304);
+
+    const msgs1 = await invokePagesFunction(
+      handler,
+      '/api/chats/4/messages',
+      undefined,
+      { DB: loggingD1 }
+    );
+    assert.equal(msgs1.status, 200);
+    const msgsEtag = msgs1.headers.get('etag');
+    assert.ok(msgsEtag && msgsEtag.startsWith('"msgs-4-'));
+
+    const msgs304 = await invokePagesFunction(
+      handler,
+      '/api/chats/4/messages',
+      { headers: { 'If-None-Match': msgsEtag } },
+      { DB: loggingD1 }
+    );
+    assert.equal(msgs304.status, 304);
+
+    // 3) KV stale-revision conflict guard blocks concurrent blind overwrite
+    const sharedKv = createMockKvNamespace();
+    const storeA = createKvStateStore(sharedKv);
+    const storeB = createKvStateStore(sharedKv);
+
+    assert.equal(await storeA.load(), null);
+    assert.equal(await storeB.load(), null);
+
+    const dummySnapshot = {
+      appConfig: ((await (await invokePagesFunction(handler, '/api/config')).json()) as {
+        config: Parameters<typeof storeA.save>[0]['appConfig'];
+      }).config,
+      configHistory: [],
+      chats: [],
+      messagesByChatId: {},
+      tasks: [],
+      profileConfig: {
+        mode: 'default' as const,
+        scope: 'direct' as const,
+        sourceUsed: 'baseline-default' as const,
+        seed: 0,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    await storeB.save(dummySnapshot);
+    await assert.rejects(
+      () => storeA.save(dummySnapshot),
+      (err: unknown) => err instanceof KvRevisionConflictError
+    );
+    const reloaded = await storeA.load();
+    assert.ok(reloaded !== null);
+    assert.equal('_kvRev' in (reloaded as Record<string, unknown>), false);
+
+    // 4) Edge Neon HTTP bounded timeout guard rejects hung queries cleanly
+    const hangingNeon = createNeonPersistence(
+      'postgresql://user:pass@ep-timeout.us-east-2.aws.neon.tech/neondb',
+      {
+        query: () => new Promise(() => {}),
+      },
+      { timeoutMs: 25 }
+    );
+    await assert.rejects(
+      () => hangingNeon.load(),
+      /Neon HTTP query timed out after 25ms/
+    );
+  } finally {
+    close();
+  }
+});
+

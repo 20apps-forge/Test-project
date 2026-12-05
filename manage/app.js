@@ -21,6 +21,7 @@ const session = {
 
 let detailPageId = null;
 let detailFlatRows = [];
+let detailMetaDraft = null;
 let deleteTargetId = null;
 
 function normalizeSafeRelativePath(rawPath) {
@@ -396,17 +397,23 @@ function renderChangesList(totalChanges) {
 
 function renderConfigFilesTable() {
   const tracked = [
-    'src/generated/pages.manifest.gen.ts',
-    'src/generated/pages.ui.gen.ts',
-    'src/App.Config.ts',
-    'src/core/db/schema.ts',
+    { file: 'src/generated/pages.manifest.gen.ts', type: 'Auto (Codegen)' },
+    { file: 'src/generated/pages.ui.gen.ts', type: 'Auto (Codegen)' },
+    { file: 'src/App.Config.ts', type: 'Core (Read-only ref)' },
+    { file: 'src/core/db/schema.ts', type: 'Core (Read-only ref)' },
   ];
-  document.getElementById('configTableBody').innerHTML = tracked.map((file) => {
-    const mod = session.modifiedFiles.has(file);
+  document.getElementById('configTableBody').innerHTML = tracked.map((item) => {
+    const mod = session.modifiedFiles.has(item.file);
+    const isGenerated = item.file.includes('/generated/');
+    const statusBadge = mod
+      ? '<span class="badge" style="background:rgba(210,153,34,.15);color:var(--warning)">modified</span>'
+      : isGenerated
+        ? '<span class="badge badge-success">synced</span>'
+        : '<span class="badge">read-only</span>';
     return `<tr>
-      <td><span class="code">${escapeHtml(file)}</span></td>
-      <td>${file.includes('/generated/') ? 'Auto' : 'Core'}</td>
-      <td>${mod ? '<span class="badge" style="background:rgba(210,153,34,.15);color:var(--warning)">modified</span>' : '<span class="badge badge-success">synced</span>'}</td>
+      <td><span class="code">${escapeHtml(item.file)}</span></td>
+      <td>${escapeHtml(item.type)}</td>
+      <td>${statusBadge}</td>
     </tr>`;
   }).join('');
 }
@@ -449,13 +456,40 @@ window.openPageDetail = function (pageId) {
   if (!m) return;
   detailPageId = pageId;
   detailFlatRows = flattenConfig(m.config);
+  detailMetaDraft = { ...m.meta };
   document.getElementById('pageDetailTitle').innerHTML =
     `<span class="code">${escapeHtml(m.pageId)}</span> <span>${escapeHtml(m.meta.title)}</span> <span class="badge badge-${m.group}">${m.group}</span>`;
   renderDetailModalBody(m);
   openModal('pageDetailModal');
 };
 
+window.updateMetaDraftField = function (field, value) {
+  if (!detailMetaDraft || !ALLOWED_MANIFEST_META_KEYS.has(field)) return;
+  detailMetaDraft[field] = String(value ?? '');
+};
+
 function renderDetailModalBody(m) {
+  const metaDraft = detailMetaDraft || m.meta;
+  const metaFields = [
+    { key: 'title', label: 'Meta Title *', val: metaDraft.title ?? '' },
+    { key: 'label', label: 'Meta Label *', val: metaDraft.label ?? '' },
+    { key: 'description', label: 'Meta Description *', val: metaDraft.description ?? '' },
+    { key: 'providerName', label: 'Provider Name', val: metaDraft.providerName ?? '' },
+    { key: 'category', label: 'Category', val: metaDraft.category ?? '' },
+    { key: 'responseEta', label: 'Response ETA', val: metaDraft.responseEta ?? '' },
+  ];
+  const metaFieldsHtml = metaFields.map((f) => `
+    <div class="detail-info-item">
+      <label class="detail-info-label" for="meta-input-${f.key}">${escapeHtml(f.label)}</label>
+      <input
+        id="meta-input-${f.key}"
+        class="form-input"
+        style="padding:5px 8px;font-size:12px"
+        value="${escapeHtml(f.val)}"
+        oninput="updateMetaDraftField('${f.key}', this.value)"
+      />
+    </div>`).join('');
+
   const rowsHtml = detailFlatRows.map((r, idx) => `
     <tr>
       <td><span class="code">${escapeHtml(r.key)}</span></td>
@@ -473,6 +507,7 @@ function renderDetailModalBody(m) {
       <div class="detail-info-item"><div class="detail-info-label">Folder</div><div class="detail-info-value">src/pages/${m.group}/${escapeHtml(m.folderName)}/</div></div>
       <div class="detail-info-item"><div class="detail-info-label">Routes</div><div class="detail-info-value">${escapeHtml(m.routeIds.join(', '))}</div></div>
     </div>
+    <div class="detail-info-grid" style="margin-bottom:14px">${metaFieldsHtml}</div>
     <table class="config-table">
       <thead><tr><th>Config Key</th><th>Value</th><th>Type</th><th style="text-align:right">Action</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
@@ -568,9 +603,35 @@ function applyFlatEdit(idx, raw) {
 window.commitPageDetail = function () {
   const m = session.manifests.find((x) => x.pageId === detailPageId);
   if (!m) return;
-  for (const r of detailFlatRows) {
-    if (!r.locked) setNestedValue(m.config, r.key, r.value);
+  const draftMetaSource = detailMetaDraft || m.meta;
+  const nextMeta = {
+    title: String(draftMetaSource.title ?? '').trim(),
+    label: String(draftMetaSource.label ?? '').trim(),
+    description: String(draftMetaSource.description ?? '').trim(),
+  };
+  for (const optKey of OPTIONAL_MANIFEST_META_STRINGS) {
+    const rawOpt = draftMetaSource[optKey];
+    if (typeof rawOpt === 'string' && rawOpt.trim()) {
+      nextMeta[optKey] = rawOpt.trim();
+    }
   }
+  const nextConfig = JSON.parse(JSON.stringify(m.config));
+  for (const r of detailFlatRows) {
+    if (!r.locked) setNestedValue(nextConfig, r.key, r.value);
+  }
+  const candidateManifest = {
+    ...m,
+    meta: nextMeta,
+    config: nextConfig,
+  };
+  const err = validateManifestObject(candidateManifest);
+  if (err) {
+    showToast('error', `Invalid manifest changes: ${err}`);
+    addLog('error', `Rejected save for ${m.pageId}: ${err}`);
+    return;
+  }
+  m.meta = nextMeta;
+  m.config = nextConfig;
   const manifestPath = `src/pages/${m.group}/${m.folderName}/page.manifest.json`;
   session.files.set(manifestPath, JSON.stringify(m, null, 2) + '\n');
   session.modifiedFiles.add(manifestPath);
@@ -819,8 +880,15 @@ window.loadLiveDevRuntimeStatus = async function () {
     const health = await healthRes.json();
     const { config } = await cfgRes.json();
     if (config && config.pages && session.manifests.length === 0) {
-      addLog('info', `Connected to local dev runtime (${health.runtime}, storage=${health.storageMode})`);
-      document.getElementById('liveRuntimeMeta').textContent = `${health.runtime} · ${health.storageMode}`;
+      const serviceLabel = health.service || 'local-api';
+      const storageLabel = health.storageMode || 'memory';
+      const installedCount = Object.keys(config.pages).length;
+      addLog(
+        'info',
+        `Connected to local dev runtime (${serviceLabel}, storage=${storageLabel}, pages=${installedCount})`
+      );
+      document.getElementById('liveRuntimeMeta').textContent =
+        `${serviceLabel} · ${storageLabel} · ${installedCount} pages`;
     }
   } catch {
     // Standalone offline mode — ignore

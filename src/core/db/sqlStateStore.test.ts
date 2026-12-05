@@ -928,11 +928,15 @@ test('Phase 01 (AUDIT26-02): deleting all messages across all chats persists emp
   }
 });
 
-test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() behind withMutationLock and ensureSchema() migrates cleanly without spurious ALTER TABLE errors', async () => {
-  // 1) AUDIT26-10: Concurrent GET /api/admin/health must wait for active save() via withMutationLock
+test('Phase 02 + Phase 03 (BUG-09, AUDIT26-14): health ping() runs non-blocking during slow save(), pg tx reads use pinned client, Neon HTTP times out cleanly, and ensureSchema() migrates cleanly', async () => {
+  // 1) BUG-09: Concurrent GET /api/admin/health must NOT stall behind an active slow save()
   let inFlightSave = false;
   let pingSawConcurrentSave = false;
   let pingCalls = 0;
+  let markSaveStarted: (() => void) | null = null;
+  const saveStarted = new Promise<void>((resolve) => {
+    markSaveStarted = resolve;
+  });
 
   const lockingPersistence = {
     async load() {
@@ -940,7 +944,8 @@ test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() be
     },
     async save() {
       inFlightSave = true;
-      await new Promise((resolve) => setTimeout(resolve, 35));
+      markSaveStarted?.();
+      await new Promise((resolve) => setTimeout(resolve, 45));
       inFlightSave = false;
     },
     async ping() {
@@ -958,18 +963,20 @@ test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() be
     persistence: lockingPersistence,
   });
 
-  const [saveRes, healthRes, headRes] = await Promise.all([
-    engine.handleRequest(
-      new Request('http://localhost/api/admin/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'Lock Serialization Task' }),
-      })
-    ),
+  const savePromise = engine.handleRequest(
+    new Request('http://localhost/api/admin/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Non-Blocking Health Task' }),
+    })
+  );
+  await saveStarted;
+  const [healthRes, headRes, saveRes] = await Promise.all([
     engine.handleRequest(new Request('http://localhost/api/admin/health')),
     engine.handleRequest(
       new Request('http://localhost/api/admin/health', { method: 'HEAD' })
     ),
+    savePromise,
   ]);
   assert.equal(saveRes.status, 201);
   assert.equal(healthRes.status, 200);
@@ -977,11 +984,61 @@ test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() be
   assert.equal(pingCalls, 2);
   assert.equal(
     pingSawConcurrentSave,
-    false,
-    '/api/admin/health ping() must not overlap with an active save() transaction'
+    true,
+    '/api/admin/health ping() must execute non-blocking even while save() is in flight'
   );
 
-  // 2) AUDIT26-14: Fresh SQLite DB skips ALTER TABLE completely, while legacy DB without details column migrates cleanly
+  // 2) BUG-09: pg pool .all() and .get() inside BEGIN..COMMIT use pinned txClient instead of pool.query()
+  const { createPgPoolConnector, createNodeNeonHttpConnector } = await import(
+    './nodeDbAdapter'
+  );
+  const poolQueries: string[] = [];
+  const clientQueries: string[] = [];
+  let clientReleased = false;
+  const fakePool = {
+    async query(sql: string) {
+      poolQueries.push(sql);
+      return { rows: [{ ok: 'pool' }] };
+    },
+    async connect() {
+      return {
+        async query(sql: string) {
+          clientQueries.push(sql);
+          return { rows: [{ ok: 'tx-client' }] };
+        },
+        release() {
+          clientReleased = true;
+        },
+      };
+    },
+    async end() {},
+  };
+  const pgConnector = createPgPoolConnector({}, fakePool);
+  await pgConnector.exec('BEGIN');
+  const allRows = await pgConnector.prepare('SELECT ok FROM t WHERE id = ?').bind(1).all();
+  const oneRow = await pgConnector.prepare('SELECT ok FROM t WHERE id = ?').bind(1).get();
+  await pgConnector.exec('COMMIT');
+  assert.deepEqual(allRows, [{ ok: 'tx-client' }]);
+  assert.deepEqual(oneRow, { ok: 'tx-client' });
+  assert.equal(poolQueries.length, 0);
+  assert.ok(clientQueries.includes('BEGIN'));
+  assert.ok(clientQueries.includes('COMMIT'));
+  assert.equal(clientReleased, true);
+
+  // 3) BUG-09: Node Neon HTTP connector rejects hung queries after configured timeoutMs
+  const hungNodeNeon = createNodeNeonHttpConnector(
+    'postgresql://user:pass@ep-timeout.us-east-2.aws.neon.tech/neondb',
+    {
+      query: () => new Promise(() => {}),
+    },
+    { timeoutMs: 25 }
+  );
+  await assert.rejects(
+    () => hungNodeNeon.prepare('SELECT 1').all(),
+    /Neon HTTP query timed out after 25ms/
+  );
+
+  // 4) AUDIT26-14: Fresh SQLite DB skips ALTER TABLE completely, while legacy DB without details column migrates cleanly
   const freshDb = createDatabase(nodeSqlite({ name: ':memory:' }));
   const execCalls: string[] = [];
   const origExec = freshDb.exec.bind(freshDb);
@@ -1064,6 +1121,7 @@ test('Phase 02 (AUDIT26-10 & AUDIT26-14): /api/admin/health serializes ping() be
     true
   );
 });
+
 
 
 

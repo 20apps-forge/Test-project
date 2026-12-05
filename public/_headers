@@ -1,5 +1,9 @@
-# For standalone cross-origin Admin V2 Live Preview, replace X-Frame-Options below with:
-#   Content-Security-Policy: frame-ancestors 'self' https://<your-admin-pages-domain>
+# Security headers for Cloudflare Pages static deployment:
+# Default locks framing to same-origin (X-Frame-Options: SAMEORIGIN).
+# When hosting standalone Admin V2 on a separate origin with Live Preview iframe:
+#   1. Remove X-Frame-Options: SAMEORIGIN below
+#   2. Add: Content-Security-Policy: frame-ancestors 'self' https://<your-admin-pages-domain>
+#   3. Configure CORS_ALLOWED_ORIGIN on Pages Functions for API calls.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

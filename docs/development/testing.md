@@ -8,30 +8,31 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 
 | Check | Command | Coverage |
 | :--- | :--- | :--- |
-| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts'` (`98` tests across `16` files; runs `pretest` `npm run pages:sync` first). |
+| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` (`122` tests across `16` files; runs `pretest` `npm run pages:sync` first). |
 | **App TypeScript Lint** | `npm run lint:app` | `tsc --noEmit` against `tsconfig.json` (`exclude: ["dist", "functions", ".wrangler"]`). |
 | **Functions TypeScript Lint** | `npm run lint:functions` | `tsc -p functions/tsconfig.json --noEmit` (`@cloudflare/workers-types`, `strict: true`). |
-| **Combined Lint** | `npm run lint` | Runs `lint:app && lint:functions`. |
+| **Admin TypeScript Lint** | `npm run lint:admin` | `tsc --noEmit` inside `admin/`. |
+| **Combined Lint** | `npm run lint` | Runs `lint:app && lint:functions && lint:admin`. |
 
 ---
 
-## Automated Test Suite Inventory (16 Files, 98 Tests)
+## Automated Test Suite Inventory (16 Files, 122 Tests)
 
 | Test File | Scope Verified |
 | :--- | :--- |
-| `src/App.Config.test.ts` | Schema constants, `resolveGlobalAppConfig`, `validateAppConfigPatch` bounds, nested allowlists, prototype-pollution guards, `autoTrgRouting` & `pages` cascade. |
-| `src/components/pageConfig.test.ts` | Zero-import/zero-JSX pure-JSON compliance, roundtrip parity, `notificationsLabel` accuracy, and `resolve*PageConfig()` fallback across all 5 `page.config.tsx` files. |
-| `src/core/apiClient.test.ts` | Typed HTTP client timeout/auth headers, conditional `Content-Type`, HTTP `status` propagation, and `extractSafeHttpUrl()` parsing. |
+| `src/App.Config.test.ts` | Schema constants, `resolveGlobalAppConfig` (`triggerTargetMap` exact key replacement), `validateAppConfigPatch` bounds, nested allowlists, prototype-pollution guards, `autoTrgRouting` & `pages` cascade. |
+| `src/components/pageConfig.test.ts` | Zero-import/zero-JSX pure-JSON compliance, roundtrip parity, `notificationsLabel` accuracy, and `resolve*PageConfig()` fallback across all per-page `page.config.ts` modules. |
+| `src/core/apiClient.test.ts` | Read-only typed HTTP client timeout guards (`apiTimeoutMs`), HTTP `status` propagation, and `extractSafeHttpUrl()` parsing. |
 | `src/core/pageManifest.test.ts` | Strict `validatePageManifest()` schema rules, `resolveConfigFromShape()`, and `validateConfigPatchAgainstShape()` including array prototype-key & element-type validation. |
-| `src/core/db/sqlStateStore.test.ts` | Edge `0`-`node:` import guard, SQLite/PostgreSQL/D1 persistence (`pages`, chats, messages, empty tasks), parameter-safe D1 batching, nested transaction guard, corrupt JSON recovery, and outage propagation. |
-| `src/core/workspaceStore.test.ts` | Initial state, `30` reducer actions (incl. `MERGE_CHAT_THREAD`, `preserveMobileView`), task submit error helpers, `clampRuntimeDelayMs`, and `formatRuntimeDisplay()` across all storage modes. |
+| `src/core/db/sqlStateStore.test.ts` | Edge `0`-`node:` import guard, SQLite/PostgreSQL/Neon/D1 persistence (`7` tables incl. `config_history`), pinned `pg` `txClient` transaction reads, Neon HTTP timeouts, non-blocking `/api/admin/health` ping, differential D1 pruning, corrupt JSON recovery, and outage propagation. |
+| `src/core/workspaceStore.test.ts` | Initial state, `21` reducer actions (incl. `MERGE_CHAT_THREAD`, `preserveMobileView`), `clampRuntimeDelayMs`, and `formatRuntimeDisplay()` across all storage modes. |
 | `src/data/mockChats.test.ts` | `filterChats` (`All`/`Unread`/`Groups`/`Communities` + `chat.name` search), `getActiveChat` null safety, `getThreadItems`. |
 | `src/data/profileGenerator.test.ts` | Deterministic Mulberry32 output, `randomuser.me` HTTPS/name validation, fallback padding, `all -> direct` baseline restoration. |
 | `src/globalAsset/globalAsset.test.ts` | `GLOBAL_ASSET_REGISTRY`, `logo.webp`, and `girl-01..12.jpg` disk existence, JPEG headers, and unique SHA-256 verification. |
-| `src/runner/entryRouting.test.ts` | `resolveEntryPageId`, `getEntryPageMeta`, and `buildEntryPopupConfig`. |
-| `src/trgCore/trgRouting.test.ts` | `buildTargetRegistry`, `mergeInstalledTargetManifests`, `resolveTargetPage`, `resolveTargetByTrigger`, fallback guards, and uninstalled built-in route exclusion. |
-| `src/components/trgpages/SupportPage/trgPopup.test.ts` | `SUPPORT_TRG_POPUPS` registry and `resolveSupportTrgPopup`. |
-| `src/components/trgpages/windowsLight/windowsLight.test.ts` | `resolveWindowsLightBackground` extension priority and remote fallback. |
-| `server.test.ts` | End-to-end Express HTTP tests, pre-auth brute-force `429`, fail-closed `503` mutation guard, missing `Content-Type` `415`, same-origin auth CORS, `linkedChatId` validation, `Permissions-Policy`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
-| `functions/api/cloudflareApi.test.ts` | Direct Cloudflare Pages Function `onRequest` tests, `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, strict 100-param D1 batch ceiling (`105+` msgs/tasks), Neon HTTP, and KV/D1 outage `503` handling. |
-| `scripts/manageApp.test.ts` | Isolated `node:vm` sandbox tests for dev-only `manage/{app,zip}.js`: manifest schema parity, path traversal guard, core `workspace-control` delete guard, array prototype-key rejection, deferred ZIP Blob revoke, CRC-32/bounds/ZIP-bomb caps, and `manage/` export exclusion. |
+| `src/runner/entryRouting.test.ts` | `resolveEntryPageId`, `getEntryPageMeta`, `resolveEntryComponent` modular removal fallback, `App.tsx` shared `MainLayout` decoupling, and dynamic `EntryPopup` copy (`buildEntryPopupConfig`). |
+| `src/trgCore/trgRouting.test.ts` | `buildTargetRegistry`, `mergeInstalledTargetManifests`, `resolveTargetPage`, `resolveTargetByTrigger`, `resolveTrgComponent` modular removal fallback, and uninstalled built-in route exclusion. |
+| `src/components/trgpages/windowsLight/windowsLight.test.ts` | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |
+| `server.test.ts` | End-to-end Express HTTP tests, `ETag`/`304` on `/api/config`, `/api/chats`, and `/api/chats/:id/messages`, `ReadableStream` >100 KB early abort, pre-auth brute-force `429`, fail-closed `503` mutation guard, `403 ADMIN_ONLY` public write locks, `ENABLE_ADMIN_STATIC=true`, `Permissions-Policy`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
+| `functions/api/cloudflareApi.test.ts` | Direct Cloudflare Pages Function `onRequest` tests, default fail-closed `/api/admin/*` (`503 ADMIN_AUTH_NOT_CONFIGURED`), `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, differential D1 batching (`105+` msgs/tasks), Neon HTTP timeout, `KvRevisionConflictError`, and `ETag`/`304` cache headers. |
+| `scripts/manageApp.test.ts` | Isolated `node:vm` sandbox tests for dev-only `manage/{app,zip}.js`: manifest schema parity, path traversal guard, `meta` editor + validation, read-only status badges, `loadLiveDevRuntimeStatus()` health parity, array prototype-key rejection, deferred ZIP Blob revoke, CRC-32/bounds/ZIP-bomb caps, and `manage/` + `admin/{node_modules,dist}` export exclusion. |
+| `scripts/adminApp.test.ts` | Admin Control Center V2 source contract tests: React `ErrorBoundary`, Drawer accessibility/ARIA guards (`SBA-01`..`SBA-05`), flat `--radius: 0rem` tokens, stable `ConfigSection` key rows, `LiveDataSection` concurrency/validation guards, and isolated `admin/package.json` + Vite vendor chunking. |

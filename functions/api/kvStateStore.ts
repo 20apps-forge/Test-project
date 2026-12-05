@@ -19,15 +19,55 @@ export function isKvNamespaceLike(value: unknown): value is KvNamespaceLike {
   );
 }
 
+export class KvRevisionConflictError extends Error {
+  readonly code = 'KV_REVISION_CONFLICT';
+  constructor(expectedRev: number, currentRev: number) {
+    super(
+      `KV state revision conflict (expected ${expectedRev}, found ${currentRev})`
+    );
+    this.name = 'KvRevisionConflictError';
+  }
+}
+
+interface KvStoredEnvelope extends Partial<ApiEngineStateSnapshot> {
+  _kvRev?: number;
+  _kvUpdatedAt?: string;
+}
+
+function parseKvEnvelope(raw: unknown): KvStoredEnvelope | null {
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as KvStoredEnvelope)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+    return raw as KvStoredEnvelope;
+  }
+  return null;
+}
+
+function readRev(envelope: KvStoredEnvelope | null): number {
+  const rev = envelope?._kvRev;
+  return typeof rev === 'number' && Number.isInteger(rev) && rev >= 0 ? rev : 0;
+}
+
 /**
  * Optional Cloudflare Workers KV state adapter so mutations (`/api/config`,
  * messages, tasks, profiles) persist across edge isolates when `APP_STATE_KV`
  * is bound in `wrangler.toml` / Cloudflare Pages dashboard.
+ * Attaches monotonic `_kvRev` revision metadata and blocks stale concurrent overwrites.
  */
 export function createKvStateStore(
   kv: KvNamespaceLike,
   key: string = CLOUDFLARE_KV_STATE_KEY
 ): ApiStatePersistence {
+  let expectedRev = 0;
+
   return {
     async ping(): Promise<boolean> {
       try {
@@ -40,24 +80,32 @@ export function createKvStateStore(
 
     async load(): Promise<Partial<ApiEngineStateSnapshot> | null> {
       const raw = await kv.get(key, 'json');
-      if (typeof raw === 'string') {
-        try {
-          const parsed: unknown = JSON.parse(raw);
-          return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-            ? (parsed as Partial<ApiEngineStateSnapshot>)
-            : null;
-        } catch {
-          return null;
-        }
+      const envelope = parseKvEnvelope(raw);
+      if (!envelope) {
+        expectedRev = 0;
+        return null;
       }
-      if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
-        return raw as Partial<ApiEngineStateSnapshot>;
-      }
-      return null;
+      expectedRev = readRev(envelope);
+      const { _kvRev: _ignoredRev, _kvUpdatedAt: _ignoredUpdated, ...cleanSnapshot } =
+        envelope;
+      return cleanSnapshot;
     },
 
     async save(snapshot: ApiEngineStateSnapshot): Promise<void> {
-      await kv.put(key, JSON.stringify(snapshot));
+      const currentEnvelope = parseKvEnvelope(await kv.get(key, 'json'));
+      const remoteRev = readRev(currentEnvelope);
+      if (remoteRev > expectedRev) {
+        throw new KvRevisionConflictError(expectedRev, remoteRev);
+      }
+      const nextRev = Math.max(expectedRev, remoteRev) + 1;
+      const nextEnvelope: KvStoredEnvelope = {
+        ...snapshot,
+        _kvRev: nextRev,
+        _kvUpdatedAt: new Date().toISOString(),
+      };
+      await kv.put(key, JSON.stringify(nextEnvelope));
+      expectedRev = nextRev;
     },
   };
 }
+

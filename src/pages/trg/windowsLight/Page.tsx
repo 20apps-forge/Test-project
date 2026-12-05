@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { TRG_PAGE_IDS } from '../../../App.Config';
+import { TRG_PAGE_LIST, type TrgPageId } from '../../../trgCore/trgRouting';
 import {
   BottomBarNoticeModel,
   FloatingCardNoticeModel,
@@ -17,6 +18,7 @@ export const WINDOWS_LIGHT_TRG_PAGE_ID = TRG_PAGE_IDS.windowsLight;
 
 export interface WindowsLightPageProps {
   onBackToEntry: () => void;
+  onSelectTrgPage?: (id: TrgPageId) => void;
   pageConfig?: WindowsLightPageConfig;
 }
 
@@ -30,12 +32,21 @@ const LOCAL_BG_MODULES: Record<string, string> =
 
 export function WindowsLightPage({
   onBackToEntry,
+  onSelectTrgPage,
   pageConfig = WINDOWS_LIGHT_PAGE_CONFIG,
 }: WindowsLightPageProps) {
   const [isTopBannerOpen, setIsTopBannerOpen] = useState(true);
   const [isMainDialogOpen, setIsMainDialogOpen] = useState(true);
   const [isFloatingNoticeOpen, setIsFloatingNoticeOpen] = useState(true);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  const secondaryTarget = useMemo(
+    () =>
+      TRG_PAGE_LIST.find(
+        (target) => target.componentPageId !== WINDOWS_LIGHT_TRG_PAGE_ID
+      ),
+    []
+  );
 
   const resolvedBg = useMemo(
     () => resolveWindowsLightBackground(LOCAL_BG_MODULES),
@@ -125,6 +136,14 @@ export function WindowsLightPage({
       <BottomBarNoticeModel
         isOpen={true}
         config={pageConfig.bottomBarNotice}
+        secondaryTargetLabel={
+          onSelectTrgPage && secondaryTarget ? secondaryTarget.category : undefined
+        }
+        onSelectSecondaryTarget={
+          onSelectTrgPage && secondaryTarget
+            ? () => onSelectTrgPage(secondaryTarget.id)
+            : undefined
+        }
         onBackToEntry={onBackToEntry}
       />
     </main>

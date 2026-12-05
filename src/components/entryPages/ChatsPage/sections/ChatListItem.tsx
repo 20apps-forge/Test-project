@@ -22,7 +22,7 @@ export function ChatListItem({ chat, isSelected, onSelect }: ChatListItemProps) 
         fallbackSrc={chat.fallbackAvatar}
         alt={chat.name}
         size="md"
-        isOnline={chat.isUnread}
+        isOnline={chat.isActive}
       />
       <div className="flex-1 min-w-0">
         <h3

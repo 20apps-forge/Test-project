@@ -11,7 +11,8 @@ import {
   resolveGlobalAppConfig,
   TrgRouteId,
 } from './App.Config';
-import { MainLayout, TopNav } from './components/entryPages/ChatsPage/layout';
+import { TopNav } from './components/entryPages/ChatsPage/layout';
+import { MainLayout } from './components/shared';
 import {
   fetchAppConfig,
   fetchChatMessages,
@@ -31,11 +32,16 @@ import {
 import {
   applyProfilesToChats,
   generateUsaGirlIdentities,
+  mergeIdentitiesWithBuiltinFallback,
   normalizeSeed,
+  parseRandomUserResults,
+  ProfileConfig,
   ProfileMode,
   ProfileScope,
+  shouldTransformChat,
 } from './data/profileGenerator';
 import {
+  ENTRY_PAGE_REGISTRY,
   EntryPageRenderer,
   EntryPopup,
   getEntryPageMeta,
@@ -50,6 +56,30 @@ function createRandomSeed(previousSeed?: number): number {
     return normalizeSeed(candidate + 1);
   }
   return candidate;
+}
+
+async function fetchRandomUserProfilesClient(
+  count: number,
+  timeoutMs: number
+): Promise<unknown> {
+  const safeCount = Math.max(1, Math.min(Math.trunc(count), 25));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(
+      `https://randomuser.me/api/?results=${safeCount}&gender=female&nat=us&inc=name,picture`,
+      {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`randomuser.me responded with HTTP ${response.status}`);
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 interface UrlRoutingOverrides {
@@ -161,6 +191,8 @@ export default function App() {
   const hasAutoRoutedRef = useRef(false);
   const chatsRef = useRef(state.chats);
   chatsRef.current = state.chats;
+  const appConfigRef = useRef(appConfig);
+  appConfigRef.current = appConfig;
 
   const refreshFromApi = useCallback(async (isInitialBoot = false) => {
     const reqId = ++hydrateReqIdRef.current;
@@ -172,15 +204,25 @@ export default function App() {
       ]);
       if (reqId !== hydrateReqIdRef.current) return;
 
-      const firstHydrationError = !configRes.ok
-        ? configRes.status === 401
-          ? 'Public read access requires API authorization token.'
-          : configRes.error
-        : !chatsRes.ok
-          ? chatsRes.status === 401
+      const hydrationErrors: string[] = [];
+      if (!configRes.ok) {
+        hydrationErrors.push(
+          configRes.status === 401
             ? 'Public read access requires API authorization token.'
-            : chatsRes.error
-          : null;
+            : configRes.error
+        );
+      }
+      if (!chatsRes.ok) {
+        const chatsError =
+          chatsRes.status === 401
+            ? 'Public read access requires API authorization token.'
+            : chatsRes.error;
+        if (!hydrationErrors.includes(chatsError)) {
+          hydrationErrors.push(chatsError);
+        }
+      }
+      const firstHydrationError =
+        hydrationErrors.length > 0 ? hydrationErrors.join(' | ') : null;
       dispatch({ type: 'SET_ERROR_BANNER', message: firstHydrationError });
 
       const hydratedConfig = configRes.ok
@@ -196,32 +238,39 @@ export default function App() {
 
       if (configRes.ok) {
         setAppConfig(hydratedConfig);
-        if (isInitialBoot) {
-          const urlOverrides = hydratedConfig.routing.allowUrlOverride
-            ? initialUrlOverridesRef.current
-            : {};
-          if (!urlOverrides.entry) {
-            dispatch({
-              type: 'SET_ENTRY_PAGE',
-              entryPageId: hydratedConfig.routing.activeEntryPageId,
-            });
-          }
-          if (!urlOverrides.trg) {
-            dispatch({
-              type: 'SET_TRG_PAGE',
-              trgPageId: hydratedConfig.routing.activeTrgPageId,
-            });
-          }
-          if (
-            !urlOverrides.chat &&
-            hydratedChats.some((c) => c.id === hydratedConfig.site.defaultChatId)
-          ) {
-            dispatch({
-              type: 'SELECT_CHAT',
-              chatId: hydratedConfig.site.defaultChatId,
-              preserveMobileView: true,
-            });
-          }
+      }
+
+      if (isInitialBoot) {
+        const urlOverrides = hydratedConfig.routing.allowUrlOverride
+          ? readUrlRoutingOverrides(true, hydratedChats)
+          : {};
+        if (configRes.ok || urlOverrides.entry) {
+          dispatch({
+            type: 'SET_ENTRY_PAGE',
+            entryPageId:
+              urlOverrides.entry ?? hydratedConfig.routing.activeEntryPageId,
+          });
+        }
+        if (configRes.ok || urlOverrides.trg) {
+          dispatch({
+            type: 'SET_TRG_PAGE',
+            trgPageId: urlOverrides.trg ?? hydratedConfig.routing.activeTrgPageId,
+          });
+        }
+        const resolvedChatId =
+          urlOverrides.chat ??
+          (configRes.ok &&
+          hydratedChats.some((c) => c.id === hydratedConfig.site.defaultChatId)
+            ? hydratedConfig.site.defaultChatId
+            : undefined);
+        if (resolvedChatId !== undefined) {
+          dispatch({
+            type: 'SELECT_CHAT',
+            chatId: resolvedChatId,
+            preserveMobileView: true,
+          });
+        }
+        if (configRes.ok || urlOverrides.view) {
           dispatch({
             type: 'SET_VIEW',
             view: urlOverrides.view ?? hydratedConfig.routing.defaultView,
@@ -229,15 +278,10 @@ export default function App() {
         }
       }
 
-      const serverIsBaseline =
-        !chatsRes.ok ||
-        !chatsRes.data.profileConfig ||
-        chatsRes.data.profileConfig.sourceUsed === 'baseline-default';
       const shouldRandomizeOnBoot =
         isInitialBoot &&
         hydratedConfig.profiles.randomizeOnReload &&
-        hydratedConfig.profiles.defaultMode !== 'default' &&
-        serverIsBaseline;
+        hydratedConfig.profiles.defaultMode !== 'default';
 
       if (chatsRes.ok) {
         dispatch({
@@ -248,11 +292,43 @@ export default function App() {
 
       if (shouldRandomizeOnBoot) {
         const seed = createRandomSeed();
-        const identities = generateUsaGirlIdentities(hydratedChats.length, seed);
+        const scope = hydratedConfig.profiles.defaultScope as ProfileScope;
+        const neededCount = hydratedChats.filter((chat) =>
+          shouldTransformChat(chat, scope)
+        ).length;
+        let identities = null;
+        let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-local';
+
+        if (hydratedConfig.profiles.defaultMode === 'auto') {
+          sourceUsed = 'builtin-fallback';
+          try {
+            const payload = await fetchRandomUserProfilesClient(
+              neededCount,
+              hydratedConfig.profiles.apiTimeoutMs
+            );
+            if (reqId !== hydrateReqIdRef.current) return;
+            const parsed = parseRandomUserResults(payload, undefined, seed);
+            if (parsed.length > 0) {
+              identities = mergeIdentitiesWithBuiltinFallback(
+                parsed,
+                neededCount,
+                seed
+              );
+              sourceUsed = 'randomuser-api';
+            }
+          } catch {
+            if (reqId !== hydrateReqIdRef.current) return;
+          }
+        }
+
+        if (!identities) {
+          identities = generateUsaGirlIdentities(neededCount, seed);
+        }
+
         const randomizedChats = applyProfilesToChats(
           hydratedChats,
           identities,
-          hydratedConfig.profiles.defaultScope,
+          scope,
           CHAT_LIST
         );
         dispatch({ type: 'SET_CHATS', chats: randomizedChats });
@@ -260,8 +336,8 @@ export default function App() {
           type: 'SET_PROFILE_CONFIG',
           profileConfig: {
             mode: hydratedConfig.profiles.defaultMode as ProfileMode,
-            scope: hydratedConfig.profiles.defaultScope as ProfileScope,
-            sourceUsed: 'builtin-local',
+            scope,
+            sourceUsed,
             seed,
             updatedAt: new Date().toISOString(),
           },
@@ -309,7 +385,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Synchronize activeView, activeEntryPageId, activeTrgPageId, and activeChatId with browser URL history
+  // Synchronize non-default route state with browser URL history (clean '/' when matching server defaults)
   useEffect(() => {
     if (
       !hasHydratedConfig ||
@@ -321,12 +397,33 @@ export default function App() {
     }
 
     const params = new URLSearchParams(window.location.search);
-    params.set('view', state.activeView);
-    params.set('entry', state.activeEntryPageId);
-    params.set('trg', state.activeTrgPageId);
-    params.set('chat', String(state.activeChatId));
 
-    const nextSearch = `?${params.toString()}`;
+    if (state.activeView !== appConfig.routing.defaultView) {
+      params.set('view', state.activeView);
+    } else {
+      params.delete('view');
+    }
+
+    if (state.activeEntryPageId !== appConfig.routing.activeEntryPageId) {
+      params.set('entry', state.activeEntryPageId);
+    } else {
+      params.delete('entry');
+    }
+
+    if (state.activeTrgPageId !== appConfig.routing.activeTrgPageId) {
+      params.set('trg', state.activeTrgPageId);
+    } else {
+      params.delete('trg');
+    }
+
+    if (state.activeChatId !== appConfig.site.defaultChatId) {
+      params.set('chat', String(state.activeChatId));
+    } else {
+      params.delete('chat');
+    }
+
+    const serialized = params.toString();
+    const nextSearch = serialized ? `?${serialized}` : '';
     if (window.location.search !== nextSearch) {
       const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
       window.history.replaceState(null, '', nextUrl);
@@ -334,6 +431,10 @@ export default function App() {
   }, [
     hasHydratedConfig,
     appConfig.routing.allowUrlOverride,
+    appConfig.routing.defaultView,
+    appConfig.routing.activeEntryPageId,
+    appConfig.routing.activeTrgPageId,
+    appConfig.site.defaultChatId,
     state.activeView,
     state.activeEntryPageId,
     state.activeTrgPageId,
@@ -346,23 +447,28 @@ export default function App() {
     }
 
     const handlePopState = () => {
+      const cfg = appConfigRef.current;
       const overrides = readUrlRoutingOverrides(true, chatsRef.current);
-      if (overrides.entry) {
-        dispatch({ type: 'SET_ENTRY_PAGE', entryPageId: overrides.entry });
-      }
-      if (overrides.trg) {
-        dispatch({ type: 'SET_TRG_PAGE', trgPageId: overrides.trg });
-      }
-      if (overrides.chat) {
+      dispatch({
+        type: 'SET_ENTRY_PAGE',
+        entryPageId: overrides.entry ?? cfg.routing.activeEntryPageId,
+      });
+      dispatch({
+        type: 'SET_TRG_PAGE',
+        trgPageId: overrides.trg ?? cfg.routing.activeTrgPageId,
+      });
+      const nextChatId = overrides.chat ?? cfg.site.defaultChatId;
+      if (chatsRef.current.some((c) => c.id === nextChatId)) {
         dispatch({
           type: 'SELECT_CHAT',
-          chatId: overrides.chat,
+          chatId: nextChatId,
           preserveMobileView: true,
         });
       }
-      if (overrides.view) {
-        dispatch({ type: 'SET_VIEW', view: overrides.view });
-      }
+      dispatch({
+        type: 'SET_VIEW',
+        view: overrides.view ?? cfg.routing.defaultView,
+      });
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -438,7 +544,11 @@ export default function App() {
 
   const showChatsTopNav =
     state.activeView === 'chats' &&
-    state.activeEntryPageId === ENTRY_PAGE_IDS.chats;
+    state.activeEntryPageId === ENTRY_PAGE_IDS.chats &&
+    Object.prototype.hasOwnProperty.call(
+      ENTRY_PAGE_REGISTRY,
+      ENTRY_PAGE_IDS.chats
+    );
 
   return (
     <MainLayout
@@ -554,7 +664,7 @@ export default function App() {
             hasAutoRoutedRef.current = true;
             dispatch({
               type: 'SET_TRG_PAGE',
-              trgPageId: appConfig.routing.activeTrgPageId,
+              trgPageId: resolveTargetByTrigger('manual', appConfig.routing),
             });
             dispatch({ type: 'SET_VIEW', view: 'support' });
           }}

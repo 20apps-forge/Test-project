@@ -1,7 +1,7 @@
 # AI Agent Guide — `manage/` & Page Package System
 
 > **Audience:** AI Coding Agents & Automated Tools
-> **Purpose:** Zero-ambiguity rules to create, validate, and register bug-free `entry` and `trg` pages in `ha4k/Test-project`.
+> **Purpose:** Zero-ambiguity rules to create, validate, and register bug-free `entry` and `trg` pages in `messenger-clone`.
 
 ---
 

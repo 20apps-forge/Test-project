@@ -827,6 +827,82 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.equal(exportedNames.some((p) => p.startsWith('admin/node_modules/')), false);
     assert.equal(exportedNames.some((p) => p.startsWith('admin/dist/')), false);
   });
+
+  it('supports editing manifest meta fields with schema validation, marks core files read-only, and renders health parity (Phase 04 BUG-12)', async () => {
+    const sb = createManageSandbox();
+    const m = buildValidManifest({
+      pageId: 'meta-edit-page',
+      folderName: 'MetaEditPage',
+      routeIds: ['meta-edit-route'],
+    });
+    sb.ctx.__m = m;
+    sb.run(`
+      session.files.set('src/pages/entry/MetaEditPage/page.manifest.json', JSON.stringify(__m));
+      session.files.set('src/pages/entry/MetaEditPage/Page.tsx', 'export default function MetaEdit() { return null; }');
+      parseManifestsFromSessionFiles();
+      renderAll();
+    `);
+
+    // 1. Core reference files display accurate read-only badges instead of misleading synced badges
+    const cfgHtml = sb.elements.get('configTableBody')?.innerHTML ?? '';
+    assert.match(cfgHtml, /src\/App\.Config\.ts/);
+    assert.match(cfgHtml, /Core \(Read-only ref\)/);
+    assert.match(cfgHtml, />read-only<\/span>/);
+
+    // 2. Opening Page Detail allows updating meta fields and rejects invalid blank meta.title
+    sb.run(`
+      window.openPageDetail('meta-edit-page');
+      window.updateMetaDraftField('title', '   ');
+    `);
+    sb.toasts.length = 0;
+    sb.run('window.commitPageDetail()');
+    assert.equal(sb.toasts.some((t) => t.type === 'error' && t.html.includes('meta.title')), true);
+    assert.equal(sb.elements.get('pageDetailModal')?.classList.contains('active'), true);
+    assert.equal(sb.run<string>('session.manifests[0].meta.title'), 'Sample Entry');
+
+    // 3. Valid meta edit saves into manifest, session.files, and regenerated codegen
+    sb.toasts.length = 0;
+    sb.run(`
+      window.updateMetaDraftField('title', 'Updated Title');
+      window.updateMetaDraftField('category', 'Updated Category');
+      window.commitPageDetail();
+    `);
+    assert.equal(sb.toasts.some((t) => t.type === 'success'), true);
+    assert.equal(sb.run<string>('session.manifests[0].meta.title'), 'Updated Title');
+    assert.equal(sb.run<string>('session.manifests[0].meta.category'), 'Updated Category');
+    assert.match(
+      sb.run<string>("session.generatedMeta ?? session.files.get('src/generated/pages.manifest.gen.ts')"),
+      /Updated Title/,
+    );
+
+    // 4. loadLiveDevRuntimeStatus handles health payload without undefined runtime field
+    const sbLive = createManageSandbox();
+    sbLive.ctx.fetch = async (url: string) => {
+      if (url === '/api/health') {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            service: 'messenger-clone-api',
+            storageMode: 'sqlite',
+            storageHealthy: true,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          config: { pages: { a: {}, b: {} } },
+        }),
+      };
+    };
+    const loadLive = sbLive.ctx.loadLiveDevRuntimeStatus as () => Promise<void>;
+    await loadLive();
+    const badge = sbLive.elements.get('liveRuntimeMeta')?.textContent ?? '';
+    assert.equal(badge.includes('undefined'), false);
+    assert.match(badge, /messenger-clone-api · sqlite · 2 pages/);
+  });
 });
+
 
 

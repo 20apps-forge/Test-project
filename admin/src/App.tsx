@@ -187,8 +187,18 @@ export default function App() {
     setThreadsByChatId(snap.threadsByChatId);
     setProfileConfig(snap.profileConfig);
     setTasks(snap.tasks);
-    if (snap.chats.length > 0 && !snap.chats.some((c) => c.id === selectedChatId)) {
-      setSelectedChatId(snap.chats[0].id);
+    const preferredId = snap.config?.site?.defaultChatId;
+    const hasPreferred =
+      typeof preferredId === 'number' && snap.chats.some((c) => c.id === preferredId);
+    const hasCurrent = snap.chats.some((c) => c.id === selectedChatId);
+    if (!connected) {
+      if (hasPreferred) {
+        setSelectedChatId(preferredId);
+      } else if (snap.chats.length > 0 && !hasCurrent) {
+        setSelectedChatId(snap.chats[0].id);
+      }
+    } else if (snap.chats.length > 0 && !hasCurrent) {
+      setSelectedChatId(hasPreferred ? preferredId : snap.chats[0].id);
     }
     setActiveSection((prev) => {
       if (!prev.startsWith('page:')) return prev;
@@ -270,7 +280,7 @@ export default function App() {
     if (invalidJsonPaths.length > 0) {
       setAlert({
         type: 'error',
-        message: `Fix invalid JSON in ${invalidJsonPaths.join(', ')} before saving.`,
+        message: `Fix invalid configuration value(s) in ${invalidJsonPaths.join(', ')} before saving.`,
       });
       return;
     }
@@ -447,7 +457,7 @@ export default function App() {
                     disabled={saving || invalidJsonPaths.length > 0}
                     title={
                       invalidJsonPaths.length > 0
-                        ? `Fix invalid JSON in: ${invalidJsonPaths.join(', ')}`
+                        ? `Fix invalid input in: ${invalidJsonPaths.join(', ')}`
                         : undefined
                     }
                     onClick={() => {
@@ -534,6 +544,7 @@ export default function App() {
                 selectedChatId={selectedChatId}
                 syncNonce={syncNonce}
                 onSelectChatId={setSelectedChatId}
+                onValidationError={(msg) => setAlert({ type: 'error', message: msg })}
                 onApplyProfiles={async (payload) => {
                   try {
                     const res = await applyAdminChatProfiles(apiBaseUrl, authToken, payload);

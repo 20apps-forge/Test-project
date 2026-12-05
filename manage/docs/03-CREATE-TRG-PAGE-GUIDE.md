@@ -41,31 +41,29 @@ Follow every step below in order to create a bug-free `trg` (target) page.
 - Accept `TrgPageCommonProps` ([`trg-page.props.schema.md`](../schema/trg-page.props.schema.md)).
 - **CRITICAL:** Include **export default** so `scripts/sync-pages.ts` can import it cleanly:
 ```tsx
-import { TrgPageId } from '../../../trgCore/trgRouting';
-
-export interface BillingHelpPageProps {
-  activeTrgPageId: TrgPageId;
-  entryProviderLabel: string;
-  onBackToEntry: () => void;
-  onOpenWorkspace: () => void;
-}
+import { TrgPageCommonProps } from '../../../trgCore/TrgPageRenderer';
 
 export function BillingHelpPage({
+  activeTrgPageId,
   entryProviderLabel,
   onBackToEntry,
-  onOpenWorkspace,
-}: BillingHelpPageProps) {
+  onSelectTrgPage,
+}: TrgPageCommonProps) {
   return (
     <main className="flex-1 overflow-y-auto bg-fb-bg p-6">
       <div className="max-w-3xl mx-auto bg-white rounded-xl p-6 shadow-sm">
-        <h1 className="text-xl font-bold">Billing & Refund Center</h1>
+        <h1 className="text-xl font-bold">Billing & Refund Center ({activeTrgPageId})</h1>
         <p className="text-sm text-gray-600 mt-1">From: {entryProviderLabel}</p>
         <div className="mt-4 flex gap-3">
           <button type="button" onClick={onBackToEntry} className="px-3 py-1.5 rounded border">
             Back
           </button>
-          <button type="button" onClick={onOpenWorkspace} className="px-3 py-1.5 rounded bg-blue-600 text-white">
-            Workspace
+          <button
+            type="button"
+            onClick={() => onSelectTrgPage('support-help')}
+            className="px-3 py-1.5 rounded bg-blue-600 text-white"
+          >
+            Help Center
           </button>
         </div>
       </div>

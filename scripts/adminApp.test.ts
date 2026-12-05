@@ -290,3 +290,55 @@ test('ADMIN-V2-SIDEBAR-UI-UPDATE Phases 01-02 (SBA-01..05): w-64 readability, fl
   assert.ok(appTsx.includes('mobileOpen={mobileNavOpen}'));
 });
 
+test('PRODUCTION-HARDENING-029 Phase 02 (BUG-02, BUG-07, BUG-08, BUG-10, BUG-13): ConfigSection focus/numeric guards, LiveData concurrency/validation, Admin ErrorBoundary/chunking/branding, and defaultChatId init', () => {
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package.json'), 'utf8'));
+  const lockJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package-lock.json'), 'utf8'));
+  const wranglerToml = fs.readFileSync(path.join(ADMIN_DIR, 'wrangler.toml'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
+  const adminVite = fs.readFileSync(path.join(ADMIN_DIR, 'vite.config.ts'), 'utf8');
+  const mainTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'main.tsx'), 'utf8');
+  const errorBoundaryPath = path.join(ADMIN_DIR, 'src', 'components', 'ErrorBoundary.tsx');
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+
+  // BUG-02 & BUG-08: stable row IDs across edits, non-blocking draft row, numeric empty/invalid guard
+  assert.ok(configSectionTsx.includes('lastCommittedSerializedRef'));
+  assert.ok(configSectionTsx.includes('isDraft?: boolean'));
+  assert.ok(configSectionTsx.includes('if (row.isDraft && !trimmedKey)'));
+  assert.ok(configSectionTsx.includes('numErr'));
+  assert.ok(configSectionTsx.includes("raw.trim() === '' || !Number.isFinite(Number(raw))"));
+
+  // BUG-07: selective taskDrafts preservation, per-row busy locks, empty validation feedback
+  assert.ok(liveDataTsx.includes('busyChatIds'));
+  assert.ok(liveDataTsx.includes('busyTaskIds'));
+  assert.ok(liveDataTsx.includes('runChatRowPatch'));
+  assert.ok(liveDataTsx.includes('runTaskRowPatch'));
+  assert.ok(liveDataTsx.includes('onValidationError'));
+  assert.ok(!liveDataTsx.includes('${t.status}'));
+  assert.ok(appTsx.includes('onValidationError={(msg) => setAlert'));
+
+  // BUG-10 (Admin): ErrorBoundary, Vite manualChunks, clean branding
+  assert.ok(fs.existsSync(errorBoundaryPath), 'admin/src/components/ErrorBoundary.tsx must exist');
+  const ebTsx = fs.readFileSync(errorBoundaryPath, 'utf8');
+  assert.ok(ebTsx.includes('Reload Control Center'));
+  assert.ok(mainTsx.includes('<ErrorBoundary>'));
+  assert.ok(adminVite.includes("return 'vendor-react'"));
+  assert.ok(adminVite.includes("return 'vendor-icons'"));
+  assert.equal(pkgJson.name, 'messenger-clone-admin');
+  assert.equal(lockJson.name, 'messenger-clone-admin');
+  assert.ok(wranglerToml.includes('name = "messenger-clone-admin"'));
+  assert.ok(indexHtml.includes('Messenger Clone'));
+  assert.ok(!indexHtml.includes('Test-project'));
+
+  // BUG-13 (Admin): initial selectedChatId reads snap.config?.site?.defaultChatId
+  assert.ok(appTsx.includes('snap.config?.site?.defaultChatId'));
+});
+
+

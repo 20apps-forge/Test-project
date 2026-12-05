@@ -18,6 +18,7 @@ import type {
   ApiEngineStateSnapshot,
   ApiStatePersistence,
   ConfigHistoryEntry,
+  ServerThreadItem,
 } from '../apiEngine';
 import type { WorkspaceTask, WorkspaceTaskStatus } from '../config';
 import {
@@ -475,7 +476,7 @@ export function createSqlStateStore(
     }
 
     const historyEntries = (snapshot.configHistory ?? []).slice(0, 10);
-    await db.exec('DELETE FROM config_history');
+    const validHistoryIds: string[] = [];
     for (let index = 0; index < historyEntries.length; index++) {
       const entry = historyEntries[index];
       const id = typeof entry.id === 'string' ? entry.id.trim() : '';
@@ -484,6 +485,7 @@ export function createSqlStateStore(
       if (!id || !savedAt || !entry.config || typeof entry.config !== 'object') {
         continue;
       }
+      validHistoryIds.push(id);
       const configJson = JSON.stringify(entry.config);
       await db.sql`
         INSERT INTO config_history (id, saved_at, config_json, sort_order)
@@ -493,6 +495,15 @@ export function createSqlStateStore(
           config_json = excluded.config_json,
           sort_order = excluded.sort_order
       `;
+    }
+
+    if (validHistoryIds.length === 0) {
+      await db.exec('DELETE FROM config_history');
+    } else {
+      const placeholders = validHistoryIds.map(() => '?').join(', ');
+      await db
+        .prepare(`DELETE FROM config_history WHERE id NOT IN (${placeholders})`)
+        .run(...validHistoryIds);
     }
 
     const validChatIds: number[] = [];
@@ -637,6 +648,7 @@ export function createSqlStateStore(
     d1: D1BatchCapableInstance,
     snapshot: ApiEngineStateSnapshot
   ): Promise<void> {
+    const D1_MAX_PRUNE_BINDS = 90;
     const now = new Date().toISOString();
     const schemaVersion = snapshot.appConfig.schemaVersion ?? 1;
     const statements: unknown[] = [];
@@ -658,9 +670,14 @@ export function createSqlStateStore(
     }
 
     const pages = snapshot.appConfig.pages ?? {};
-    statements.push(d1.prepare('DELETE FROM page_configs').bind());
-    for (const [pageId, pageConfig] of Object.entries(pages)) {
-      if (!pageConfig || typeof pageConfig !== 'object') continue;
+    const validPageEntries = Object.entries(pages).filter(
+      ([, pageConfig]) => Boolean(pageConfig && typeof pageConfig === 'object')
+    );
+    const validPageIds = validPageEntries.map(([pageId]) => pageId);
+    if (validPageIds.length === 0 || validPageIds.length > D1_MAX_PRUNE_BINDS) {
+      statements.push(d1.prepare('DELETE FROM page_configs').bind());
+    }
+    for (const [pageId, pageConfig] of validPageEntries) {
       const pageGroup = resolvePageGroup(pageId);
       const configJson = JSON.stringify(pageConfig);
       statements.push(
@@ -677,9 +694,22 @@ export function createSqlStateStore(
           .bind(pageId, pageGroup, schemaVersion, configJson, now)
       );
     }
+    if (validPageIds.length > 0 && validPageIds.length <= D1_MAX_PRUNE_BINDS) {
+      const placeholders = validPageIds.map(() => '?').join(', ');
+      statements.push(
+        d1
+          .prepare(`DELETE FROM page_configs WHERE page_id NOT IN (${placeholders})`)
+          .bind(...validPageIds)
+      );
+    }
 
     const historyEntries = (snapshot.configHistory ?? []).slice(0, 10);
-    statements.push(d1.prepare('DELETE FROM config_history').bind());
+    const validHistoryRows: Array<{
+      id: string;
+      savedAt: string;
+      configJson: string;
+      sortOrder: number;
+    }> = [];
     for (let index = 0; index < historyEntries.length; index++) {
       const entry = historyEntries[index];
       const id = typeof entry.id === 'string' ? entry.id.trim() : '';
@@ -688,25 +718,51 @@ export function createSqlStateStore(
       if (!id || !savedAt || !entry.config || typeof entry.config !== 'object') {
         continue;
       }
+      validHistoryRows.push({
+        id,
+        savedAt,
+        configJson: JSON.stringify(entry.config),
+        sortOrder: index,
+      });
+    }
+    if (validHistoryRows.length === 0) {
+      statements.push(d1.prepare('DELETE FROM config_history').bind());
+    } else {
+      for (const row of validHistoryRows) {
+        statements.push(
+          d1
+            .prepare(
+              `INSERT INTO config_history (id, saved_at, config_json, sort_order)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 saved_at = excluded.saved_at,
+                 config_json = excluded.config_json,
+                 sort_order = excluded.sort_order`
+            )
+            .bind(row.id, row.savedAt, row.configJson, row.sortOrder)
+        );
+      }
+      const validHistoryIds = validHistoryRows.map((row) => row.id);
+      const placeholders = validHistoryIds.map(() => '?').join(', ');
       statements.push(
         d1
-          .prepare(
-            `INSERT INTO config_history (id, saved_at, config_json, sort_order)
-             VALUES (?, ?, ?, ?)
-             ON CONFLICT(id) DO UPDATE SET
-               saved_at = excluded.saved_at,
-               config_json = excluded.config_json,
-               sort_order = excluded.sort_order`
-          )
-          .bind(id, savedAt, JSON.stringify(entry.config), index)
+          .prepare(`DELETE FROM config_history WHERE id NOT IN (${placeholders})`)
+          .bind(...validHistoryIds)
       );
     }
 
-    statements.push(d1.prepare('DELETE FROM chats').bind());
+    const validChats: Array<{ chat: ChatItem; chatId: number; index: number }> = [];
     for (let index = 0; index < snapshot.chats.length; index++) {
       const chat = snapshot.chats[index];
       const chatId = toSafePositiveInt(chat.id);
       if (!chatId) continue;
+      validChats.push({ chat, chatId, index });
+    }
+    const validChatIds = validChats.map((entry) => entry.chatId);
+    if (validChatIds.length === 0 || validChatIds.length > D1_MAX_PRUNE_BINDS) {
+      statements.push(d1.prepare('DELETE FROM chats').bind());
+    }
+    for (const { chat, chatId, index } of validChats) {
       statements.push(
         d1
           .prepare(
@@ -747,15 +803,51 @@ export function createSqlStateStore(
           )
       );
     }
+    if (validChatIds.length > 0 && validChatIds.length <= D1_MAX_PRUNE_BINDS) {
+      const placeholders = validChatIds.map(() => '?').join(', ');
+      statements.push(
+        d1
+          .prepare(`DELETE FROM chats WHERE id NOT IN (${placeholders})`)
+          .bind(...validChatIds)
+      );
+    }
 
-    statements.push(d1.prepare('DELETE FROM chat_messages').bind());
+    const activeMessageChatEntries: Array<{
+      chatId: number;
+      items: Array<{ item: ServerThreadItem; itemId: number }>;
+    }> = [];
     for (const [rawChatId, items] of Object.entries(snapshot.messagesByChatId)) {
       const chatId = toSafePositiveInt(Number(rawChatId));
       if (!chatId || !Array.isArray(items)) continue;
-
+      const validItems: Array<{ item: ServerThreadItem; itemId: number }> = [];
       for (const item of items) {
         const itemId = toSafePositiveInt(item.id);
         if (!itemId) continue;
+        validItems.push({ item, itemId });
+      }
+      activeMessageChatEntries.push({ chatId, items: validItems });
+    }
+    const activeMessageChatIds = activeMessageChatEntries.map(
+      (entry) => entry.chatId
+    );
+    if (
+      activeMessageChatIds.length === 0 ||
+      activeMessageChatIds.length > D1_MAX_PRUNE_BINDS
+    ) {
+      statements.push(d1.prepare('DELETE FROM chat_messages').bind());
+    }
+    for (const { chatId, items } of activeMessageChatEntries) {
+      const validItemIds = items.map((entry) => entry.itemId);
+      if (
+        validItemIds.length === 0 ||
+        (activeMessageChatIds.length <= D1_MAX_PRUNE_BINDS &&
+          validItemIds.length > D1_MAX_PRUNE_BINDS)
+      ) {
+        statements.push(
+          d1.prepare('DELETE FROM chat_messages WHERE chat_id = ?').bind(chatId)
+        );
+      }
+      for (const { item, itemId } of items) {
         statements.push(
           d1
             .prepare(
@@ -779,13 +871,44 @@ export function createSqlStateStore(
             )
         );
       }
+      if (validItemIds.length > 0 && validItemIds.length <= D1_MAX_PRUNE_BINDS) {
+        const placeholders = validItemIds.map(() => '?').join(', ');
+        statements.push(
+          d1
+            .prepare(
+              `DELETE FROM chat_messages WHERE chat_id = ? AND id NOT IN (${placeholders})`
+            )
+            .bind(chatId, ...validItemIds)
+        );
+      }
+    }
+    if (
+      activeMessageChatIds.length > 0 &&
+      activeMessageChatIds.length <= D1_MAX_PRUNE_BINDS
+    ) {
+      const placeholders = activeMessageChatIds.map(() => '?').join(', ');
+      statements.push(
+        d1
+          .prepare(
+            `DELETE FROM chat_messages WHERE chat_id NOT IN (${placeholders})`
+          )
+          .bind(...activeMessageChatIds)
+      );
     }
 
-    statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
+    const validTasks: Array<{ task: WorkspaceTask; taskId: number; index: number }> =
+      [];
     for (let index = 0; index < snapshot.tasks.length; index++) {
       const task = snapshot.tasks[index];
       const taskId = toSafePositiveInt(task.id);
       if (!taskId) continue;
+      validTasks.push({ task, taskId, index });
+    }
+    const validTaskIds = validTasks.map((entry) => entry.taskId);
+    if (validTaskIds.length === 0 || validTaskIds.length > D1_MAX_PRUNE_BINDS) {
+      statements.push(d1.prepare('DELETE FROM workspace_tasks').bind());
+    }
+    for (const { task, taskId, index } of validTasks) {
       statements.push(
         d1
           .prepare(
@@ -808,6 +931,14 @@ export function createSqlStateStore(
             task.priority,
             index
           )
+      );
+    }
+    if (validTaskIds.length > 0 && validTaskIds.length <= D1_MAX_PRUNE_BINDS) {
+      const placeholders = validTaskIds.map(() => '?').join(', ');
+      statements.push(
+        d1
+          .prepare(`DELETE FROM workspace_tasks WHERE id NOT IN (${placeholders})`)
+          .bind(...validTaskIds)
       );
     }
 

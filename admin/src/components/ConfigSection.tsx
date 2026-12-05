@@ -91,6 +91,7 @@ interface StringMapRow {
   id: number;
   key: string;
   val: string;
+  isDraft?: boolean;
 }
 
 interface SettingControlProps {
@@ -127,24 +128,39 @@ function SettingControl({
       : []
   );
   const nextRowIdRef = useRef(1000);
+  const lastCommittedSerializedRef = useRef<string | null>(null);
+  const lastPathRef = useRef(pathStr);
   const [numDraft, setNumDraft] = useState(typeof value === 'number' ? String(value) : '');
+  const [numErr, setNumErr] = useState(false);
   const onJsonErrorChangeRef = useRef(onJsonErrorChange);
   onJsonErrorChangeRef.current = onJsonErrorChange;
 
   useEffect(() => {
     setJsonDraft(serializedValue);
-    setJsonErr(false);
-    setJsonErrMsg('');
-    if (flatStringMap && value && typeof value === 'object' && !Array.isArray(value)) {
-      setMapRows(
-        Object.entries(value as Record<string, string>).map(([k, v], i) => ({
-          id: i + 1,
-          key: k,
-          val: v,
-        }))
-      );
+    const isExternalSync =
+      lastPathRef.current !== pathStr ||
+      lastCommittedSerializedRef.current === null ||
+      serializedValue !== lastCommittedSerializedRef.current;
+
+    if (isExternalSync) {
+      lastPathRef.current = pathStr;
+      lastCommittedSerializedRef.current = null;
+      setJsonErr(false);
+      setJsonErrMsg('');
+      if (flatStringMap && value && typeof value === 'object' && !Array.isArray(value)) {
+        setMapRows(
+          Object.entries(value as Record<string, string>).map(([k, v]) => {
+            nextRowIdRef.current += 1;
+            return {
+              id: nextRowIdRef.current,
+              key: k,
+              val: v,
+            };
+          })
+        );
+      }
+      onJsonErrorChangeRef.current?.(pathStr, false);
     }
-    onJsonErrorChangeRef.current?.(pathStr, false);
   }, [pathStr, serializedValue, flatStringMap]);
 
   useEffect(() => {
@@ -156,8 +172,10 @@ function SettingControl({
   useEffect(() => {
     if (typeof value === 'number') {
       setNumDraft(String(value));
+      setNumErr(false);
+      onJsonErrorChangeRef.current?.(pathStr, false);
     }
-  }, [value]);
+  }, [pathStr, value]);
 
   const commitMapRows = (nextRows: StringMapRow[]) => {
     setMapRows(nextRows);
@@ -168,6 +186,9 @@ function SettingControl({
 
     for (const row of nextRows) {
       const trimmedKey = row.key.trim();
+      if (row.isDraft && !trimmedKey) {
+        continue;
+      }
       if (!trimmedKey) {
         hasError = true;
         errText = 'Mapping key cannot be empty.';
@@ -191,6 +212,7 @@ function SettingControl({
     setJsonErrMsg(errText);
     onJsonErrorChangeRef.current?.(pathStr, hasError);
     if (!hasError) {
+      lastCommittedSerializedRef.current = JSON.stringify(built, null, 2);
       onUpdatePath(pathParts, built);
     }
   };
@@ -224,26 +246,41 @@ function SettingControl({
 
   if (typeof value === 'number') {
     return (
-      <Input
-        type="number"
-        compact
-        aria-label={formatConfigLabel(leafKey)}
-        value={numDraft}
-        onChange={(e) => {
-          const raw = e.target.value;
-          setNumDraft(raw);
-          if (raw.trim() === '') return;
-          const num = Number(raw);
-          if (Number.isFinite(num)) {
+      <div className="flex min-w-0 flex-col gap-1">
+        <Input
+          type="number"
+          compact
+          aria-label={formatConfigLabel(leafKey)}
+          aria-invalid={numErr}
+          invalid={numErr}
+          value={numDraft}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setNumDraft(raw);
+            if (raw.trim() === '' || !Number.isFinite(Number(raw))) {
+              setNumErr(true);
+              onJsonErrorChangeRef.current?.(pathStr, true);
+              return;
+            }
+            const num = Number(raw);
+            setNumErr(false);
+            onJsonErrorChangeRef.current?.(pathStr, false);
             onUpdatePath(pathParts, num);
-          }
-        }}
-        onBlur={() => {
-          if (numDraft.trim() === '' || !Number.isFinite(Number(numDraft))) {
-            setNumDraft(String(value));
-          }
-        }}
-      />
+          }}
+          onBlur={() => {
+            if (numDraft.trim() === '' || !Number.isFinite(Number(numDraft))) {
+              setNumDraft(String(value));
+              setNumErr(false);
+              onJsonErrorChangeRef.current?.(pathStr, false);
+            }
+          }}
+        />
+        {numErr && (
+          <span className="text-[11px] text-[var(--ui-danger)]">
+            Enter a valid number (reverts on blur).
+          </span>
+        )}
+      </div>
     );
   }
 
@@ -301,10 +338,12 @@ function SettingControl({
                     aria-label="Trigger key"
                     placeholder="Trigger key"
                     value={row.key}
-                    invalid={!row.key.trim()}
+                    invalid={!row.isDraft && !row.key.trim()}
                     onChange={(e) =>
                       commitMapRows(
-                        mapRows.map((r) => (r.id === row.id ? { ...r, key: e.target.value } : r))
+                        mapRows.map((r) =>
+                          r.id === row.id ? { ...r, key: e.target.value, isDraft: false } : r
+                        )
                       )
                     }
                     className="font-mono"
@@ -316,7 +355,9 @@ function SettingControl({
                       value={row.val}
                       onChange={(e) =>
                         commitMapRows(
-                          mapRows.map((r) => (r.id === row.id ? { ...r, val: e.target.value } : r))
+                          mapRows.map((r) =>
+                            r.id === row.id ? { ...r, val: e.target.value, isDraft: false } : r
+                          )
                         )
                       }
                     >
@@ -335,7 +376,9 @@ function SettingControl({
                       value={row.val}
                       onChange={(e) =>
                         commitMapRows(
-                          mapRows.map((r) => (r.id === row.id ? { ...r, val: e.target.value } : r))
+                          mapRows.map((r) =>
+                            r.id === row.id ? { ...r, val: e.target.value, isDraft: false } : r
+                          )
                         )
                       }
                     />
@@ -344,6 +387,7 @@ function SettingControl({
                     variant="ghost"
                     size="xs"
                     aria-label={`Remove ${row.key || 'mapping'}`}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => commitMapRows(mapRows.filter((r) => r.id !== row.id))}
                     className="px-1.5 text-[var(--ui-text-muted)] hover:text-[var(--ui-danger)]"
                   >
@@ -362,9 +406,9 @@ function SettingControl({
             onClick={() => {
               nextRowIdRef.current += 1;
               const defaultVal = targetRouteOptions[0] || '';
-              commitMapRows([
-                ...mapRows,
-                { id: nextRowIdRef.current, key: '', val: defaultVal },
+              setMapRows((prev) => [
+                ...prev,
+                { id: nextRowIdRef.current, key: '', val: defaultVal, isDraft: true },
               ]);
             }}
           >
@@ -441,6 +485,7 @@ function SettingControl({
             size="xs"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
+              lastCommittedSerializedRef.current = null;
               setRawMapMode(false);
               setJsonErr(false);
               setJsonErrMsg('');

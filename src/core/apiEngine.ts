@@ -272,7 +272,47 @@ async function readJsonBody(
 
   let rawText: string;
   try {
-    rawText = await request.text();
+    const streamBody = (
+      request as Request & { body?: ReadableStream<Uint8Array> | null }
+    ).body;
+    if (streamBody && typeof streamBody.getReader === 'function') {
+      const reader = streamBody.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_JSON_BODY_BYTES) {
+            try {
+              await reader.cancel();
+            } catch {
+              // Ignore stream cancel errors on aborted oversized payloads
+            }
+            return {
+              ok: false,
+              response: errorResponse(
+                413,
+                'Request payload exceeds 100kb limit',
+                'PAYLOAD_TOO_LARGE',
+                corsHeaders
+              ),
+            };
+          }
+          chunks.push(value);
+        }
+      }
+      const combined = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        combined.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      rawText = new TextDecoder().decode(combined);
+    } else {
+      rawText = await request.text();
+    }
   } catch {
     return {
       ok: false,
@@ -530,6 +570,91 @@ export function createApiEngine(
     return threadsByChatId;
   }
 
+  let hasAppliedInitialConfiguredProfiles =
+    options.initialAppConfig?.profiles?.defaultMode === undefined ||
+    appConfig.profiles.randomizeOnReload;
+  let hasPersistedProfileConfig = false;
+
+  async function applyProfileTransform(
+    mode: ProfileMode,
+    scope: ProfileScope,
+    explicitSeed?: number
+  ): Promise<{ nextChats: ChatItem[]; nextProfileConfig: ProfileConfig }> {
+    let resolvedSeed =
+      typeof explicitSeed === 'number' && Number.isFinite(explicitSeed)
+        ? normalizeSeed(explicitSeed)
+        : normalizeSeed(Date.now());
+    if (explicitSeed === undefined && resolvedSeed === profileConfig.seed) {
+      resolvedSeed = normalizeSeed(resolvedSeed + 1);
+    }
+
+    const updatedAt = new Date().toISOString();
+
+    if (mode === 'default') {
+      return {
+        nextChats: restoreDefaultChatProfiles(chats, CHAT_LIST),
+        nextProfileConfig: {
+          mode: 'default',
+          scope,
+          sourceUsed: 'baseline-default',
+          seed: resolvedSeed,
+          updatedAt,
+        },
+      };
+    }
+
+    const neededCount = chats.filter((chat) =>
+      shouldTransformChat(chat, scope)
+    ).length;
+
+    if (mode === 'builtin') {
+      const identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+      return {
+        nextChats: applyProfilesToChats(chats, identities, scope, CHAT_LIST),
+        nextProfileConfig: {
+          mode: 'builtin',
+          scope,
+          sourceUsed: 'builtin-local',
+          seed: resolvedSeed,
+          updatedAt,
+        },
+      };
+    }
+
+    let identities = null;
+    let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
+    try {
+      const payload = await fetchRandomUsers(neededCount);
+      const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
+      if (parsed.length > 0) {
+        identities = mergeIdentitiesWithBuiltinFallback(
+          parsed,
+          neededCount,
+          resolvedSeed
+        );
+        sourceUsed = 'randomuser-api';
+      }
+    } catch {
+      // Handled cleanly by built-in fallback below
+    }
+
+    if (!identities) {
+      identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
+      sourceUsed = 'builtin-fallback';
+    }
+
+    return {
+      nextChats: applyProfilesToChats(chats, identities, scope, CHAT_LIST),
+      nextProfileConfig: {
+        mode: 'auto',
+        scope,
+        sourceUsed,
+        seed: resolvedSeed,
+        updatedAt,
+      },
+    };
+  }
+
   async function syncFromPersistence(
     force = false,
     failClosed = false,
@@ -543,7 +668,10 @@ export function createApiEngine(
       if (!snapshot || typeof snapshot !== 'object') return null;
 
       if (snapshot.appConfig && typeof snapshot.appConfig === 'object') {
-        appConfig = resolveGlobalAppConfig(snapshot.appConfig, GLOBAL_APP_CONFIG);
+        appConfig = resolveGlobalAppConfig(
+          snapshot.appConfig,
+          GLOBAL_APP_CONFIG
+        );
       }
       if (Array.isArray(snapshot.configHistory)) {
         configHistory = snapshot.configHistory
@@ -573,6 +701,7 @@ export function createApiEngine(
         VALID_PROFILE_SCOPES.has(snapshot.profileConfig.scope)
       ) {
         profileConfig = { ...snapshot.profileConfig };
+        hasPersistedProfileConfig = true;
       }
       if (Array.isArray(snapshot.tasks)) {
         tasks = snapshot.tasks.map((task) => ({ ...task }));
@@ -669,38 +798,67 @@ export function createApiEngine(
     );
     if (syncErr) return syncErr;
 
+    if (
+      !hasAppliedInitialConfiguredProfiles &&
+      !hasPersistedProfileConfig &&
+      !appConfig.profiles.randomizeOnReload &&
+      appConfig.profiles.defaultMode !== 'default'
+    ) {
+      hasAppliedInitialConfiguredProfiles = true;
+      const transformed = await applyProfileTransform(
+        appConfig.profiles.defaultMode,
+        appConfig.profiles.defaultScope
+      );
+      chats = transformed.nextChats;
+      profileConfig = transformed.nextProfileConfig;
+    } else {
+      hasAppliedInitialConfiguredProfiles = true;
+    }
+
+    const respondCachedJson = (
+      payload: unknown,
+      etagPrefix: string,
+      isAdminEndpoint = false
+    ): Response => {
+      const isPrivateRead =
+        isAdminEndpoint ||
+        Boolean(expectedAuthToken && options.requireAuthForReads);
+      const cacheControl = isPrivateRead
+        ? 'private, no-store'
+        : 'public, max-age=0, must-revalidate';
+      const varyHeader = isPrivateRead
+        ? 'Origin, Authorization, X-Api-Key'
+        : 'Origin';
+      const etag = `"${etagPrefix}-${computeFnv1aHex(JSON.stringify(payload))}"`;
+      const ifNoneMatch = request.headers.get('if-none-match');
+      if (ifNoneMatch) {
+        const tags = ifNoneMatch.split(',').map((t) => t.trim());
+        if (
+          tags.includes('*') ||
+          tags.includes(etag) ||
+          tags.includes(`W/${etag}`)
+        ) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ...corsHeaders,
+              ETag: etag,
+              'Cache-Control': cacheControl,
+              Vary: varyHeader,
+            },
+          });
+        }
+      }
+      return respondJson(payload, 200, {
+        ETag: etag,
+        'Cache-Control': cacheControl,
+        Vary: varyHeader,
+      });
+    };
+
     if (pathname === '/api/config') {
       if (method === 'GET') {
-        const isAuthProtectedRead = Boolean(
-          expectedAuthToken && options.requireAuthForReads
-        );
-        const configCacheControl = isAuthProtectedRead
-          ? 'private, no-store'
-          : 'public, max-age=0, must-revalidate';
-        const varyHeader = isAuthProtectedRead
-          ? 'Origin, Authorization, X-Api-Key'
-          : 'Origin';
-        const etag = `"cfg-${computeFnv1aHex(JSON.stringify(appConfig))}"`;
-        const ifNoneMatch = request.headers.get('if-none-match');
-        if (ifNoneMatch) {
-          const tags = ifNoneMatch.split(',').map((t) => t.trim());
-          if (tags.includes('*') || tags.includes(etag) || tags.includes(`W/${etag}`)) {
-            return new Response(null, {
-              status: 304,
-              headers: {
-                ...corsHeaders,
-                ETag: etag,
-                'Cache-Control': configCacheControl,
-                Vary: varyHeader,
-              },
-            });
-          }
-        }
-        return respondJson({ config: appConfig }, 200, {
-          ETag: etag,
-          'Cache-Control': configCacheControl,
-          Vary: varyHeader,
-        });
+        return respondCachedJson({ config: appConfig }, 'cfg');
       }
       if (method === 'PATCH') {
         return respondError(
@@ -724,15 +882,40 @@ export function createApiEngine(
       }
       const prevConfig = appConfig;
       const prevHistory = configHistory;
+      const prevChats = chats;
+      const prevProfileConfig = profileConfig;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+
+      const patchedProfiles = validation.patch.profiles;
+      if (patchedProfiles) {
+        hasAppliedInitialConfiguredProfiles = true;
+        if (
+          !appConfig.profiles.randomizeOnReload &&
+          (patchedProfiles.defaultMode !== undefined ||
+            patchedProfiles.defaultScope !== undefined)
+        ) {
+          const transformed = await applyProfileTransform(
+            appConfig.profiles.defaultMode,
+            appConfig.profiles.defaultScope
+          );
+          chats = transformed.nextChats;
+          profileConfig = transformed.nextProfileConfig;
+        } else if (patchedProfiles.randomizeOnReload === true) {
+          chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
+          profileConfig = createDefaultProfileConfig();
+        }
+      }
+
       const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
+        chats = prevChats;
+        profileConfig = prevProfileConfig;
         return persistErr;
       }
-      return respondJson({ config: appConfig });
+      return respondJson({ config: appConfig, chats, profileConfig });
     }
 
     if (method === 'GET' && pathname === '/api/admin/config/history') {
@@ -952,11 +1135,14 @@ export function createApiEngine(
     }
 
     if (method === 'GET' && pathname === '/api/chats') {
-      return respondJson({
-        chats,
-        threadsByChatId: buildThreadsRecord(),
-        profileConfig,
-      });
+      return respondCachedJson(
+        {
+          chats,
+          threadsByChatId: buildThreadsRecord(),
+          profileConfig,
+        },
+        'chats'
+      );
     }
 
     if (method === 'POST' && pathname === '/api/chats/profiles') {
@@ -1017,88 +1203,18 @@ export function createApiEngine(
 
       const hasExplicitSeed =
         typeof body.seed === 'number' && Number.isFinite(body.seed);
-      let resolvedSeed = hasExplicitSeed
-        ? normalizeSeed(body.seed as number)
-        : normalizeSeed(Date.now());
-      if (!hasExplicitSeed && resolvedSeed === profileConfig.seed) {
-        resolvedSeed = normalizeSeed(resolvedSeed + 1);
-      }
-
-      const updatedAt = new Date().toISOString();
       const prevChats = chats;
       const prevProfileConfig = profileConfig;
+      hasAppliedInitialConfiguredProfiles = true;
 
-      if (mode === 'default') {
-        chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
-        profileConfig = {
-          mode: 'default',
-          scope,
-          sourceUsed: 'baseline-default',
-          seed: resolvedSeed,
-          updatedAt,
-        };
-        const persistErr = await persistState(corsHeaders);
-        if (persistErr) {
-          chats = prevChats;
-          profileConfig = prevProfileConfig;
-          return persistErr;
-        }
-        return respondJson({ chats, profileConfig });
-      }
-
-      const neededCount = chats.filter((chat) =>
-        shouldTransformChat(chat, scope)
-      ).length;
-
-      if (mode === 'builtin') {
-        const identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
-        chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
-        profileConfig = {
-          mode: 'builtin',
-          scope,
-          sourceUsed: 'builtin-local',
-          seed: resolvedSeed,
-          updatedAt,
-        };
-        const persistErr = await persistState(corsHeaders);
-        if (persistErr) {
-          chats = prevChats;
-          profileConfig = prevProfileConfig;
-          return persistErr;
-        }
-        return respondJson({ chats, profileConfig });
-      }
-
-      let identities = null;
-      let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
-      try {
-        const payload = await fetchRandomUsers(neededCount);
-        const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
-        if (parsed.length > 0) {
-          identities = mergeIdentitiesWithBuiltinFallback(
-            parsed,
-            neededCount,
-            resolvedSeed
-          );
-          sourceUsed = 'randomuser-api';
-        }
-      } catch {
-        // Handled cleanly by built-in fallback below
-      }
-
-      if (!identities) {
-        identities = generateUsaGirlIdentities(neededCount, resolvedSeed);
-        sourceUsed = 'builtin-fallback';
-      }
-
-      chats = applyProfilesToChats(chats, identities, scope, CHAT_LIST);
-      profileConfig = {
-        mode: 'auto',
+      const transformed = await applyProfileTransform(
+        mode,
         scope,
-        sourceUsed,
-        seed: resolvedSeed,
-        updatedAt,
-      };
+        hasExplicitSeed ? (body.seed as number) : undefined
+      );
+      chats = transformed.nextChats;
+      profileConfig = transformed.nextProfileConfig;
+
       const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         chats = prevChats;
@@ -1123,10 +1239,13 @@ export function createApiEngine(
         if (!chat) {
           return respondError(404, 'Chat not found', 'CHAT_NOT_FOUND');
         }
-        return respondJson({
-          chatId,
-          items: messagesByChatId.get(chatId) ?? [],
-        });
+        return respondCachedJson(
+          {
+            chatId,
+            items: messagesByChatId.get(chatId) ?? [],
+          },
+          `msgs-${chatId}`
+        );
       }
 
       if (
@@ -1158,10 +1277,14 @@ export function createApiEngine(
         }
 
         if (method === 'GET') {
-          return respondJson({
-            chatId,
-            items: messagesByChatId.get(chatId) ?? [],
-          });
+          return respondCachedJson(
+            {
+              chatId,
+              items: messagesByChatId.get(chatId) ?? [],
+            },
+            `admin-msgs-${chatId}`,
+            true
+          );
         }
 
         const bodyRes = await readJsonBody(request, corsHeaders);
@@ -1585,18 +1708,30 @@ export function createApiEngine(
         });
       }
 
+      const checkStorageHealthyNonBlocking = async (): Promise<boolean> => {
+        if (!persistence?.ping) return true;
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            Promise.resolve().then(() => persistence.ping!()),
+            new Promise<boolean>((resolve) => {
+              timeoutId = setTimeout(() => resolve(false), 3000);
+            }),
+          ]);
+        } catch {
+          return false;
+        } finally {
+          if (timeoutId !== undefined) {
+            clearTimeout(timeoutId);
+          }
+        }
+      };
+
       if (
         (method === 'HEAD' || method === 'GET') &&
         pathname === '/api/health'
       ) {
-        let storageHealthy = true;
-        if (persistence?.ping) {
-          try {
-            storageHealthy = await withMutationLock(() => persistence.ping!());
-          } catch {
-            storageHealthy = false;
-          }
-        }
+        const storageHealthy = await checkStorageHealthyNonBlocking();
         const status = storageHealthy ? 200 : 503;
 
         if (method === 'HEAD') {
@@ -1663,14 +1798,7 @@ export function createApiEngine(
         (method === 'GET' || method === 'HEAD') &&
         pathname === '/api/admin/health'
       ) {
-        let storageHealthy = true;
-        if (persistence?.ping) {
-          try {
-            storageHealthy = await withMutationLock(() => persistence.ping!());
-          } catch {
-            storageHealthy = false;
-          }
-        }
+        const storageHealthy = await checkStorageHealthyNonBlocking();
         const status = storageHealthy ? 200 : 503;
         if (method === 'HEAD') {
           return new Response(null, {

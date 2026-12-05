@@ -250,16 +250,55 @@ const ALLOWED_TOP_LEVEL_KEYS = new Set([
   'profiles',
   'pages',
 ]);
-const ALLOWED_PAGE_CONFIG_IDS = new Set<string>([
-  ...Object.keys(PAGE_MANIFESTS),
-  ENTRY_PAGE_IDS.chats,
-  ENTRY_PAGE_IDS.instagram,
-  TRG_PAGE_IDS.support,
-  TRG_PAGE_IDS.windowsLight,
-]);
+const INSTALLED_PAGE_IDS_LIST = Object.keys(PAGE_MANIFESTS);
+const ALLOWED_PAGE_CONFIG_IDS = new Set<string>(
+  INSTALLED_PAGE_IDS_LIST.length > 0
+    ? INSTALLED_PAGE_IDS_LIST
+    : [
+        ENTRY_PAGE_IDS.chats,
+        ENTRY_PAGE_IDS.instagram,
+        TRG_PAGE_IDS.support,
+        TRG_PAGE_IDS.windowsLight,
+      ]
+);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function resolveSinglePageConfig(
+  pageId: string,
+  overrideConfig: unknown,
+  baseConfig: unknown
+): Record<string, unknown> {
+  if (pageId === ENTRY_PAGE_IDS.chats) {
+    return resolveChatsPageConfig(
+      overrideConfig as PartialChatsPageConfig | undefined,
+      (baseConfig as ChatsPageConfig | undefined) ?? CHATS_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>;
+  }
+  if (pageId === ENTRY_PAGE_IDS.instagram) {
+    return resolveInstagramPageConfig(
+      overrideConfig as PartialInstagramPageConfig | undefined,
+      (baseConfig as InstagramPageConfig | undefined) ?? INSTAGRAM_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>;
+  }
+  if (pageId === TRG_PAGE_IDS.support) {
+    return resolveSupportPageConfig(
+      overrideConfig as PartialSupportPageConfig | undefined,
+      (baseConfig as SupportPageConfig | undefined) ?? SUPPORT_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>;
+  }
+  if (pageId === TRG_PAGE_IDS.windowsLight) {
+    return resolveWindowsLightPageConfig(
+      overrideConfig as PartialWindowsLightPageConfig | undefined,
+      (baseConfig as WindowsLightPageConfig | undefined) ?? WINDOWS_LIGHT_PAGE_CONFIG
+    ) as unknown as Record<string, unknown>;
+  }
+  return resolveConfigFromShape(
+    (isPlainObject(baseConfig) ? baseConfig : {}) as Record<string, unknown>,
+    overrideConfig
+  );
 }
 
 /**
@@ -269,41 +308,61 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 export function resolveGlobalAppConfig(
   override?: PartialGlobalAppConfig | null,
-  base: GlobalAppConfig = GLOBAL_APP_CONFIG
+  base: GlobalAppConfig = GLOBAL_APP_CONFIG,
+  installedManifests: typeof PAGE_MANIFESTS = PAGE_MANIFESTS
 ): GlobalAppConfig {
   const overridePages =
     isPlainObject(override) && isPlainObject(override.pages)
       ? (override.pages as PartialAppPagesConfig)
       : undefined;
 
-  const resolvedPages: Record<string, Record<string, unknown>> = {
-    [ENTRY_PAGE_IDS.chats]: resolveChatsPageConfig(
-      overridePages?.[ENTRY_PAGE_IDS.chats],
-      base.pages?.[ENTRY_PAGE_IDS.chats] ?? CHATS_PAGE_CONFIG
-    ) as unknown as Record<string, unknown>,
-    [ENTRY_PAGE_IDS.instagram]: resolveInstagramPageConfig(
-      overridePages?.[ENTRY_PAGE_IDS.instagram],
-      base.pages?.[ENTRY_PAGE_IDS.instagram] ?? INSTAGRAM_PAGE_CONFIG
-    ) as unknown as Record<string, unknown>,
-    [TRG_PAGE_IDS.support]: resolveSupportPageConfig(
-      overridePages?.[TRG_PAGE_IDS.support],
-      base.pages?.[TRG_PAGE_IDS.support] ?? SUPPORT_PAGE_CONFIG
-    ) as unknown as Record<string, unknown>,
-    [TRG_PAGE_IDS.windowsLight]: resolveWindowsLightPageConfig(
-      overridePages?.[TRG_PAGE_IDS.windowsLight],
-      base.pages?.[TRG_PAGE_IDS.windowsLight] ?? WINDOWS_LIGHT_PAGE_CONFIG
-    ) as unknown as Record<string, unknown>,
-  };
+  const manifestEntries = Object.entries(installedManifests);
+  const resolvedPages: Record<string, Record<string, unknown>> = {};
 
-  for (const [pageId, manifest] of Object.entries(PAGE_MANIFESTS)) {
-    if (pageId in resolvedPages) continue;
-    const baseCfg =
-      (base.pages?.[pageId] as Record<string, unknown> | undefined) ??
-      manifest.config;
-    resolvedPages[pageId] = resolveConfigFromShape(
-      baseCfg,
-      overridePages?.[pageId]
-    );
+  if (manifestEntries.length > 0) {
+    for (const [pageId, manifest] of manifestEntries) {
+      const baseCfg =
+        (base.pages?.[pageId] as Record<string, unknown> | undefined) ??
+        manifest.config;
+      resolvedPages[pageId] = resolveSinglePageConfig(
+        pageId,
+        overridePages?.[pageId],
+        baseCfg
+      );
+    }
+  } else {
+    for (const fallbackId of [
+      ENTRY_PAGE_IDS.chats,
+      ENTRY_PAGE_IDS.instagram,
+      TRG_PAGE_IDS.support,
+      TRG_PAGE_IDS.windowsLight,
+    ]) {
+      resolvedPages[fallbackId] = resolveSinglePageConfig(
+        fallbackId,
+        overridePages?.[fallbackId],
+        base.pages?.[fallbackId]
+      );
+    }
+  }
+
+  const installedEntryIds = manifestEntries
+    .filter(([, m]) => m.group === 'entry')
+    .map(([id]) => id);
+  const installedTrgRoutes = manifestEntries
+    .filter(([, m]) => m.group === 'trg')
+    .flatMap(([, m]) => m.routeIds);
+  const activeValidEntryIds = new Set<string>(
+    installedEntryIds.length > 0 ? installedEntryIds : VALID_PROVIDER_ENTRY_IDS
+  );
+  const activeValidTrgRoutes = new Set<string>(
+    installedTrgRoutes.length > 0 ? installedTrgRoutes : VALID_TRG_ROUTE_IDS
+  );
+
+  const safeTriggerMap: Record<string, TrgRouteId> = {};
+  for (const [trigger, targetId] of Object.entries(base.routing.triggerTargetMap)) {
+    if (activeValidTrgRoutes.has(targetId)) {
+      safeTriggerMap[trigger] = targetId;
+    }
   }
 
   const safeBase: GlobalAppConfig = {
@@ -311,20 +370,22 @@ export function resolveGlobalAppConfig(
     site: { ...base.site },
     routing: {
       ...base.routing,
-      triggerTargetMap: { ...base.routing.triggerTargetMap },
+      triggerTargetMap: safeTriggerMap,
     },
     popup: { ...base.popup },
     profiles: { ...base.profiles },
     pages: resolvedPages as AppPagesConfig,
   };
 
-  // Safe active-page removal fallback (JPM-06)
-  if (!VALID_PROVIDER_ENTRY_IDS.has(safeBase.routing.activeEntryPageId)) {
-    const firstEntry = DYNAMIC_PROVIDER_ENTRY_IDS[0] ?? ENTRY_PAGE_IDS.chats;
+  // Safe active-page removal fallback (BUG-06 / JPM-06)
+  if (!activeValidEntryIds.has(safeBase.routing.activeEntryPageId)) {
+    const firstEntry =
+      installedEntryIds[0] ?? DYNAMIC_PROVIDER_ENTRY_IDS[0] ?? ENTRY_PAGE_IDS.chats;
     safeBase.routing.activeEntryPageId = firstEntry as ProviderEntryPageId;
   }
-  if (!VALID_TRG_ROUTE_IDS.has(safeBase.routing.activeTrgPageId)) {
-    const firstTrg = INSTALLED_TRG_ROUTE_IDS[0] ?? TRG_ROUTE_IDS.windowsLight;
+  if (!activeValidTrgRoutes.has(safeBase.routing.activeTrgPageId)) {
+    const firstTrg =
+      installedTrgRoutes[0] ?? INSTALLED_TRG_ROUTE_IDS[0] ?? TRG_ROUTE_IDS.windowsLight;
     safeBase.routing.activeTrgPageId = firstTrg as TrgRouteId;
   }
 
@@ -349,11 +410,19 @@ export function resolveGlobalAppConfig(
     if (isAppConfigView(override.routing.defaultView)) {
       safeBase.routing.defaultView = override.routing.defaultView;
     }
-    if (isProviderEntryPageId(override.routing.activeEntryPageId)) {
-      safeBase.routing.activeEntryPageId = override.routing.activeEntryPageId;
+    if (
+      typeof override.routing.activeEntryPageId === 'string' &&
+      activeValidEntryIds.has(override.routing.activeEntryPageId)
+    ) {
+      safeBase.routing.activeEntryPageId = override.routing
+        .activeEntryPageId as ProviderEntryPageId;
     }
-    if (isTrgRouteId(override.routing.activeTrgPageId)) {
-      safeBase.routing.activeTrgPageId = override.routing.activeTrgPageId;
+    if (
+      typeof override.routing.activeTrgPageId === 'string' &&
+      activeValidTrgRoutes.has(override.routing.activeTrgPageId)
+    ) {
+      safeBase.routing.activeTrgPageId = override.routing
+        .activeTrgPageId as TrgRouteId;
     }
     if (typeof override.routing.allowUrlOverride === 'boolean') {
       safeBase.routing.allowUrlOverride = override.routing.allowUrlOverride;
@@ -372,6 +441,7 @@ export function resolveGlobalAppConfig(
       );
     }
     if (isPlainObject(override.routing.triggerTargetMap)) {
+      const nextMap: Record<string, TrgRouteId> = {};
       for (const [trigger, targetId] of Object.entries(
         override.routing.triggerTargetMap
       )) {
@@ -379,11 +449,13 @@ export function resolveGlobalAppConfig(
         if (
           cleanTrigger &&
           !FORBIDDEN_MAP_KEYS.has(cleanTrigger) &&
-          isTrgRouteId(targetId)
+          typeof targetId === 'string' &&
+          activeValidTrgRoutes.has(targetId)
         ) {
-          safeBase.routing.triggerTargetMap[cleanTrigger] = targetId;
+          nextMap[cleanTrigger] = targetId as TrgRouteId;
         }
       }
+      safeBase.routing.triggerTargetMap = nextMap;
     }
   }
 
@@ -803,14 +875,18 @@ function validateSimpleSectionsPage<
 }
 
 function validateAppPagesPatch(
-  rawPages: unknown
+  rawPages: unknown,
+  installedManifests: typeof PAGE_MANIFESTS = PAGE_MANIFESTS
 ): { ok: true; patch: PartialAppPagesConfig } | { ok: false; error: string } {
   if (!isPlainObject(rawPages)) {
     return { ok: false, error: 'pages must be an object.' };
   }
+  const installedIds = Object.keys(installedManifests);
+  const allowedIds =
+    installedIds.length > 0 ? new Set(installedIds) : ALLOWED_PAGE_CONFIG_IDS;
   const pagesPatch: PartialAppPagesConfig = {};
   for (const [pageId, rawPage] of Object.entries(rawPages)) {
-    if (FORBIDDEN_MAP_KEYS.has(pageId) || !ALLOWED_PAGE_CONFIG_IDS.has(pageId)) {
+    if (FORBIDDEN_MAP_KEYS.has(pageId) || !allowedIds.has(pageId)) {
       return { ok: false, error: `Unknown page config ID "${pageId}".` };
     }
     if (rawPage === undefined) {

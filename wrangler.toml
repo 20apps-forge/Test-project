@@ -16,10 +16,9 @@ pages_build_output_dir = "dist"
 # Optional Edge API security & rate limiting variables
 # [vars]
 # REQUIRE_AUTH_FOR_READS = "false"
+# ALLOW_UNAUTHENTICATED_ADMIN = "false"
 # FORCE_SYNC_ON_READ = "true"
 # Explicit comma-separated origin allowlist (wildcard '*' is ignored when API_AUTH_TOKEN is set)
 # CORS_ALLOWED_ORIGIN = "https://admin.example.com"
 # RATE_LIMIT_MAX_MUTATING_PER_MIN = "120"
-# (Set API_AUTH_TOKEN via: npx wrangler pages secret put API_AUTH_TOKEN; required for /api/admin/* whenever DB, DATABASE_URL, or APP_STATE_KV is bound)
-
-
+# (Set API_AUTH_TOKEN via: npx wrangler pages secret put API_AUTH_TOKEN; /api/admin/* fails closed by default unless ALLOW_UNAUTHENTICATED_ADMIN = "true")

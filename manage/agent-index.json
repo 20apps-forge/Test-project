@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "project": "ha4k/Test-project",
+  "project": "messenger-clone",
   "purpose": "Machine-readable index for AI coding agents creating or modifying page packages in src/pages/{entry,trg}/.",
   "entryPoints": {
     "agentPlaybook": "manage/AGENTS.md",

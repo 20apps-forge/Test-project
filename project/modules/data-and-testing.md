@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Automated Test Suites (`58` Passing Tests Across `13` Files)
+## 3. Automated Test Suites (`122` Passing Tests Across `16` Files)
 
 Run all suites together with:
 ```bash
@@ -36,16 +36,19 @@ npm test
 
 | Test File | Tests | What It Verifies |
 | :--- | :---: | :--- |
-| `server.test.ts` | 11 | `/api/health` (`GET` & `HEAD`, `storageMode`), `OPTIONS /api/config`, `GET`/`PATCH /api/config` (`pages` persistence & `400` validation), `/api/chats`, `/api/chats/:id/{messages,read,mute}`, `/api/workspace/tasks`, `POST /api/chats/profiles`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
-| `functions/api/cloudflareApi.test.ts` | 7 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS`, `HEAD /api/health`, `storageMode`, `/api/chats`), cross-isolate mocked D1 SQL & `APP_STATE_KV` state persistence (`pages`), `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, edge purity (`0` `node:` imports), and corrupt/throwing DB/KV degradation. |
-| `src/core/db/sqlStateStore.test.ts` | 3 | `0` `node:` imports in `sqlStateStore.ts`/`schema.ts`, cold-restart SQLite persistence (`pages`, chats, messages, tasks), schema-free future `page_configs` rows, corrupt JSON fallback, and broken-DB resilience. |
-| `src/core/workspaceStore.test.ts` | 8 | Initial state defaults (including `profileConfig`), task add/validation/cycle, message append/mute/accordions/reset filters, `Escape` priority, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `SET_PROFILE_CONFIG`, `clampRuntimeDelayMs`, and `formatRuntimeDisplay` (`sqlite`, `postgresql`, `cloudflare-d1`, `cloudflare-kv`, `memory`, offline). |
-| `src/App.Config.test.ts` | 6 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `pages` linked to all 5 `page.config.tsx` modules), `resolveGlobalAppConfig` (including per-page merge/fallback), `validateAppConfigPatch` bounds/types/nested `pages` schema, and runtime routing behavior. |
-| `src/components/pageConfig.test.ts` | 3 | Existence, zero-import/zero-JSX/zero-DOM pure-JSON compliance, JSON roundtrip parity, 1:1 default string parity, and safe `resolve*PageConfig()` fallback across all 5 `page.config.tsx` files. |
+| `server.test.ts` | 26 | `/api/health` & `/api/admin/health` (`GET` & `HEAD`, non-blocking ping), `OPTIONS /api/config`, `GET /api/config` & `/api/chats` (`ETag`/`304`, `Cache-Control`, `Vary`), `/api/admin/*` CRUD + rollback + config history, `403 ADMIN_ONLY` legacy locks, `ReadableStream` >100 KB early abort, pre-auth brute-force `429`, `ENABLE_ADMIN_STATIC=true`, `Permissions-Policy`, `resolveNodePersistence()`, and cold-restart SQLite persistence. |
+| `functions/api/cloudflareApi.test.ts` | 17 | Cloudflare Pages `createPagesApiHandler` parity (`OPTIONS`, `HEAD /api/health`, `/api/chats`), default fail-closed `/api/admin/*` (`503 ADMIN_AUTH_NOT_CONFIGURED`), `DB -> DATABASE_URL -> APP_STATE_KV -> memory` precedence, differential D1 batching (`105+` rows), Neon HTTP timeout, `KvRevisionConflictError`, `ETag`/`304`, edge purity (`0` `node:` imports), and corrupt/throwing DB/KV degradation. |
+| `scripts/manageApp.test.ts` | 13 | Isolated `node:vm` sandbox tests for dev-only `manage/{app,zip}.js`: manifest schema parity, `meta` editor + validation, read-only tracked config badges, `loadLiveDevRuntimeStatus()` health parity, path traversal guard, CRC-32/ZIP-bomb caps, and `manage/` + `admin/{node_modules,dist}` export exclusion. |
+| `src/core/db/sqlStateStore.test.ts` | 12 | `0` `node:` imports in `sqlStateStore.ts`/`schema.ts`, `7`-table persistence (`config_history` included), cold-restart SQLite roundtrips, pinned `pg` `txClient` reads, Neon HTTP timeouts, non-blocking health probe, differential D1 pruning, corrupt JSON fallback, and broken-DB resilience. |
+| `src/App.Config.test.ts` | 8 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `apiTimeoutMs` `500..60000`, `pages`), `resolveGlobalAppConfig` (`triggerTargetMap` exact replacement & uninstalled manifest filtering), and `validateAppConfigPatch` bounds/types/nested `pages` schema. |
+| `src/core/workspaceStore.test.ts` | 7 | Initial state defaults (`profileConfig`), `21` reducer actions (`SELECT_CHAT` `preserveMobileView` & local unread clear, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `MERGE_CHAT_THREAD`, `HANDLE_ESCAPE`), and `clampRuntimeDelayMs`. |
+| `src/data/profileGenerator.test.ts` | 5 | 10,000-name pool uniqueness, deterministic seeded generation, `direct` vs `all` scope + `all -> direct` restoration, default restore preserving user edits, `randomuser.me` HTTPS parser & partial fallback merge. |
+| `src/trgCore/trgRouting.test.ts` | 5 | `buildTargetRegistry`, `mergeInstalledTargetManifests`, `resolveTargetPage`, `resolveTargetByTrigger`, `resolveTrgComponent` decoupled fallback (`0` static `trgpages` imports), and uninstalled built-in route exclusion. |
+| `scripts/adminApp.test.ts` | 5 | Admin Control Center V2 source contracts: React `ErrorBoundary`, Sidebar/Mobile Drawer accessibility & ARIA (`SBA-01`..`SBA-05`), flat `--radius: 0rem` tokens, `ConfigSection` key stability/guards, `LiveDataSection` concurrency & toast validation, and isolated Vite vendor chunking. |
+| `src/components/pageConfig.test.ts` | 4 | Zero-import/zero-JSX pure-JSON compliance, roundtrip parity, 1:1 default string parity, `notificationsLabel` accuracy, and safe `resolve*PageConfig()` fallback across all per-page `page.config.ts` modules. |
+| `src/core/pageManifest.test.ts` | 4 | Strict `validatePageManifest()` rules, `resolveConfigFromShape()`, and `validateConfigPatchAgainstShape()` including array prototype-key & element-type rejection. |
 | `src/data/mockChats.test.ts` | 4 | 9 seeded chats, `filterChats` across all 4 chips + search, null-safe `getActiveChat([])`, per-chat `getThreadItems`. |
-| `src/data/profileGenerator.test.ts` | 5 | 10,000-name pool uniqueness, seeded generation, `direct` vs `all` scope + `all->direct` restoration, default restore preserving user edits, `randomuser.me` HTTPS parser & partial fallback merge. |
-| `src/components/trgpages/windowsLight/windowsLight.test.ts` | 3 | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |
-| `src/components/trgpages/SupportPage/trgPopup.test.ts` | 1 | `SUPPORT_TRG_POPUPS` multi-popup registry & `resolveSupportTrgPopup()` fallback. |
-| `src/runner/entryRouting.test.ts` | 2 | `resolveEntryPageId`, `getEntryPageMeta`, and `buildEntryPopupConfig`. |
-| `src/trgCore/trgRouting.test.ts` | 2 | `resolveTargetPage` fallback and `resolveTargetByTrigger` mappings (`manual -> windowsLight`). |
+| `src/core/apiClient.test.ts` | 3 | Read-only typed HTTP client timeout guards (`apiTimeoutMs`), HTTP `status` propagation, and `extractSafeHttpUrl()` parsing. |
 | `src/globalAsset/globalAsset.test.ts` | 3 | `GLOBAL_ASSET_REGISTRY` bundles, `getPageAssets`, `getPageAssetMediaPath`, on-disk media folders, and `12/12` unique JPEG SHA-256 local girl avatars. |
+| `src/runner/entryRouting.test.ts` | 3 | `resolveEntryPageId`, `getEntryPageMeta`, `resolveEntryComponent` modular removal fallback, `App.tsx` shared `MainLayout` decoupling, and `buildEntryPopupConfig`. |
+| `src/components/trgpages/windowsLight/windowsLight.test.ts` | 3 | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |

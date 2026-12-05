@@ -16,7 +16,7 @@ curl -sS http://127.0.0.1:3000/api/health
 
 Verified response:
 ```json
-{"ok":true,"service":"messenger-clone-api","runtime":"express-node","timestamp":"2026-12-01T20:03:46.258Z"}
+{"ok":true,"service":"messenger-clone-api","storageMode":"memory","storageHealthy":true,"timestamp":"2026-12-05T05:49:08.836Z"}
 ```
 
 ## 2. Production Node.js Build & Run
@@ -62,12 +62,12 @@ async function main() {
   });
 
   const healthRes = await engine.handleRequest(
-    new Request('https://local.test/api/health')
+    new Request('https://local.test/api/admin/health')
   );
   const health = await healthRes.json();
 
   const profileRes = await engine.handleRequest(
-    new Request('https://local.test/api/chats/profiles', {
+    new Request('https://local.test/api/admin/chats/profiles', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 42 }),

@@ -77,8 +77,7 @@ test('resolveGlobalAppConfig merges valid DB overrides and safely falls back on 
   assert.equal(merged.routing.allowUrlOverride, false);
   assert.equal(merged.routing.autoTrgRouting, true);
   assert.equal(merged.routing.autoTrgRoutingDelayMs, 3500);
-  assert.equal(merged.routing.triggerTargetMap.custom, 'support-account');
-  assert.equal(merged.routing.triggerTargetMap['privacy-support'], 'support-privacy');
+  assert.deepEqual(merged.routing.triggerTargetMap, { custom: 'support-account' });
   assert.equal(merged.popup.enabled, false);
   assert.equal(merged.popup.autoShowOnEntry, false);
   assert.equal(merged.popup.autoShowDelayMs, 4200);
@@ -357,4 +356,33 @@ test('Phase 01 (PROD-08): validateAppConfigPatch rejects unknown nested keys ins
   );
   assert.equal(protoNested.ok, false);
 });
+
+test('Phase 01 (BUG-01): resolveGlobalAppConfig replaces triggerTargetMap when provided and preserves base map when omitted', () => {
+  const replaced = resolveGlobalAppConfig(
+    {
+      routing: {
+        triggerTargetMap: {
+          'account-help': 'windows-light',
+        },
+      },
+    },
+    GLOBAL_APP_CONFIG
+  );
+
+  assert.deepEqual(replaced.routing.triggerTargetMap, {
+    'account-help': 'windows-light',
+  });
+  assert.equal('privacy-support' in replaced.routing.triggerTargetMap, false);
+  assert.equal('manual' in replaced.routing.triggerTargetMap, false);
+
+  const preserved = resolveGlobalAppConfig(
+    { routing: { activeTrgPageId: 'support-privacy' } },
+    GLOBAL_APP_CONFIG
+  );
+  assert.deepEqual(
+    preserved.routing.triggerTargetMap,
+    GLOBAL_APP_CONFIG.routing.triggerTargetMap
+  );
+});
+
 

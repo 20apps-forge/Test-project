@@ -47,7 +47,9 @@ export function buildEntryPopupConfig(params: {
   return {
     enabled: popupSettings.enabled,
     title: `Continue to ${trgMeta.title}`,
-    description: `Triggered from ${providerMeta.providerName}. Review help topics in ${trgMeta.category}.`,
+    description: trgMeta.subtitle
+      ? `Triggered from ${providerMeta.providerName}. ${trgMeta.subtitle}`
+      : `Triggered from ${providerMeta.providerName}. Destination: ${trgMeta.category}.`,
     continueLabel: popupSettings.continueLabel,
     showTargetSelector: popupSettings.showTargetSelector,
     defaultTargetPageId: trgMeta.id,
@@ -95,6 +97,10 @@ export function EntryPopup({
 
   const providerMeta = getEntryPageMeta(entryPageId);
   const selectedTarget = resolveTargetPage(selectedTrgId);
+  const displayTitle = `Continue to ${selectedTarget.title}`;
+  const displayDescription = selectedTarget.subtitle
+    ? `Triggered from ${providerMeta.providerName}. ${selectedTarget.subtitle}`
+    : `Triggered from ${providerMeta.providerName}. Destination: ${selectedTarget.category}.`;
 
   return (
     <div
@@ -118,7 +124,7 @@ export function EntryPopup({
                 id="entry-popup-title"
                 className="text-base font-bold text-gray-900"
               >
-                {config.title}
+                {displayTitle}
               </h2>
             </div>
           </div>
@@ -135,7 +141,7 @@ export function EntryPopup({
         {/* Body */}
         <div className="p-5 flex flex-col gap-4">
           <p className="text-sm text-gray-600 leading-relaxed">
-            {config.description}
+            {displayDescription}
           </p>
 
           {config.showTargetSelector && (

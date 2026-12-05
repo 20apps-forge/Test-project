@@ -30,7 +30,7 @@ This report records the exact source-to-documentation verification performed acr
 | Entry & Target Runners (`src/runner/*`, `src/trgCore/*`) | `ACTIVE_ENTRY_PAGE_ID`, `ALL_ENTRY_PAGE_IDS`, `ENTRY_PAGE_REGISTRY`, `ENTRY_PAGE_LIST`, `EntryPageRenderer`, `resolveEntryPageId`, `getEntryPageMeta`, `EntryPopup`, `buildEntryPopupConfig`, `ACTIVE_TRG_PAGE_ID`, `TRG_PAGE_REGISTRY`, `TRG_PAGE_LIST`, `TrgPageRenderer`, `resolveTargetPage`, `resolveTargetByTrigger` | [`api/modules.md`](./api/modules.md), [`guides/advanced-usage.md`](./guides/advanced-usage.md) |
 | Entry & Target Pages (`src/entryPages/*`, `src/trgpages/*`) | `ChatsPage`, `InstagramEntryPage`, `SupportPage`, `WindowsLightPage`, Page ID constants & prop interfaces (`2` entry + `2` trg active pages) | [`api/modules.md`](./api/modules.md), [`api/types.md`](./api/types.md) |
 | Standalone Admin Control Center (`admin/`) | React 19 + Vite 8 + Tailwind CSS v4 + Cloudflare Pages SPA (`AuthGate`, `OverviewSection`, `ConfigSection`, `LiveDataSection` incl. Profiles/Chats/Messages/Tasks, `HistorySection`, `JsonInspectorSection`, `LivePreviewPane`) | [`api/http-and-edge-api.md`](./api/http-and-edge-api.md), `admin/CLOUDFLARE-DEPLOY.md` |
-| Isolated UI & Popups (`src/components/**`) | `ErrorBoundary`, `ChatsEntryPopup`, `InstagramEntryPopup`, `TopBannerTrgPopup`, `MainDialogTrgPopup`, `FloatingCardNoticeModel`, `BottomBarNoticeModel`, `resolveWindowsLightBackground`, UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`, `TopNav`, `MainLayout`, `Chat*`). Note: `SupportTrgPopup` exists as a decoupled standalone module (`SupportPage/trgPopup.tsx`) and is not mounted on the read-only `SupportPage`. | [`api/modules.md`](./api/modules.md), [`architecture/codebase-structure.md`](./architecture/codebase-structure.md) |
+| Isolated UI & Shared Layout (`src/components/**`) | `ErrorBoundary`, `MainLayout` (`src/components/shared/`), `ChatsEntryPopup`, `InstagramEntryPopup`, `TopBannerTrgPopup`, `MainDialogTrgPopup`, `FloatingCardNoticeModel`, `BottomBarNoticeModel`, `resolveWindowsLightBackground`, UI primitives (`Avatar`, `IconButton`, `SearchInput`, `PillTab`, `Card`, `Accordion`, `TopNav`, `Chat*`). | [`api/modules.md`](./api/modules.md), [`architecture/codebase-structure.md`](./architecture/codebase-structure.md) |
 | Centralized Asset Registry (`src/globalAsset/index.ts`) | `GLOBAL_ASSET_REGISTRY`, `CHATS_LOCAL_AVATAR_POOL`, `getChatsAvatarPool`, `getPageAssets`, `getPageAssetMediaPath` | [`api/functions.md`](./api/functions.md), [`architecture/internal-systems.md`](./architecture/internal-systems.md) |
 
 ---
@@ -48,10 +48,10 @@ This report records the exact source-to-documentation verification performed acr
 | Check / Example | Execution Command | Verified Scope & Result |
 | :--- | :--- | :--- |
 | Manifest Codegen | `npm run pages:sync` | **PASS** — `2` entry + `2` trg pages synced |
-| TypeScript Triple Lint | `npm run lint` | **PASS (`0` errors)** — Root `tsconfig.json` + `functions/tsconfig.json` + `admin/` (`lint:admin`) |
-| Full Test Suite | `npm test` | **PASS (`107 / 107`)** — `tsx --test` across `src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts` |
+| API / Edge Security & Caching | `createApiEngine` + Cloudflare Workers | **PASS** — Default fail-closed Edge `/api/admin/*` (`503`), streaming `>100 KB` abort, `ETag`/`304` on config/chats/messages, non-blocking health probe |
+| Full Test Suite | `npm test` | **PASS (`122 / 122`)** — `tsx --test` across `16` test files (`src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts`) |
 | Root Production Build | `npm run build` | **PASS** — `dist/` clean (`manage/` & `admin/` excluded) |
-| Standalone Admin Build | `npm run build:admin` | **PASS** — `admin/dist/` isolated (pinned `root` & `outDir`) |
+| Standalone Admin Build | `npm run build:admin` | **PASS** — `admin/dist/` isolated (`404.37 kB` max chunk, zero warnings) |
 | Cloudflare Pages Build | `npm run cf:build` | **PASS** — `vite build` + `wrangler pages functions build` (`0` `node:`/`react` imports) |
 | Security Audit | `npm audit --omit=dev` | **PASS** — `0` production vulnerabilities |
 

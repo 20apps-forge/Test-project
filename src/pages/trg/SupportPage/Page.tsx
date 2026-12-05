@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   FileText,
   LifeBuoy,
   Monitor,
@@ -9,11 +8,10 @@ import {
 import { ChatItem } from '../../../data/mockChats';
 import {
   resolveTargetPage,
-  TRG_PAGE_LIST,
   TrgPageId,
 } from '../../../trgCore/trgRouting';
 import { TRG_PAGE_IDS } from '../../../App.Config';
-import { Card, PillTab } from '../../../components/trgpages/SupportPage/ui';
+import { Card } from '../../../components/trgpages/SupportPage/ui';
 import {
   SUPPORT_PAGE_CONFIG,
   type SupportPageConfig,
@@ -25,8 +23,8 @@ export interface SupportPageProps {
   activeTrgPageId: TrgPageId;
   activeChat: ChatItem | null;
   entryProviderLabel: string;
-  onSelectTrgPage: (id: TrgPageId) => void;
-  onBackToEntry: () => void;
+  onSelectTrgPage?: (id: TrgPageId) => void;
+  onBackToEntry?: () => void;
   pageConfig?: SupportPageConfig;
 }
 
@@ -41,8 +39,6 @@ export function SupportPage({
   activeTrgPageId,
   activeChat,
   entryProviderLabel,
-  onSelectTrgPage,
-  onBackToEntry,
   pageConfig = SUPPORT_PAGE_CONFIG,
 }: SupportPageProps) {
   const targetRouteMeta = resolveTargetPage(activeTrgPageId);
@@ -51,7 +47,7 @@ export function SupportPage({
   return (
     <main className="flex-1 overflow-y-auto bg-fb-bg p-4 md:p-6">
       <div className="max-w-4xl mx-auto flex flex-col gap-5">
-        {/* Top Action Bar */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-gray-500">
@@ -65,33 +61,6 @@ export function SupportPage({
               {targetRouteMeta.subtitle}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={onBackToEntry}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-sm font-semibold text-white cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {pageConfig.header.backToEntryLabel}
-            </button>
-          </div>
-        </div>
-
-        {/* Target Support Variant Switcher (Controlled by trgCore) */}
-        <div
-          className="flex items-center gap-2 overflow-x-auto pb-1"
-          role="tablist"
-          aria-label="Support target pages"
-        >
-          {TRG_PAGE_LIST.map((variant) => (
-            <PillTab
-              key={variant.id}
-              active={variant.id === targetRouteMeta.id}
-              onClick={() => onSelectTrgPage(variant.id)}
-            >
-              {variant.category}
-            </PillTab>
-          ))}
         </div>
 
         {/* Primary Support Overview Card (Read-Only Config-Driven) */}

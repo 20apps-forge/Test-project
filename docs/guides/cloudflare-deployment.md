@@ -11,8 +11,9 @@ This repository contains **3 decoupled, production-ready Cloudflare Pages surfac
 
 | Command | Surface | Action |
 | :--- | :--- | :--- |
-| `npm run cf:build:all` | All 3 (`root` + `admin` + `manage`) | Runs `pages:sync`, builds Public `dist/` + `.wrangler/functions-dist/`, builds `admin/dist/`, and verifies `manage/`. |
-| `npm run cf:build` | Public + Functions (`messenger-clone`) | Builds `dist/` and compiles `.wrangler/functions-dist/index.js` (`0` `node:` imports). |
+| `npm run cf:build:all` | All 3 (`root` + `admin` + `manage`) | Runs `pages:sync` + `cf:provision`, builds Public `dist/` + `.wrangler/functions-dist/`, builds `admin/dist/`, and verifies `manage/`. |
+| `npm run cf:provision` | Build-Time Auto-Provisioner (`scripts/cf-auto-provision.ts`) | When `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set, creates (1st build) or reuses (subsequent rebuilds) D1 (`messenger-db`) & R2 (`messenger-clone-r2`), initializes `migrations/0001_initial.sql`, and binds `DB` + `APP_R2` in `wrangler.toml`. |
+| `npm run cf:build` | Public + Functions (`messenger-clone`) | Runs `pages:sync` + `cf:provision`, builds `dist/`, and compiles `.wrangler/functions-dist/index.js` (`0` `node:` imports). |
 | `npm run cf:dev` | Public + Functions (`messenger-clone`) | Runs `wrangler pages dev dist` locally. |
 | `npm run cf:deploy` | Public + Functions (`messenger-clone`) | Builds `dist/` and deploys via `wrangler pages deploy dist`. |
 | `npm run cf:d1:init` | Cloudflare D1 (`messenger-db`) | Applies `migrations/0001_initial.sql` (`7` tables) to local D1 via `wrangler d1 execute`. |
@@ -29,23 +30,38 @@ This repository contains **3 decoupled, production-ready Cloudflare Pages surfac
 
 ### Cloudflare Pages Build Configuration
 - **Root directory:** `/` *(repository root)*
-- **Build command:** `npm run build` *(automatically runs `prebuild` -> `npm run pages:sync`)*
+- **Build command:** `npm run build` *(automatically runs `prebuild` -> `npm run pages:sync && npm run cf:provision`)*
 - **Build output directory:** `dist`
 - **Functions directory:** `functions/` *(auto-detected by Cloudflare Pages; `public/_routes.json` scopes Worker invocations strictly to `/api/*`)*
 
-### Edge Persistence Precedence (`DB -> DATABASE_URL -> APP_STATE_KV -> memory`)
+### Zero-Touch Build-Time D1 & R2 Auto-Provisioning (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`)
+If you add the following two build environment variables in Cloudflare Pages (**Settings → Environment variables**) or your CI build environment:
+```text
+CLOUDFLARE_API_TOKEN=<token-with-D1:Edit-R2:Edit-Pages:Edit>
+CLOUDFLARE_ACCOUNT_ID=<your-cloudflare-account-id>
+```
+then `npm run build` / `npm run cf:build` automatically runs `scripts/cf-auto-provision.ts`:
+1. **First Build:** Automatically creates the D1 database (`CF_D1_DATABASE_NAME`, default `messenger-db`), initializes all `7` SQL tables from `migrations/0001_initial.sql`, creates the R2 bucket (`CF_R2_BUCKET_NAME`, default `messenger-clone-r2`), patches the Cloudflare Pages project bindings (`CF_PAGES_PROJECT_NAME`, default `messenger-clone`), and writes the active `[[d1_databases]]` (`DB`) and `[[r2_buckets]]` (`APP_R2`) bindings into `wrangler.toml`.
+2. **Every Subsequent Rebuild / Redeploy:** Queries Cloudflare REST API v4 first (`GET /d1/database?name=messenger-db` and `GET /r2/buckets/messenger-clone-r2`), detects the already-created D1 UUID and R2 bucket, and **reuses them idempotently** without creating duplicate databases or buckets.
+3. **Without Credentials:** When `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is not set, `npm run cf:provision` logs `[cf-provision] Skipped` and exits `0`.
+
+### Edge Persistence Precedence (`DB + APP_R2 -> DB -> DATABASE_URL -> APP_R2 -> APP_STATE_KV -> memory`)
 `functions/api/[[path]].ts` selects the highest-priority persistence binding configured on the Pages project:
-1. **Cloudflare D1 (`DB` binding — Recommended SQL):**
+1. **Cloudflare D1 + R2 Dual Mode (`DB` + `APP_R2` bindings — `storageMode: 'cloudflare-d1+r2'`):**
+   Used automatically when both `DB` and `APP_R2` are bound (e.g. via build-time auto-provisioning). D1 acts as the primary relational SQL authority (`d1.batch()`), while every save mirrors a JSON backup snapshot into R2 (`messenger-clone:api-state:v1.json`) and transparently recovers from R2 if D1 is ever cold/empty.
+2. **Cloudflare D1 Standalone (`DB` binding — `storageMode: 'cloudflare-d1'`):**
    ```bash
    npx wrangler d1 create messenger-db
    npx wrangler d1 execute messenger-db --remote --file=./migrations/0001_initial.sql
    ```
    Bind `DB` to `messenger-db` in `wrangler.toml` or Cloudflare Pages Dashboard → **Settings → Bindings**.
-2. **Neon Serverless Postgres (`DATABASE_URL` secret/variable):**
+3. **Neon Serverless Postgres (`DATABASE_URL` secret/variable — `storageMode: 'postgresql'`):**
    Uses stateless HTTP queries (`@neondatabase/serverless`) with a `10000ms` timeout and automatic `SCHEMA_STATEMENTS` initialization.
-3. **Cloudflare Workers KV (`APP_STATE_KV` binding):**
+4. **Cloudflare R2 Standalone (`APP_R2` binding — `storageMode: 'cloudflare-r2'`):**
+   Uses monotonic `_r2Rev` optimistic concurrency (`functions/api/r2StateStore.ts`), returning HTTP `409 Conflict` (`KV_REVISION_CONFLICT`) if concurrent isolate writes collide.
+5. **Cloudflare Workers KV (`APP_STATE_KV` binding — `storageMode: 'cloudflare-kv'`):**
    Uses monotonic `_kvRev` optimistic concurrency (`functions/api/kvStateStore.ts`), returning HTTP `409 Conflict` (`KV_REVISION_CONFLICT`) if concurrent isolate writes collide.
-4. **In-Memory Fallback (`memory`):**
+6. **In-Memory Fallback (`memory`):**
    Used automatically when no bindings are configured.
 
 ### Security, CORS & Cross-Origin Live Preview Headers

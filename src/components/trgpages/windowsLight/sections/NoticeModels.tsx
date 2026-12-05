@@ -1,8 +1,10 @@
-import { Layers, X } from 'lucide-react';
+import { GLOBAL_ASSET_REGISTRY } from '../../../../globalAsset';
 import {
   WINDOWS_LIGHT_PAGE_CONFIG,
   type WindowsLightPageConfig,
 } from '../page.config';
+
+const WINDOWS_LIGHT_PHOTOS = GLOBAL_ASSET_REGISTRY.trgpages.windowsLight.photos;
 
 export type WindowsLightNoticeModelId = 'floating-card-notice' | 'bottom-bar-notice';
 
@@ -32,7 +34,7 @@ export interface FloatingCardNoticeModelProps {
 }
 
 /**
- * NoticeModel #1: Compact floating corner notice card (in-flow below popups on <lg, fixed bottom-right on lg+).
+ * NoticeModel #1: Compact floating corner notice card (always fixed at bottom-right across all screen sizes).
  */
 export function FloatingCardNoticeModel({
   isOpen,
@@ -45,20 +47,34 @@ export function FloatingCardNoticeModel({
     <aside
       aria-label="Floating mockup notice card"
       data-notice-model-id="floating-card-notice"
-      className="relative w-full max-w-[460px] lg:fixed lg:bottom-[50px] lg:right-4 lg:w-[228px] bg-white border border-[#dadce0] rounded-[4px] px-3.5 py-2.5 z-30 flex items-center justify-between gap-3 lg:flex-col lg:items-center lg:text-center lg:gap-1.5"
+      className="fixed bottom-[46px] right-3 sm:bottom-[50px] sm:right-4 w-[196px] sm:w-[228px] max-w-[calc(100vw-1.5rem)] bg-white border border-[#dadce0] rounded-[4px] px-3.5 py-2.5 z-30 flex flex-col items-center text-center gap-1.5"
     >
       <button
         type="button"
         onClick={onClose}
         aria-label={config.closeAriaLabel}
-        className="lg:absolute lg:top-1.5 lg:right-1.5 order-3 lg:order-none w-6 h-6 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
       >
-        <X className="w-3.5 h-3.5" />
+        <img
+          src={WINDOWS_LIGHT_PHOTOS.closeIcon}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          data-global-asset="closeIcon"
+          className="w-3.5 h-3.5 object-contain opacity-70"
+        />
       </button>
 
-      <div className="flex flex-col items-start lg:items-center min-w-0">
+      <div className="flex flex-col items-center min-w-0">
         <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#202124]">
-          <Layers className="w-3.5 h-3.5 text-[#0078d4] flex-shrink-0" />
+          <img
+            src={WINDOWS_LIGHT_PHOTOS.logo}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            data-global-asset="logo"
+            className="w-3.5 h-3.5 object-contain flex-shrink-0"
+          />
           <span className="truncate">{config.brandName}</span>
         </div>
         <p className="text-[11.5px] text-[#5f6368] leading-snug">
@@ -71,20 +87,17 @@ export function FloatingCardNoticeModel({
 
 export interface BottomBarNoticeModelProps {
   isOpen: boolean;
-  onBackToEntry: () => void;
+  onBackToEntry?: () => void;
   secondaryTargetLabel?: string;
   onSelectSecondaryTarget?: () => void;
   config?: WindowsLightPageConfig['bottomBarNotice'];
 }
 
 /**
- * NoticeModel #2: Compact fixed bottom status notice bar.
+ * NoticeModel #2: Compact fixed bottom status notice bar (read-only status bar with zero cross-page or back buttons).
  */
 export function BottomBarNoticeModel({
   isOpen,
-  onBackToEntry,
-  secondaryTargetLabel,
-  onSelectSecondaryTarget,
   config = WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
 }: BottomBarNoticeModelProps) {
   if (!isOpen) return null;
@@ -99,25 +112,6 @@ export function BottomBarNoticeModel({
       <span className="truncate text-white/90">
         {config.noticeText}
       </span>
-
-      <div className="flex items-center gap-1.5 flex-shrink-0">
-        {secondaryTargetLabel && onSelectSecondaryTarget && (
-          <button
-            type="button"
-            onClick={onSelectSecondaryTarget}
-            className="px-2.5 py-1 rounded-[3px] bg-white/10 hover:bg-white/20 text-white/90 text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
-          >
-            {secondaryTargetLabel}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onBackToEntry}
-          className="px-2.5 py-1 rounded-[3px] bg-[#0078d4] hover:bg-[#006cbd] text-white text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
-        >
-          {config.backLabel}
-        </button>
-      </div>
     </div>
   );
 }

@@ -7,12 +7,20 @@ pages_build_output_dir = "dist"
 # binding = "APP_STATE_KV"
 # id = "<your-kv-namespace-id>"
 
+# BEGIN AUTO-PROVISIONED BINDINGS
+# Auto-populated at build time by scripts/cf-auto-provision.ts when CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are set.
 # Optional Cloudflare D1 SQL database (create via: npx wrangler d1 create messenger-db)
 # Initialize schema: npx wrangler d1 execute messenger-db --remote --file=./migrations/0001_initial.sql
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "messenger-db"
 # database_id = "<your-d1-database-id>"
+#
+# Optional Cloudflare R2 storage bucket (create via: npx wrangler r2 bucket create messenger-clone-r2)
+# [[r2_buckets]]
+# binding = "APP_R2"
+# bucket_name = "messenger-clone-r2"
+# END AUTO-PROVISIONED BINDINGS
 
 # Optional Edge API security & rate limiting variables
 # [vars]

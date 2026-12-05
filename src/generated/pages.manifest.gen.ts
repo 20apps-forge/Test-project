@@ -163,7 +163,16 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       "responseEta": "Mockup preview"
     },
     "assets": {
-      "photos": {},
+      "photos": {
+        "bg": "/src/globalAsset/trgpages/windowsLight/photos/bg.png",
+        "logo": "/src/globalAsset/trgpages/windowsLight/photos/logo.png",
+        "icon": "/src/globalAsset/trgpages/windowsLight/photos/icon.svg",
+        "deviceIcon": "/src/globalAsset/trgpages/windowsLight/photos/device.svg",
+        "shieldIcon": "/src/globalAsset/trgpages/windowsLight/photos/shield.svg",
+        "lockIcon": "/src/globalAsset/trgpages/windowsLight/photos/lock.svg",
+        "closeIcon": "/src/globalAsset/trgpages/windowsLight/photos/close.svg",
+        "reopenIcon": "/src/globalAsset/trgpages/windowsLight/photos/reopen.svg"
+      },
       "videos": {},
       "audio": {}
     },
@@ -366,7 +375,16 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
       "responseEta": "Mockup preview"
     },
     "assets": {
-      "photos": {},
+      "photos": {
+        "bg": "/src/globalAsset/trgpages/windowsLight/photos/bg.png",
+        "logo": "/src/globalAsset/trgpages/windowsLight/photos/logo.png",
+        "icon": "/src/globalAsset/trgpages/windowsLight/photos/icon.svg",
+        "deviceIcon": "/src/globalAsset/trgpages/windowsLight/photos/device.svg",
+        "shieldIcon": "/src/globalAsset/trgpages/windowsLight/photos/shield.svg",
+        "lockIcon": "/src/globalAsset/trgpages/windowsLight/photos/lock.svg",
+        "closeIcon": "/src/globalAsset/trgpages/windowsLight/photos/close.svg",
+        "reopenIcon": "/src/globalAsset/trgpages/windowsLight/photos/reopen.svg"
+      },
       "videos": {},
       "audio": {}
     },

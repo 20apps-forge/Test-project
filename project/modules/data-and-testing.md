@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Automated Test Suites (`125` Passing Tests Across `16` Files)
+## 3. Automated Test Suites (`126` Passing Tests Across `16` Files)
 
 Run all suites together with:
 ```bash
@@ -48,7 +48,7 @@ npm test
 | `src/components/pageConfig.test.ts` | 4 | Zero-import/zero-JSX pure-JSON compliance, roundtrip parity, 1:1 default string parity, `notificationsLabel` accuracy, and safe `resolve*PageConfig()` fallback across all per-page `page.config.ts` modules. |
 | `src/core/pageManifest.test.ts` | 4 | Strict `validatePageManifest()` rules, `resolveConfigFromShape()`, and `validateConfigPatchAgainstShape()` including array prototype-key & element-type rejection. |
 | `src/data/mockChats.test.ts` | 4 | 9 seeded chats, `filterChats` across all 4 chips + search, null-safe `getActiveChat([])`, per-chat `getThreadItems`. |
+| `src/components/trgpages/windowsLight/windowsLight.test.ts` | 4 | `windowsLight` background image discovery (`bg.png` built-in vs fallback), `trgPopup` & `noticeModel` registry resolution, `GLOBAL_ASSET_REGISTRY` favicon/logo/popup icon wiring, and removal of back/cross-page routing buttons in `trgpages`. |
 | `src/core/apiClient.test.ts` | 3 | Read-only typed HTTP client timeout guards (`apiTimeoutMs`), HTTP `status` propagation, and `extractSafeHttpUrl()` parsing. |
-| `src/globalAsset/globalAsset.test.ts` | 3 | `GLOBAL_ASSET_REGISTRY` bundles, `getPageAssets`, `getPageAssetMediaPath`, on-disk media folders, and `12/12` unique JPEG SHA-256 local girl avatars. |
+| `src/globalAsset/globalAsset.test.ts` | 3 | `GLOBAL_ASSET_REGISTRY` bundles (including `windowsLight` `bg.png`, `logo.png`, `icon.svg`, and popup SVG icons verified on disk), `getPageAssets`, `getPageAssetMediaPath`, on-disk media folders, and `12/12` unique JPEG SHA-256 local girl avatars. |
 | `src/runner/entryRouting.test.ts` | 3 | `resolveEntryPageId`, `getEntryPageMeta`, `resolveEntryComponent` modular removal fallback, `App.tsx` shared `MainLayout` decoupling, and `buildEntryPopupConfig`. |
-| `src/components/trgpages/windowsLight/windowsLight.test.ts` | 3 | `windowsLight` background image discovery, `trgPopup` registry resolution, and `noticeModel` rendering config. |

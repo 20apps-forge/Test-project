@@ -1653,4 +1653,370 @@ test('CLOUDFLARE-DEPLOY Phase 01 (CF-01, CF-02, CF-04a): public/_headers no-stor
   assert.equal(await migratedStore.load(), null);
 });
 
+test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-02 (CF-AUTO-01..05): idempotent 1st-build D1+R2 create vs 2nd-build reuse, wrangler.toml binding injection, cloudflare-d1+r2 backup mirror/cold recovery, and standalone cloudflare-r2 409 conflict', async () => {
+  const os = await import('node:os');
+  const {
+    AUTO_PROVISION_BEGIN_MARKER,
+    AUTO_PROVISION_END_MARKER,
+    runCloudflareAutoProvision,
+  } = await import('../../scripts/cf-auto-provision');
+  const { CLOUDFLARE_R2_STATE_KEY, R2BucketLike } = await import(
+    './r2StateStore'
+  );
+
+  // 0) Verify r2StateStore.ts has zero node: imports
+  const r2StoreSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'functions/api/r2StateStore.ts'),
+    'utf8'
+  );
+  assert.doesNotMatch(r2StoreSource, /from\s+['"]node:|getBuiltinModule/);
+
+  const tmpDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'cf-auto-provision-test-')
+  );
+  const tempWranglerPath = path.join(tmpDir, 'wrangler.toml');
+  const repoWranglerContent = fs.readFileSync(
+    path.resolve(process.cwd(), 'wrangler.toml'),
+    'utf8'
+  );
+  fs.writeFileSync(tempWranglerPath, repoWranglerContent, 'utf8');
+
+  try {
+    // 1) Missing credentials -> skips cleanly with zero network requests
+    let networkCalls = 0;
+    const skipRes = await runCloudflareAutoProvision({
+      env: {},
+      wranglerTomlPath: tempWranglerPath,
+      logger: () => {},
+      fetchFn: async () => {
+        networkCalls += 1;
+        throw new Error('Should not call fetch when credentials are missing');
+      },
+    });
+    assert.equal(skipRes.status, 'skipped');
+    assert.equal(skipRes.reason, 'missing-credentials');
+    assert.equal(networkCalls, 0);
+
+    // 2) Simulated Cloudflare REST API v4 state across 1st build (create) and 2nd build (reuse)
+    const cloudflareState = {
+      d1Databases: [] as Array<{ uuid: string; name: string }>,
+      r2Buckets: new Set<string>(),
+      d1CreateCalls: 0,
+      d1QueryCalls: 0,
+      r2CreateCalls: 0,
+      pagesPatchCalls: 0,
+      lastPatchedPagesConfig: null as unknown,
+    };
+
+    const mockCloudflareFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+
+      // D1 list lookup: GET /accounts/:id/d1/database?name=...
+      if (url.includes('/d1/database?name=') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: [...cloudflareState.d1Databases],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // D1 create: POST /accounts/:id/d1/database
+      if (url.endsWith('/d1/database') && method === 'POST') {
+        cloudflareState.d1CreateCalls += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { name: string };
+        const record = {
+          uuid: 'd1-auto-uuid-0001',
+          name: body.name,
+        };
+        cloudflareState.d1Databases.push(record);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: record,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // D1 SQL migration query: POST /accounts/:id/d1/database/:uuid/query
+      if (url.includes('/d1/database/d1-auto-uuid-0001/query') && method === 'POST') {
+        cloudflareState.d1QueryCalls += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { sql: string };
+        assert.match(body.sql, /CREATE TABLE IF NOT EXISTS app_config/);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // R2 lookup: GET /accounts/:id/r2/buckets/:name
+      if (url.includes('/r2/buckets/') && method === 'GET') {
+        const bucketName = decodeURIComponent(
+          url.split('/r2/buckets/')[1] ?? ''
+        );
+        if (cloudflareState.r2Buckets.has(bucketName)) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              result: { name: bucketName },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 10006, message: 'Bucket not found' }],
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // R2 create: PUT /accounts/:id/r2/buckets/:name
+      if (url.includes('/r2/buckets/') && method === 'PUT') {
+        cloudflareState.r2CreateCalls += 1;
+        const bucketName = decodeURIComponent(
+          url.split('/r2/buckets/')[1] ?? ''
+        );
+        cloudflareState.r2Buckets.add(bucketName);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: { name: bucketName },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Pages project lookup & patch: /accounts/:id/pages/projects/:project
+      if (url.includes('/pages/projects/') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: { name: 'messenger-clone' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/pages/projects/') && method === 'PATCH') {
+        cloudflareState.pagesPatchCalls += 1;
+        cloudflareState.lastPatchedPagesConfig = JSON.parse(
+          String(init?.body ?? '{}')
+        );
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: { name: 'messenger-clone' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      throw new Error(`Unexpected fetch in test: ${method} ${url}`);
+    };
+
+    const buildEnv = {
+      CLOUDFLARE_API_TOKEN: 'cf-test-token-secret',
+      CLOUDFLARE_ACCOUNT_ID: 'cf-test-account-12345',
+    };
+
+    // First build: creates D1, runs 0001_initial.sql, creates R2, patches Pages project, and updates wrangler.toml
+    const firstBuild = await runCloudflareAutoProvision({
+      env: buildEnv,
+      fetchFn: mockCloudflareFetch,
+      wranglerTomlPath: tempWranglerPath,
+      logger: () => {},
+    });
+
+    assert.equal(firstBuild.status, 'provisioned');
+    assert.equal(firstBuild.d1DatabaseName, 'messenger-db');
+    assert.equal(firstBuild.d1DatabaseId, 'd1-auto-uuid-0001');
+    assert.equal(firstBuild.d1Created, true);
+    assert.equal(firstBuild.d1Migrated, true);
+    assert.equal(firstBuild.r2BucketName, 'messenger-clone-r2');
+    assert.equal(firstBuild.r2Created, true);
+    assert.equal(firstBuild.pagesProjectPatched, true);
+    assert.equal(firstBuild.wranglerTomlUpdated, true);
+    assert.equal(cloudflareState.d1CreateCalls, 1);
+    assert.equal(cloudflareState.d1QueryCalls, 1);
+    assert.equal(cloudflareState.r2CreateCalls, 1);
+    assert.equal(cloudflareState.pagesPatchCalls, 1);
+
+    const updatedToml = fs.readFileSync(tempWranglerPath, 'utf8');
+    assert.ok(updatedToml.includes(AUTO_PROVISION_BEGIN_MARKER));
+    assert.ok(updatedToml.includes(AUTO_PROVISION_END_MARKER));
+    assert.match(
+      updatedToml,
+      /\[\[d1_databases\]\]\nbinding = "DB"\ndatabase_name = "messenger-db"\ndatabase_id = "d1-auto-uuid-0001"/
+    );
+    assert.match(
+      updatedToml,
+      /\[\[r2_buckets\]\]\nbinding = "APP_R2"\nbucket_name = "messenger-clone-r2"/
+    );
+
+    // Second build (rebuild/redeploy): reuses existing D1 & R2 with ZERO new creation calls
+    const secondBuild = await runCloudflareAutoProvision({
+      env: buildEnv,
+      fetchFn: mockCloudflareFetch,
+      wranglerTomlPath: tempWranglerPath,
+      logger: () => {},
+    });
+
+    assert.equal(secondBuild.status, 'provisioned');
+    assert.equal(secondBuild.d1DatabaseId, 'd1-auto-uuid-0001');
+    assert.equal(secondBuild.d1Created, false);
+    assert.equal(secondBuild.d1Migrated, false);
+    assert.equal(secondBuild.r2Created, false);
+    assert.equal(secondBuild.wranglerTomlUpdated, false);
+    // Creation counts remain strictly at 1 (no duplicate D1 or R2 created on rebuild)
+    assert.equal(cloudflareState.d1CreateCalls, 1);
+    assert.equal(cloudflareState.d1QueryCalls, 1);
+    assert.equal(cloudflareState.r2CreateCalls, 1);
+    assert.equal(fs.readFileSync(tempWranglerPath, 'utf8'), updatedToml);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 3) Runtime DB + APP_R2 dual mode ('cloudflare-d1+r2') mirrors backup to R2 and recovers cold empty D1 from R2
+  const primaryD1 = createMockD1Database();
+  const coldEmptyD1 = createMockD1Database();
+  const r2Objects = new Map<string, string>();
+  const mockR2: R2BucketLike = {
+    async get(key: string) {
+      const val = r2Objects.get(key);
+      if (val === undefined) return null;
+      return {
+        async text() {
+          return val;
+        },
+      };
+    },
+    async put(key: string, value: string) {
+      r2Objects.set(key, value);
+    },
+  };
+
+  try {
+    const dualIsolate = createPagesApiHandler();
+    const dualEnv: CloudflarePagesEnv = {
+      DB: primaryD1.d1,
+      APP_R2: mockR2,
+      ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+    };
+
+    const dualHealthRes = await invokePagesFunction(
+      dualIsolate,
+      '/api/admin/health',
+      undefined,
+      dualEnv
+    );
+    assert.equal(dualHealthRes.status, 200);
+    const dualHealth = (await dualHealthRes.json()) as {
+      storageMode: string;
+      storageHealthy: boolean;
+    };
+    assert.equal(dualHealth.storageMode, 'cloudflare-d1+r2');
+    assert.equal(dualHealth.storageHealthy, true);
+
+    const dualPatchRes = await invokePagesFunction(
+      dualIsolate,
+      '/api/admin/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          popup: { continueLabel: 'D1+R2 Mirrored Brand' },
+        }),
+      },
+      dualEnv
+    );
+    assert.equal(dualPatchRes.status, 200);
+    assert.equal(r2Objects.has(CLOUDFLARE_R2_STATE_KEY), true);
+
+    // Cold empty D1 bound alongside the R2 backup bucket transparently recovers state from R2
+    const recoveryIsolate = createPagesApiHandler();
+    const recoveredConfigRes = await invokePagesFunction(
+      recoveryIsolate,
+      '/api/config',
+      undefined,
+      {
+        DB: coldEmptyD1.d1,
+        APP_R2: mockR2,
+      }
+    );
+    assert.equal(recoveredConfigRes.status, 200);
+    const recoveredConfig = (await recoveredConfigRes.json()) as {
+      config: { popup: { continueLabel: string } };
+    };
+    assert.equal(
+      recoveredConfig.config.popup.continueLabel,
+      'D1+R2 Mirrored Brand'
+    );
+
+    // 4) Standalone APP_R2 mode ('cloudflare-r2') and HTTP 409 revision conflict
+    const r2OnlyIsolate = createPagesApiHandler();
+    const r2OnlyHealthRes = await invokePagesFunction(
+      r2OnlyIsolate,
+      '/api/admin/health',
+      undefined,
+      {
+        APP_R2: mockR2,
+        ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+      }
+    );
+    assert.equal(
+      ((await r2OnlyHealthRes.json()) as { storageMode: string }).storageMode,
+      'cloudflare-r2'
+    );
+
+    let r2ConflictCalls = 0;
+    const conflictR2: R2BucketLike = {
+      async get() {
+        r2ConflictCalls += 1;
+        const rev = r2ConflictCalls === 1 ? 1 : 2;
+        return {
+          async text() {
+            return JSON.stringify({ _r2Rev: rev });
+          },
+        };
+      },
+      async put() {
+        throw new Error('Should not reach R2 put() on revision conflict');
+      },
+    };
+
+    const r2ConflictIsolate = createPagesApiHandler();
+    const r2ConflictRes = await invokePagesFunction(
+      r2ConflictIsolate,
+      '/api/admin/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ popup: { continueLabel: 'Stale R2 Write' } }),
+      },
+      {
+        APP_R2: conflictR2,
+        ALLOW_UNAUTHENTICATED_ADMIN: 'true',
+      }
+    );
+    assert.equal(r2ConflictRes.status, 409);
+    const r2ConflictBody = (await r2ConflictRes.json()) as {
+      code: string;
+      error: string;
+    };
+    assert.equal(r2ConflictBody.code, 'KV_REVISION_CONFLICT');
+    assert.match(r2ConflictBody.error, /R2 state revision conflict/i);
+  } finally {
+    primaryD1.close();
+    coldEmptyD1.close();
+  }
+});
+
+
 

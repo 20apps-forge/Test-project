@@ -36,6 +36,45 @@ test('GLOBAL_ASSET_REGISTRY maps all entryPages and trgpages bundles cleanly', (
 
   const windowsLight = getPageAssets('trgpages', 'windowsLight');
   assert.equal(windowsLight.basePath, 'src/globalAsset/trgpages/windowsLight');
+  assert.deepEqual(Object.keys(windowsLight.photos).sort(), [
+    'bg',
+    'closeIcon',
+    'deviceIcon',
+    'icon',
+    'lockIcon',
+    'logo',
+    'reopenIcon',
+    'shieldIcon',
+  ]);
+  for (const [assetKey, assetUrl] of Object.entries(windowsLight.photos)) {
+    const absAssetPath = path.resolve(
+      process.cwd(),
+      assetUrl.replace(/^\/+/, '')
+    );
+    assert.equal(
+      fs.existsSync(absAssetPath),
+      true,
+      `Expected windowsLight asset ${assetKey} at ${absAssetPath} to exist`
+    );
+    const bytes = fs.readFileSync(absAssetPath);
+    if (assetUrl.endsWith('.png')) {
+      assert.equal(bytes[0], 0x89, `Invalid PNG header byte 0 in ${assetKey}`);
+      assert.equal(bytes[1], 0x50, `Invalid PNG header byte 1 in ${assetKey}`);
+      assert.equal(bytes[2], 0x4e, `Invalid PNG header byte 2 in ${assetKey}`);
+      assert.equal(bytes[3], 0x47, `Invalid PNG header byte 3 in ${assetKey}`);
+    } else if (assetUrl.endsWith('.svg')) {
+      assert.match(bytes.toString('utf8'), /<svg\b/i);
+    }
+  }
+  assert.ok(
+    fs.statSync(
+      path.resolve(
+        process.cwd(),
+        'src/globalAsset/trgpages/windowsLight/photos/bg.png'
+      )
+    ).size > 50_000,
+    'Downloaded windowsLight bg.png must be present on disk'
+  );
 
   assert.equal(getPageAssets('entryPages', 'WorkspacePage' as never), null);
   assert.equal(getPageAssets('entryPages', 'MissingPage' as never), null);

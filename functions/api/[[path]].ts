@@ -13,9 +13,16 @@ import {
   isValidPostgresConnectionUrl,
 } from './edgeDbAdapter';
 import { createKvStateStore, isKvNamespaceLike } from './kvStateStore';
+import {
+  createD1WithR2BackupPersistence,
+  createR2StateStore,
+  isR2BucketLike,
+  R2BucketLike,
+} from './r2StateStore';
 
 export interface CloudflarePagesEnv {
   DB?: D1Database;
+  APP_R2?: R2BucketLike;
   DATABASE_URL?: string;
   APP_STATE_KV?: KVNamespace;
   API_AUTH_TOKEN?: string;
@@ -50,7 +57,9 @@ export function createPagesApiHandler(
     Map<string, ApiEngine>
   >();
   const d1EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
+  const d1R2EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
   const neonEnginesByUrl = new Map<string, ApiEngine>();
+  const r2EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
   const kvEnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
 
   function buildSecurityCacheKey(opts: CreateApiEngineOptions): string {
@@ -109,6 +118,7 @@ export function createPagesApiHandler(
     const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
     const hasPersistentBinding = Boolean(
       env?.DB ||
+        env?.APP_R2 ||
         (typeof env?.DATABASE_URL === 'string' &&
           env.DATABASE_URL.trim().length > 0) ||
         env?.APP_STATE_KV
@@ -175,7 +185,26 @@ export function createPagesApiHandler(
     }
 
     const d1Binding = context.env?.DB;
+    const r2Binding = context.env?.APP_R2;
     if (isD1DatabaseLike(d1Binding)) {
+      if (isR2BucketLike(r2Binding)) {
+        const d1R2Engine = getOrCreateBindingEngine(
+          d1R2EnginesByBinding,
+          d1Binding,
+          secKey,
+          () =>
+            createApiEngine({
+              runtimeLabel: 'cloudflare-pages-functions',
+              storageLabel: 'cloudflare-d1+r2',
+              ...resolvedOptions,
+              persistence: createD1WithR2BackupPersistence(
+                createD1Persistence(d1Binding),
+                r2Binding
+              ),
+            })
+        );
+        return d1R2Engine.handleRequest(context.request);
+      }
       const d1Engine = getOrCreateBindingEngine(
         d1EnginesByBinding,
         d1Binding,
@@ -239,6 +268,22 @@ export function createPagesApiHandler(
         }
       }
       return neonEngine.handleRequest(context.request);
+    }
+
+    if (isR2BucketLike(r2Binding)) {
+      const r2Engine = getOrCreateBindingEngine(
+        r2EnginesByBinding,
+        r2Binding,
+        secKey,
+        () =>
+          createApiEngine({
+            runtimeLabel: 'cloudflare-pages-functions',
+            storageLabel: 'cloudflare-r2',
+            ...resolvedOptions,
+            persistence: createR2StateStore(r2Binding),
+          })
+      );
+      return r2Engine.handleRequest(context.request);
     }
 
     const kvBinding = context.env?.APP_STATE_KV;

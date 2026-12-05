@@ -29,10 +29,10 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
   - `resolveTargetByTrigger(sourceTrigger, routingConfig)`: Routes `'privacy-support'` -> `'support-privacy'`, `'account-help'` -> `'support-account'`, `'instagram-support'` -> `'support-help'`, `'manual'` -> `'windows-light'`.
 - `src/trgCore/TrgPageRenderer.tsx`:
   - Switches on `trgConfig.componentPageId` to mount either `<WindowsLightPage />` (`WINDOWS_LIGHT_TRG_PAGE_ID = 'windows-light-page'`) or `<SupportPage />` (`SUPPORT_TRG_PAGE_ID = 'support-center'`), forwarding optional `pagesConfig` slices.
-- `src/trgpages/SupportPage.tsx`:
-  - Displays Support Center header (`Back to Entry`, `Workspace Tasks`), target variant switcher (`General Support`, `Privacy & Safety`, `Account Diagnostics`), 3 context-aware help topic cards, and a **Submit a Support Request** form (driven optionally by `pageConfig?: SupportPageConfig` defaulting 1:1 to `SUPPORT_PAGE_CONFIG`) whose tickets save to Workspace Tasks via `onSubmitTicket` -> `POST /api/workspace/tasks`.
-- `src/trgpages/windowsLight.tsx`:
-  - Full-viewport light mockup target view (`WINDOWS_LIGHT_TRG_PAGE_ID`, driven optionally by `pageConfig?: WindowsLightPageConfig` defaulting 1:1 to `WINDOWS_LIGHT_PAGE_CONFIG`) with fixed responsive `<img data-bg-layer="windows-light">` background (auto-discovering `/src/globalAsset/trgpages/windowsLight/{,photos/}bg.<ext>` via `resolveWindowsLightBackground()` with remote fallback), compact stacked `TopBannerTrgPopup` & `MainDialogTrgPopup`, `FloatingCardNoticeModel`, and `BottomBarNoticeModel` (`Back` / `Workspace` / `Reopen All`).
+- `src/trgpages/SupportPage.tsx` (`src/pages/trg/SupportPage/Page.tsx`):
+  - Displays read-only Support Center header and 3 context-aware help topic cards (driven by `pageConfig?: SupportPageConfig` defaulting 1:1 to `SUPPORT_PAGE_CONFIG`) with zero back or cross-page navigation buttons.
+- `src/trgpages/windowsLight.tsx` (`src/pages/trg/windowsLight/Page.tsx`):
+  - Full-viewport light mockup target view (`WINDOWS_LIGHT_TRG_PAGE_ID`, driven optionally by `pageConfig?: WindowsLightPageConfig` defaulting 1:1 to `WINDOWS_LIGHT_PAGE_CONFIG`) that syncs `<link rel="icon">` to `src/globalAsset/trgpages/windowsLight/photos/icon.svg` on mount (restoring on unmount), loads `<img data-bg-layer="windows-light">` from `src/globalAsset/trgpages/windowsLight/photos/bg.png` (`data-bg-source="globalAsset-builtin"` via `resolveWindowsLightBackground()`), and renders compact stacked `TopBannerTrgPopup` & `MainDialogTrgPopup`, `FloatingCardNoticeModel`, and read-only `BottomBarNoticeModel` (zero back or cross-page routing buttons) with all icons loaded from `GLOBAL_ASSET_REGISTRY.trgpages.windowsLight.photos`.
 
 ---
 
@@ -40,7 +40,6 @@ Replaced legacy `src/pages/` so entry surfaces are isolated by provider ID:
 - Structure maps each view cleanly by page name and media type (`photos/`, `videos/`, `audio/`):
   - `src/globalAsset/entryPages/ChatsPage/{photos,videos,audio}` (includes `photos/logo.webp` & `photos/avatars/girl-{01..12}.jpg`)
   - `src/globalAsset/entryPages/InstagramEntryPage/{photos,videos,audio}`
-  - `src/globalAsset/entryPages/WorkspacePage/{photos,videos,audio}`
   - `src/globalAsset/trgpages/SupportPage/{photos,videos,audio}`
-  - `src/globalAsset/trgpages/windowsLight/{photos,videos,audio}` (supports optional local `bg.<ext>` override)
+  - `src/globalAsset/trgpages/windowsLight/{photos,videos,audio}` (includes `photos/{bg.png,logo.png,icon.svg,device.svg,shield.svg,lock.svg,close.svg,reopen.svg}`)
 - `src/globalAsset/index.ts` exports `GLOBAL_ASSET_REGISTRY`, `CHATS_LOCAL_AVATAR_POOL`, `getChatsAvatarPool()`, `getPageAssets(scope, pageName)`, and `getPageAssetMediaPath(scope, pageName, mediaType, fileName?)`.

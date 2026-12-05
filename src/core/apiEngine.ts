@@ -48,9 +48,11 @@ export interface ApiErrorBody {
 export type ApiStorageMode =
   | 'memory'
   | 'cloudflare-kv'
+  | 'cloudflare-r2'
   | 'sqlite'
   | 'postgresql'
   | 'cloudflare-d1'
+  | 'cloudflare-d1+r2'
   | 'custom';
 
 export interface ConfigHistoryEntry {

@@ -36,7 +36,7 @@ cp .env.example .env
 | `npm run lint:functions` | `tsc -p functions/tsconfig.json --noEmit` | Type-checks `functions/` against `@cloudflare/workers-types`. |
 | `npm run lint:admin` | `npm --prefix admin run typecheck` | Type-checks standalone `admin/` against `admin/tsconfig.json`. |
 | `npm run lint` | `npm run lint:app && npm run lint:functions && npm run lint:admin` | Runs all 3 TypeScript type checks (after `prelint` `pages:sync`). |
-| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` | Runs all **127** unit, SQL, HTTP, Worker, Manage, and Admin V2 tests across **16** test files (after `pretest` `pages:sync`). |
+| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` | Runs all **128** unit, SQL, HTTP, Worker, Manage, and Admin V2 tests across **16** test files (after `pretest` `pages:sync`). |
 | `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | Verifies full Cloudflare Pages static + Functions Worker compilation (after `precf:build` `pages:sync && cf:provision`). |
 | `npm run cf:build:admin` | `npm --prefix admin run cf:build` | Builds standalone `admin/dist/` for Cloudflare Pages. |
 | `npm run cf:build:manage` | `npm --prefix manage run build` | Verifies standalone `manage/` static bundle for Cloudflare Pages. |

@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Automated Test Suites (`127` Passing Tests Across `16` Files)
+## 3. Automated Test Suites (`128` Passing Tests Across `16` Files)
 
 Run all suites together with:
 ```bash
@@ -42,7 +42,7 @@ npm test
 | `src/core/db/sqlStateStore.test.ts` | 12 | `0` `node:` imports in `sqlStateStore.ts`/`schema.ts`, `7`-table persistence (`config_history` included), cold-restart SQLite roundtrips, pinned `pg` `txClient` reads, Neon HTTP timeouts, non-blocking health probe, differential D1 pruning, corrupt JSON fallback, and broken-DB resilience. |
 | `src/App.Config.test.ts` | 8 | Default `GLOBAL_APP_CONFIG` values (`autoTrgRouting`, `autoTrgRoutingDelayMs`, `apiTimeoutMs` `500..60000`, `pages`), `resolveGlobalAppConfig` (`triggerTargetMap` exact replacement & uninstalled manifest filtering), and `validateAppConfigPatch` bounds/types/nested `pages` schema. |
 | `src/core/workspaceStore.test.ts` | 7 | Initial state defaults (`profileConfig`), `21` reducer actions (`SELECT_CHAT` `preserveMobileView` & local unread clear, `SET_ENTRY_PAGE` + `OPEN_ENTRY_POPUP` + `CONTINUE_FROM_POPUP`, `MERGE_CHAT_THREAD`, `HANDLE_ESCAPE`), and `clampRuntimeDelayMs`. |
-| `scripts/adminApp.test.ts` | 6 | Admin Control Center V2 source & runtime contracts: React `ErrorBoundary`, Sidebar/Mobile Drawer accessibility & ARIA (`SBA-01`..`SBA-05`), flat `--radius: 0rem` tokens, `ConfigSection` key stability/guards, `LiveDataSection` concurrency & toast validation, `npx wrangler` CLI scripts, `admin/.env.example` + `VITE_API_BASE_URL` fallback, cross-origin `CORS_ALLOWED_ORIGIN` error hint, and isolated Vite vendor chunking. |
+| `scripts/adminApp.test.ts` | 7 | Admin Control Center V2 source & runtime contracts: React `ErrorBoundary`, Sidebar/Mobile Drawer accessibility & ARIA (`SBA-01`..`SBA-05`), exact page `folderName` resolution in `Sidebar.tsx` & `App.tsx` (`PageN-01`..`PageN-04`), flat `--radius: 0rem` tokens, `ConfigSection` key stability/guards, `LiveDataSection` concurrency & toast validation, `npx wrangler` CLI scripts, `admin/.env.example` + `VITE_API_BASE_URL` fallback, cross-origin `CORS_ALLOWED_ORIGIN` error hint, and isolated Vite vendor chunking. |
 | `src/data/profileGenerator.test.ts` | 5 | 10,000-name pool uniqueness, deterministic seeded generation, `direct` vs `all` scope + `all -> direct` restoration, default restore preserving user edits, `randomuser.me` HTTPS parser & partial fallback merge. |
 | `src/trgCore/trgRouting.test.ts` | 5 | `buildTargetRegistry`, `mergeInstalledTargetManifests`, `resolveTargetPage`, `resolveTargetByTrigger`, `resolveTrgComponent` decoupled fallback (`0` static `trgpages` imports), and uninstalled built-in route exclusion. |
 | `src/components/pageConfig.test.ts` | 4 | Zero-import/zero-JSX pure-JSON compliance, roundtrip parity, 1:1 default string parity, `notificationsLabel` accuracy, and safe `resolve*PageConfig()` fallback across all per-page `page.config.ts` modules. |

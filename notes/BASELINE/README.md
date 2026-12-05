@@ -22,9 +22,11 @@ Stores immutable reference snapshots of verified project baselines:
 - `24_PRODUCTION_HARDENING_019_VERIFIED_BASELINE_FREEZE.md`: Prior post-`PRODUCTION-HARDENING-019-UPDATE` baseline (`2026-12-03T19:16:00-08:00`, superseded by `25_*`).
 - `25_PRE_AUDIT_020_HARDENING_BASELINE_FREEZE.md`: Prior pre-`PRODUCTION-HARDENING-020-UPDATE` baseline (`2026-12-03T19:33:00-08:00`, superseded by `26_*`).
 - `26_PRODUCTION_HARDENING_020_VERIFIED_BASELINE_FREEZE.md` – `47_POST_CLOUDFLARE_AUTO_D1_R2_PROVISION_BASELINE_FREEZE.md`: Prior verified & pre-update historical freezes (see `MANIFEST.md` for full chronological inventory; all superseded by `48_*`).
-- `48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-05T00:23:00-08:00`) freezing the live-verified full repository (`607` source/doc files, `127/127` tests PASS across `16` suites, `0` TS lint errors, all 3 Cloudflare Pages & Functions surfaces `messenger-clone`, `messenger-clone-admin`, and `page-manager` verified, including `WINDOWS-LIGHT-GLOBAL-ASSET-UPDATE` and `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE`).
+- `48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: Prior full-repository continuation baseline (`2026-12-05T00:23:00-08:00`, `607` source/doc files, `127/127` tests PASS across `16` suites; superseded by `49_*`).
+- `49_PRE_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`: Prior pre-`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` baseline (`2026-12-05T02:08:00-08:00`, superseded by `50_*`).
+- `50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`: **Active Authoritative Production Baseline** (`2026-12-05T02:28:00-08:00`) freezing the post-`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` repository (`2/2` phases completed, `PageN-01`–`PageN-04` resolved, `128/128` tests PASS across `16` suites, `0` TS lint errors).
 
 ## When To Use This Folder
-- Read `48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md` **first** before planning any future updates, bugfixes, or audits.
+- Read `50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md` **first** before planning any future updates, bugfixes, or audits.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
 - Do **not** overwrite existing freeze snapshots when adding new features; log new changes in the active track's `003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

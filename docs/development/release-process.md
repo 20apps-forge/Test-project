@@ -20,7 +20,7 @@ Expected verified outputs:
 - `npm run pages:sync`: regenerates `src/generated/pages.{manifest,ui}.gen.ts` (`2 entry + 2 trg` built-in pages).
 - `npm audit --omit=dev`: `0` production dependency vulnerabilities.
 - `npm run lint`: `0` TypeScript errors across root app (`lint:app`), `functions/tsconfig.json` (`lint:functions`), and `admin/` (`lint:admin`).
-- `npm test`: `127 / 127` passing across `16` test files (including `scripts/manageApp.test.ts` and `scripts/adminApp.test.ts`).
+- `npm test`: `128 / 128` passing across `16` test files (including `scripts/manageApp.test.ts` and `scripts/adminApp.test.ts`).
 - `npm run cf:build`: clean `dist/` (`vite build` + `copy-unbundled-src-assets` pruning `.ts`/`.gitkeep`/`assets/aistudio`, zero `manage/` output) and compiled Worker bundle in `.wrangler/functions-dist`.
 
 ---

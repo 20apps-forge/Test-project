@@ -376,8 +376,8 @@ export default function App() {
   if (activeSection === 'global') {
     sectionTitle = 'Global App Config';
   } else if (activePageId) {
-    const meta = schema?.manifests?.[activePageId]?.meta;
-    sectionTitle = meta?.title || activePageId;
+    const manifest = schema?.manifests?.[activePageId];
+    sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId;
   } else if (activeSection === 'live-data') {
     sectionTitle = 'Live Data';
   } else if (activeSection === 'history') {

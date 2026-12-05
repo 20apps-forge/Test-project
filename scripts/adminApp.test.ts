@@ -423,5 +423,18 @@ test('CLOUDFLARE-DEPLOY Phase 02 (CF-05): admin/package.json npx wrangler + cf:d
   }
 });
 
+test('ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE Phases 01-02 (PageN-01..04): Sidebar and App header resolve exact page folderName (ChatsPage, InstagramEntryPage, SupportPage, windowsLight)', () => {
+  const typesTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'types.ts'), 'utf8');
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
 
-
+  assert.ok(typesTs.includes('folderName?: string;'));
+  assert.ok(sidebarTsx.includes('title: manifest?.folderName || meta?.title || pageId'));
+  assert.ok(sidebarTsx.includes('item.metaTitle.toLowerCase().includes(query)'));
+  assert.ok(
+    appTsx.includes('sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId')
+  );
+});

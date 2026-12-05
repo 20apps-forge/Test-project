@@ -49,7 +49,7 @@ This report records the exact source-to-documentation verification performed acr
 | :--- | :--- | :--- |
 | Manifest Codegen | `npm run pages:sync` | **PASS** — `2` entry + `2` trg pages synced |
 | API / Edge Security & Caching | `createApiEngine` + Cloudflare Workers | **PASS** — Default fail-closed Edge `/api/admin/*` (`503`), streaming `>100 KB` abort, `ETag`/`304` on config/chats/messages, non-blocking health probe |
-| Full Test Suite | `npm test` | **PASS (`127 / 127`)** — `tsx --test` across `16` test files (`src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts`) |
+| Full Test Suite | `npm test` | **PASS (`128 / 128`)** — `tsx --test` across `16` test files (`src/**/*.test.ts`, `server.test.ts`, `functions/**/*.test.ts`, `scripts/{manageApp,adminApp}.test.ts`) |
 | Root Production Build | `npm run build` | **PASS** — `dist/` clean (`manage/` & `admin/` excluded) |
 | Standalone Admin Build | `npm run build:admin` | **PASS** — `admin/dist/` isolated (`404.37 kB` max chunk, zero warnings) |
 | Cloudflare Pages Build | `npm run cf:build` | **PASS** — `vite build` + `wrangler pages functions build` (`0` `node:`/`react` imports) |

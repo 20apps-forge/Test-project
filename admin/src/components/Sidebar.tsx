@@ -37,11 +37,13 @@ export function Sidebar({
     const mapGroup = (ids: string[], group: 'entry' | 'trg') =>
       ids
         .map((pageId) => {
-          const meta = manifests[pageId]?.meta;
+          const manifest = manifests[pageId];
+          const meta = manifest?.meta;
           return {
             pageId,
             group,
-            title: meta?.title || pageId,
+            title: manifest?.folderName || meta?.title || pageId,
+            metaTitle: meta?.title || '',
             description: meta?.description || '',
           };
         })
@@ -50,6 +52,7 @@ export function Sidebar({
           return (
             item.pageId.toLowerCase().includes(query) ||
             item.title.toLowerCase().includes(query) ||
+            item.metaTitle.toLowerCase().includes(query) ||
             item.description.toLowerCase().includes(query) ||
             item.group.includes(query)
           );
@@ -173,7 +176,11 @@ export function Sidebar({
                   <button
                     key={item.pageId}
                     type="button"
-                    title={item.title}
+                    title={
+                      item.description
+                        ? `${item.title} (${item.pageId}) — ${item.description}`
+                        : `${item.title} (${item.pageId})`
+                    }
                     aria-current={activeSection === sectionKey ? 'page' : undefined}
                     onClick={() => onSelectSection(sectionKey)}
                     className={navBtnClass(sectionKey)}

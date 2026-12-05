@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 48 Frozen & Verified (Full Forensic Continuation Baseline — All Tracks Completed, 127/127 Tests Passing)`  
-**Completed Phases:** `Baseline 01–48 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (2/2)`  
-**Remaining Phases:** `0` (`Baseline 48` frozen as active authoritative continuation baseline)  
-**Active Authoritative Baseline:** [`BASELINE/48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`](./BASELINE/48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md)
+**Current Active Stage:** `Baseline 50 Frozen & Verified (ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE 2/2 Phases Completed, 128/128 Tests Passing)`  
+**Completed Phases:** `Baseline 01–50 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (2/2) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
+**Remaining Phases:** `0` (`Baseline 50` frozen as active authoritative production baseline)  
+**Active Authoritative Baseline:** [`BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`](./BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,17 @@
 ---
 
 ## Detailed Execution Records
+
+### `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 02: Regression Test Suite, Documentation Sync & `Baseline 50` Freeze (`PageN-04`) (Completed — `2 / 2`) (2026-12-05T02:28:00-08:00)
+- **Strict Scope Lock Verified (`PageN-04` — Tests, Docs & Baseline Freeze Only):** Modified only `scripts/adminApp.test.ts` (`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE Phases 01-02 (PageN-01..04)`), `docs/` & `project/` test inventory docs (`128 / 128` tests across `16` files), and froze `notes/BASELINE/50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`. Zero runtime source code or UI changes.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`128/128` passing across `16` test files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` (`682ms`), `npm run cf:build` (`✨ Compiled Worker successfully`), and `Baseline 50` frozen.
+
+### `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` — Phase 01: Admin Control Center V2 Exact Page Name Resolution (`PageN-01`, `PageN-02`, `PageN-03`) (Completed — `1 / 2`) (2026-12-05T02:18:00-08:00)
+- **Strict Scope Lock Verified (`PageN-01`–`PageN-03`):** Modified only `admin/src/types.ts` (`folderName?: string` on `PageManifestSummary`), `admin/src/components/Sidebar.tsx` (`title: manifest?.folderName || meta?.title || pageId`, `metaTitle` search filter matching, and clean `title` tooltip), and `admin/src/App.tsx` (`sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId`), and rebuilt `admin/dist/` via `npm run build:admin`. Zero changes to `src/**`, `src/pages/**/page.manifest.json`, `functions/**`, `manage/**`, or `server.ts`.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm run build:admin`, `npm test` (**`127/127` passing across `16` test files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` (`706ms`), and `npm run cf:build` (`✨ Compiled Worker successfully`).
+
+### Pre-Implementation Baseline Freeze `49` & `ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` Plan Setup (Completed — Docs & Planning Only) (2026-12-05T02:11:00-08:00)
+- **Strict Scope Lock Verified (Docs & Baseline Freeze Only):** Zero modifications to `src/**`, `admin/src/**`, `functions/**`, `manage/**`, `server.ts`, or `package.json`. Created `notes/BASELINE/49_PRE_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`, `notes/032-ADMIN-SIDEBAR-EXACT-PAGE-NAME-FORENSIC-AUDIT-REPORT.md`, and `notes/ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE/{README,MANIFEST,001-FORENSIC-AUDIT-REPORT,002-PHASE-ROADMAP,003-PHASE-COMPLETION-LOG,004-ERROR-HANDLING,005-ACTUAL-IMPLEMENTATION-STATUS,006-EXACT-CODE-PATCH-SPEC}.md` locking `PageN-01`–`PageN-04` across `Phase 01` and `Phase 02`.
 
 ### Full Forensic Continuation Baseline Freeze `48` (`notes/BASELINE/48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`) (Completed — Verification & Baseline Freeze Only) (2026-12-05T00:23:00-08:00)
 - **Strict Scope Lock Verified (Forensic Audit & Baseline Freeze Only):** Zero runtime source, config, test, or UI edits. Audited the entire live repository across all 3 Cloudflare surfaces (`messenger-clone`, `messenger-clone-admin`, `page-manager`), all `607` source/doc files (`5,788,842 B`), and all `16` test suites (`127 / 127` passing tests), and froze `notes/BASELINE/48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md` as the single authoritative continuation baseline.

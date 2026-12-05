@@ -26,4 +26,4 @@ All changes in `messenger-clone` must comply with `/AGENTS.md`.
 ```bash
 npm run lint && npm test && npm run cf:build
 ```
-All `127` tests (`16` suites), all three TypeScript configs (`lint:app`, `lint:functions`, `lint:admin`), Vite production bundling, and Cloudflare Pages Functions compilation must succeed with zero errors.
+All `128` tests (`16` suites), all three TypeScript configs (`lint:app`, `lint:functions`, `lint:admin`), Vite production bundling, and Cloudflare Pages Functions compilation must succeed with zero errors.

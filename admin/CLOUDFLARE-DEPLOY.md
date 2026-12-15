@@ -10,7 +10,7 @@
    - **Root directory:** `admin`
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
-3. Deploy.
+3. Deploy. *(Only `admin/wrangler.template.toml` is tracked and `admin/wrangler.toml` is gitignored so Cloudflare Pages Pre-build never enters Wrangler BETA mode or wipes Dashboard `VITE_API_BASE_URL`.)*
 
 ## Option B: CLI Deploy (`wrangler`)
 From the repository root:

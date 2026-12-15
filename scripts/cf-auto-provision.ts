@@ -678,9 +678,9 @@ export async function runCloudflareAutoProvision(
     getR2Json?.errors?.some((e) => e.code === 10006)
   ) {
     const createR2Res = await fetchWithTimeout(
-      `${getApiBase()}/r2/buckets/${encodeURIComponent(r2BucketName)}`,
+      `${getApiBase()}/r2/buckets`,
       {
-        method: 'PUT',
+        method: 'POST',
         headers: buildAuthHeaders(true),
         body: JSON.stringify({ name: r2BucketName }),
       }
@@ -747,7 +747,84 @@ export async function runCloudflareAutoProvision(
     }
   }
 
-  // 4. Cloudflare Pages project binding + env_vars sync (non-fatal if Pages project not yet created)
+  // Merge existing Cloudflare Pages deployment_configs (d1_databases, r2_buckets, kv_namespaces,
+  // env_vars) via Get-Modify-Patch so unlisted user Dashboard variables/secrets/bindings are never wiped.
+  function mergePagesDeploymentConfig(
+    existingConfig: Record<string, unknown> | undefined
+  ): Record<string, unknown> {
+    const existingD1 =
+      existingConfig &&
+      typeof existingConfig.d1_databases === 'object' &&
+      existingConfig.d1_databases !== null &&
+      !Array.isArray(existingConfig.d1_databases)
+        ? (existingConfig.d1_databases as Record<string, unknown>)
+        : {};
+    const existingR2 =
+      existingConfig &&
+      typeof existingConfig.r2_buckets === 'object' &&
+      existingConfig.r2_buckets !== null &&
+      !Array.isArray(existingConfig.r2_buckets)
+        ? (existingConfig.r2_buckets as Record<string, unknown>)
+        : {};
+    const existingKv =
+      existingConfig &&
+      typeof existingConfig.kv_namespaces === 'object' &&
+      existingConfig.kv_namespaces !== null &&
+      !Array.isArray(existingConfig.kv_namespaces)
+        ? (existingConfig.kv_namespaces as Record<string, unknown>)
+        : undefined;
+    const existingEnvVars =
+      existingConfig &&
+      typeof existingConfig.env_vars === 'object' &&
+      existingConfig.env_vars !== null &&
+      !Array.isArray(existingConfig.env_vars)
+        ? (existingConfig.env_vars as Record<string, unknown>)
+        : {};
+
+    const mergedEnvVars: Record<
+      string,
+      { type: 'plain_text' | 'secret_text'; value: string }
+    > = {};
+
+    for (const [key, rawEntry] of Object.entries(existingEnvVars)) {
+      if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+        continue;
+      }
+      const entry = rawEntry as { type?: unknown; value?: unknown };
+      if (entry.type === 'plain_text' && typeof entry.value === 'string') {
+        mergedEnvVars[key] = { type: 'plain_text', value: entry.value };
+      } else if (entry.type === 'secret_text') {
+        const liveSecretValue = stripOuterQuotesAndComments(env[key] ?? '');
+        if (liveSecretValue) {
+          mergedEnvVars[key] = { type: 'secret_text', value: liveSecretValue };
+        }
+      }
+    }
+
+    for (const [key, payload] of Object.entries(pagesEnvVarsPayload)) {
+      mergedEnvVars[key] = payload;
+    }
+
+    const mergedConfig: Record<string, unknown> = {
+      d1_databases: {
+        ...existingD1,
+        DB: { id: d1DatabaseId },
+      },
+      r2_buckets: {
+        ...existingR2,
+        APP_R2: { name: r2BucketName },
+      },
+      env_vars: mergedEnvVars,
+    };
+
+    if (existingKv && Object.keys(existingKv).length > 0) {
+      mergedConfig.kv_namespaces = { ...existingKv };
+    }
+
+    return mergedConfig;
+  }
+
+  // 4. Cloudflare Pages project binding + env_vars sync (Get-Modify-Patch; non-fatal with explicit warning logs)
   let pagesProjectPatched = false;
   try {
     const getPagesRes = await fetchWithTimeout(
@@ -757,7 +834,15 @@ export async function runCloudflareAutoProvision(
         headers: buildAuthHeaders(false),
       }
     );
-    if (getPagesRes.ok) {
+    const getPagesJson = await parseCloudflareJson<{
+      deployment_configs?: {
+        production?: Record<string, unknown>;
+        preview?: Record<string, unknown>;
+      };
+    }>(getPagesRes);
+
+    if (getPagesRes.ok && getPagesJson?.success !== false) {
+      const existingConfigs = getPagesJson?.result?.deployment_configs;
       const patchPagesRes = await fetchWithTimeout(
         `${getApiBase()}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
         {
@@ -765,16 +850,10 @@ export async function runCloudflareAutoProvision(
           headers: buildAuthHeaders(true),
           body: JSON.stringify({
             deployment_configs: {
-              production: {
-                d1_databases: { DB: { id: d1DatabaseId } },
-                r2_buckets: { APP_R2: { name: r2BucketName } },
-                env_vars: pagesEnvVarsPayload,
-              },
-              preview: {
-                d1_databases: { DB: { id: d1DatabaseId } },
-                r2_buckets: { APP_R2: { name: r2BucketName } },
-                env_vars: pagesEnvVarsPayload,
-              },
+              production: mergePagesDeploymentConfig(
+                existingConfigs?.production
+              ),
+              preview: mergePagesDeploymentConfig(existingConfigs?.preview),
             },
           }),
         }
@@ -783,12 +862,33 @@ export async function runCloudflareAutoProvision(
       if (patchPagesRes.ok && patchPagesJson?.success !== false) {
         pagesProjectPatched = true;
         log(
-          `[cf-provision] Synced D1 (DB), R2 (APP_R2), and environment secrets/vars on Pages project "${pagesProjectName}"`
+          `[cf-provision] Synced D1 (DB), R2 (APP_R2), and merged environment secrets/vars on Pages project "${pagesProjectName}"`
+        );
+      } else {
+        const patchErr = formatCloudflareError(
+          `Pages project sync for "${pagesProjectName}"`,
+          patchPagesRes.status,
+          patchPagesJson
+        ).message.replace(/^\[cf-provision\]\s*/, '');
+        log(
+          `[cf-provision] Warning: ${patchErr}. Verify token has "Cloudflare Pages: Edit" permission so DB/APP_R2 bindings attach automatically.`
         );
       }
+    } else {
+      const lookupErr = formatCloudflareError(
+        `Pages project lookup for "${pagesProjectName}"`,
+        getPagesRes.status,
+        getPagesJson
+      ).message.replace(/^\[cf-provision\]\s*/, '');
+      log(
+        `[cf-provision] Warning: ${lookupErr}. Verify CF_PAGES_PROJECT_NAME and token permission "Cloudflare Pages: Edit" so DB/APP_R2 bindings attach automatically.`
+      );
     }
-  } catch {
-    // Non-fatal: wrangler.toml bindings remain authoritative for build/deploy.
+  } catch (err: unknown) {
+    const detail = err instanceof Error ? err.message : String(err);
+    log(
+      `[cf-provision] Warning: Pages project binding sync skipped for "${pagesProjectName}" (${detail}).`
+    );
   }
 
   // 5. Generate or update wrangler.toml from existing wrangler.toml or wrangler.template.toml

@@ -9,6 +9,8 @@ coverage/
 .wrangler/
 .dev.vars
 /wrangler.toml
+/admin/wrangler.toml
+/manage/wrangler.toml
 
 # Unwanted / non-npm lockfiles
 bun.lock

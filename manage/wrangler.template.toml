@@ -1,0 +1,6 @@
+# Reference Wrangler template for standalone Page Manager.
+# Keep manage/wrangler.toml gitignored so Cloudflare Pages Pre-build stays in
+# standard Dashboard-managed mode without Wrangler BETA lockouts.
+name = "page-manager"
+compatibility_date = "2026-11-29"
+pages_build_output_dir = "."

@@ -1856,12 +1856,11 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
         );
       }
 
-      // R2 create: PUT /accounts/:id/r2/buckets/:name
-      if (url.includes('/r2/buckets/') && method === 'PUT') {
+      // R2 create: POST /accounts/:id/r2/buckets (CF-AUDIT-01 official Cloudflare REST API v4)
+      if (url.endsWith('/r2/buckets') && method === 'POST') {
         cloudflareState.r2CreateCalls += 1;
-        const bucketName = decodeURIComponent(
-          url.split('/r2/buckets/')[1] ?? ''
-        );
+        const body = JSON.parse(String(init?.body ?? '{}')) as { name?: string };
+        const bucketName = String(body.name ?? '').trim();
         cloudflareState.r2Buckets.add(bucketName);
         return new Response(
           JSON.stringify({
@@ -1877,7 +1876,31 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
         return new Response(
           JSON.stringify({
             success: true,
-            result: { name: 'public-bsd' },
+            result: {
+              name: 'public-bsd',
+              deployment_configs: {
+                production: {
+                  d1_databases: {
+                    LEGACY_DB: { id: 'legacy-d1-uuid' },
+                  },
+                  r2_buckets: {
+                    ASSETS_R2: { name: 'legacy-assets-r2' },
+                  },
+                  kv_namespaces: {
+                    APP_STATE_KV: { namespace_id: 'kv-existing-001' },
+                  },
+                  env_vars: {
+                    NODE_VERSION: { type: 'plain_text', value: '22' },
+                    DATABASE_URL: { type: 'secret_text', value: '' },
+                  },
+                },
+                preview: {
+                  env_vars: {
+                    NODE_VERSION: { type: 'plain_text', value: '22' },
+                  },
+                },
+              },
+            },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -1905,12 +1928,13 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
       CLOUDFLARE_API_TOKEN: '"Bearer cf-test-token-secret"',
       CLOUDFLARE_ACCOUNT_ID: '"00000000000000000000000000000000"',
       API_AUTH_TOKEN: 'admin-bearer-secret-999',
+      DATABASE_URL: 'postgresql://user:pass@ep-demo.neon.tech/neondb',
       CORS_ALLOWED_ORIGIN: 'https://admin-bsd.pages.dev',
       CF_PAGES_URL: 'https://501e2800.public-bsd.pages.dev',
     };
 
     // First build: encounters 10000 on wrong accountId, auto-discovers authorizedAccountId via GET /client/v4/accounts,
-    // creates D1, runs 0001_initial.sql, creates R2, patches Pages project, and generates wrangler.toml
+    // creates D1, runs 0001_initial.sql, creates R2 via POST /r2/buckets, Get-Modify-Patch merges Pages project, and generates wrangler.toml
     const firstBuild = await runCloudflareAutoProvision({
       env: buildEnv,
       fetchFn: mockCloudflareFetch,
@@ -1941,11 +1965,38 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
       cloudflareState.lastPatchedPagesConfig as {
         deployment_configs: {
           production: {
+            d1_databases: Record<string, { id: string }>;
+            r2_buckets: Record<string, { name: string }>;
+            kv_namespaces?: Record<string, { namespace_id: string }>;
             env_vars: Record<string, { type: string; value: string }>;
           };
         };
       }
     ).deployment_configs.production;
+    // CF-AUDIT-02: Existing bindings, plain_text vars, and live secret_text vars survive PATCH merge
+    assert.deepEqual(patchedProd.d1_databases.LEGACY_DB, {
+      id: 'legacy-d1-uuid',
+    });
+    assert.deepEqual(patchedProd.d1_databases.DB, {
+      id: 'd1-auto-uuid-0001',
+    });
+    assert.deepEqual(patchedProd.r2_buckets.ASSETS_R2, {
+      name: 'legacy-assets-r2',
+    });
+    assert.deepEqual(patchedProd.r2_buckets.APP_R2, {
+      name: 'messenger-clone-r2',
+    });
+    assert.deepEqual(patchedProd.kv_namespaces?.APP_STATE_KV, {
+      namespace_id: 'kv-existing-001',
+    });
+    assert.deepEqual(patchedProd.env_vars.NODE_VERSION, {
+      type: 'plain_text',
+      value: '22',
+    });
+    assert.deepEqual(patchedProd.env_vars.DATABASE_URL, {
+      type: 'secret_text',
+      value: 'postgresql://user:pass@ep-demo.neon.tech/neondb',
+    });
     assert.deepEqual(patchedProd.env_vars.CLOUDFLARE_API_TOKEN, {
       type: 'secret_text',
       value: 'cf-test-token-secret',
@@ -2008,6 +2059,82 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
     assert.equal(cloudflareState.d1QueryCalls, 1);
     assert.equal(cloudflareState.r2CreateCalls, 1);
     assert.equal(fs.readFileSync(tempWranglerPath, 'utf8'), updatedToml);
+
+    // CF-AUDIT-08: Non-fatal diagnostic warning logged when Pages project lookup returns 403/404
+    const warningLogs: string[] = [];
+    const pagesDeniedFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/pages/projects/')) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 8000007, message: 'Project not found' }],
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return mockCloudflareFetch(input, init);
+    };
+    const warnBuild = await runCloudflareAutoProvision({
+      env: {
+        ...buildEnv,
+        CLOUDFLARE_ACCOUNT_ID: authorizedAccountId,
+        CF_PAGES_PROJECT_NAME: 'missing-pages-project',
+      },
+      fetchFn: pagesDeniedFetch,
+      wranglerTomlPath: tempWranglerPath,
+      wranglerTemplatePath: templateWranglerPath,
+      logger: (msg) => warningLogs.push(msg),
+    });
+    assert.equal(warnBuild.status, 'provisioned');
+    assert.equal(warnBuild.pagesProjectPatched, false);
+    assert.ok(
+      warningLogs.some(
+        (line) =>
+          line.startsWith('[cf-provision] Warning: Pages project lookup') &&
+          !line.includes('[cf-provision] Warning: [cf-provision]') &&
+          line.includes('missing-pages-project') &&
+          line.includes('Cloudflare Pages: Edit')
+      ),
+      `Expected explicit warning log on Pages 404, got: ${JSON.stringify(warningLogs)}`
+    );
+
+    const patchDeniedLogs: string[] = [];
+    const pagesPatchDeniedFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.includes('/pages/projects/') && method === 'PATCH') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 10000, message: 'Authentication error' }],
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return mockCloudflareFetch(input, init);
+    };
+    const patchWarnBuild = await runCloudflareAutoProvision({
+      env: {
+        ...buildEnv,
+        CLOUDFLARE_ACCOUNT_ID: authorizedAccountId,
+      },
+      fetchFn: pagesPatchDeniedFetch,
+      wranglerTomlPath: tempWranglerPath,
+      wranglerTemplatePath: templateWranglerPath,
+      logger: (msg) => patchDeniedLogs.push(msg),
+    });
+    assert.equal(patchWarnBuild.status, 'provisioned');
+    assert.equal(patchWarnBuild.pagesProjectPatched, false);
+    assert.ok(
+      patchDeniedLogs.some(
+        (line) =>
+          line.startsWith('[cf-provision] Warning: Pages project sync') &&
+          !line.includes('[cf-provision] Warning: [cf-provision]') &&
+          line.includes('Cloudflare Pages: Edit')
+      ),
+      `Expected explicit warning log on Pages PATCH 403, got: ${JSON.stringify(patchDeniedLogs)}`
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -2146,6 +2273,209 @@ test('CLOUDFLARE-AUTO-D1-R2-PROVISION Phases 01-04 (CF-AUTO-01..07): untracked w
     coldEmptyD1.close();
   }
 });
+
+test('CLOUDFLARE-BUILD-READINESS Phase 02 (CF-AUDIT-03, CF-AUDIT-05, CF-AUDIT-06): local D1 init plan, nested (d1, r2) WeakMap cache, and .env quote sanitization', async () => {
+  const { resolveLocalD1InitPlan } = await import('../../scripts/cf-d1-init');
+  const { sanitizeEnvString } = await import('./[[path]]');
+  const { parseBuildFrameAncestors, applyFrameAncestorsToHeaders } =
+    await import('../../vite.config');
+  const { CLOUDFLARE_R2_STATE_KEY } = await import('./r2StateStore');
+  const os = await import('node:os');
+
+  // 1) CF-AUDIT-03: resolveLocalD1InitPlan works with and without root wrangler.toml + package.json wiring
+  const pkgJson = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+  ) as { scripts: Record<string, string> };
+  assert.equal(pkgJson.scripts['cf:d1:init'], 'tsx scripts/cf-d1-init.ts');
+  assert.match(
+    pkgJson.scripts['cf:deploy'] ?? '',
+    /--project-name\s+messenger-clone/
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-d1-init-test-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'wrangler.template.toml'),
+      'name = "messenger-clone"\ncompatibility_date = "2026-11-29"\n',
+      'utf8'
+    );
+    const planNoToml = resolveLocalD1InitPlan(tmpDir, {
+      CF_D1_DATABASE_NAME: '"custom-local-db"',
+    });
+    assert.equal(planNoToml.databaseName, 'custom-local-db');
+    assert.ok(planNoToml.configPath.endsWith(path.join('.wrangler', 'local-d1-init.toml')));
+    assert.match(planNoToml.tempConfigContent ?? '', /\[\[d1_databases\]\]/);
+    assert.match(
+      planNoToml.tempConfigContent ?? '',
+      /database_name = "custom-local-db"/
+    );
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'wrangler.toml'),
+      'name = "messenger-clone"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "messenger-db"\ndatabase_id = "abc-123"\n',
+      'utf8'
+    );
+    const planWithToml = resolveLocalD1InitPlan(tmpDir, {});
+    assert.equal(planWithToml.configPath, path.join(tmpDir, 'wrangler.toml'));
+    assert.equal(planWithToml.tempConfigContent, undefined);
+
+    assert.throws(
+      () => resolveLocalD1InitPlan(tmpDir, { CF_D1_DATABASE_NAME: 'bad; rm -rf /' }),
+      /Invalid CF_D1_DATABASE_NAME/
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2) CF-AUDIT-05: nested (d1, r2) WeakMap switches cleanly when same D1 binding is paired with a new R2 bucket
+  const sharedD1 = createMockD1Database();
+  const r2StoreA = new Map<string, string>();
+  const r2StoreB = new Map<string, string>();
+  const makeR2 = (store: Map<string, string>) => ({
+    async get(key: string) {
+      const val = store.get(key);
+      if (val === undefined) return null;
+      return { async text() { return val; } };
+    },
+    async put(key: string, value: string) {
+      store.set(key, value);
+    },
+  });
+  const r2A = makeR2(r2StoreA);
+  const r2B = makeR2(r2StoreB);
+
+  try {
+    const dualHandler = createPagesApiHandler();
+    const resA = await invokePagesFunction(
+      dualHandler,
+      '/api/admin/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ popup: { continueLabel: 'Bucket A Label' } }),
+      },
+      { DB: sharedD1.d1, APP_R2: r2A, ALLOW_UNAUTHENTICATED_ADMIN: 'true' }
+    );
+    assert.equal(resA.status, 200);
+    assert.match(r2StoreA.get(CLOUDFLARE_R2_STATE_KEY) ?? '', /Bucket A Label/);
+    assert.equal(r2StoreB.has(CLOUDFLARE_R2_STATE_KEY), false);
+
+    // Same handler + same D1 binding + DIFFERENT R2 binding -> must mirror to r2B (not stale r2A)
+    const resB = await invokePagesFunction(
+      dualHandler,
+      '/api/admin/config',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ popup: { continueLabel: 'Bucket B Label' } }),
+      },
+      { DB: sharedD1.d1, APP_R2: r2B, ALLOW_UNAUTHENTICATED_ADMIN: 'true' }
+    );
+    assert.equal(resB.status, 200);
+    assert.match(r2StoreB.get(CLOUDFLARE_R2_STATE_KEY) ?? '', /Bucket B Label/);
+    assert.doesNotMatch(r2StoreA.get(CLOUDFLARE_R2_STATE_KEY) ?? '', /Bucket B Label/);
+  } finally {
+    sharedD1.close();
+  }
+
+  // 3) CF-AUDIT-06: sanitizeEnvString + quoted Cloudflare Pages env vars + quoted ADMIN_FRAME_ANCESTORS
+  assert.equal(sanitizeEnvString('"quoted-secret"'), 'quoted-secret');
+  assert.equal(sanitizeEnvString("'single-quoted'"), 'single-quoted');
+  assert.equal(sanitizeEnvString('  ""  '), undefined);
+
+  const backingNeonDb = createDatabase(nodeSqlite({ name: ':memory:' }));
+  const neonStore = createSqlStateStore(backingNeonDb, { dialect: 'postgresql' });
+  try {
+    const quotedHandler = createPagesApiHandler({
+      createNeonPersistenceOverride: () => neonStore,
+    });
+    const quotedEnv: CloudflarePagesEnv = {
+      API_AUTH_TOKEN: '"quoted-edge-token"',
+      CORS_ALLOWED_ORIGIN: '"https://quoted-admin.example.com"',
+      REQUIRE_AUTH_FOR_READS: '"true"',
+      RATE_LIMIT_MAX_MUTATING_PER_MIN: "'1'",
+      DATABASE_URL:
+        '"postgresql://user:pass@ep-quoted.us-east-2.aws.neon.tech/neondb"',
+    };
+
+    const unauthQuoted = await invokePagesFunction(
+      quotedHandler,
+      '/api/config',
+      undefined,
+      quotedEnv
+    );
+    assert.equal(unauthQuoted.status, 401);
+
+    const authQuoted = await invokePagesFunction(
+      quotedHandler,
+      '/api/admin/health',
+      { headers: { Authorization: 'Bearer quoted-edge-token' } },
+      quotedEnv
+    );
+    assert.equal(authQuoted.status, 200);
+    assert.equal(
+      authQuoted.headers.get('access-control-allow-origin'),
+      'https://quoted-admin.example.com'
+    );
+    assert.equal(
+      ((await authQuoted.json()) as { storageMode: string }).storageMode,
+      'postgresql'
+    );
+
+    const mut1 = await invokePagesFunction(
+      quotedHandler,
+      '/api/admin/tasks',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer quoted-edge-token',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.42',
+        },
+        body: JSON.stringify({ title: 'Quoted Env Task 1' }),
+      },
+      quotedEnv
+    );
+    assert.equal(mut1.status, 201);
+
+    const mut2 = await invokePagesFunction(
+      quotedHandler,
+      '/api/admin/tasks',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer quoted-edge-token',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.42',
+        },
+        body: JSON.stringify({ title: 'Quoted Env Task 2' }),
+      },
+      quotedEnv
+    );
+    assert.equal(mut2.status, 429);
+  } finally {
+    await backingNeonDb.dispose();
+  }
+
+  assert.deepEqual(parseBuildFrameAncestors('"https://admin.example.com"'), [
+    'https://admin.example.com',
+  ]);
+  assert.deepEqual(
+    parseBuildFrameAncestors(
+      '"https://a.example.com" \'https://b.example.com\''
+    ),
+    ['https://a.example.com', 'https://b.example.com']
+  );
+  const rewrittenHeaders = applyFrameAncestorsToHeaders(
+    '/*\n  X-Frame-Options: SAMEORIGIN\n',
+    '"https://admin.example.com"'
+  );
+  assert.match(
+    rewrittenHeaders,
+    /Content-Security-Policy: frame-ancestors 'self' https:\/\/admin\.example\.com/
+  );
+});
+
 
 
 

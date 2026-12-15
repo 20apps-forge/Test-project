@@ -43,9 +43,17 @@ function pruneEmptyDirectories(dirPath: string): void {
 
 export function parseBuildFrameAncestors(raw: string | undefined): string[] {
   if (!raw || !raw.trim()) return [];
+  let unwrapped = raw.trim();
+  while (
+    unwrapped.length >= 2 &&
+    ((unwrapped.startsWith('"') && unwrapped.endsWith('"')) ||
+      (unwrapped.startsWith("'") && unwrapped.endsWith("'")))
+  ) {
+    unwrapped = unwrapped.slice(1, -1).trim();
+  }
   const validOrigins: string[] = [];
-  for (const entry of raw.split(/[\s,]+/)) {
-    const trimmed = entry.trim();
+  for (const entry of unwrapped.split(/[\s,]+/)) {
+    const trimmed = entry.trim().replace(/^["']+|["']+$/g, '');
     if (!trimmed) continue;
     try {
       const parsed = new URL(trimmed);

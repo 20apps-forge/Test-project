@@ -2,8 +2,8 @@
 
 This repository contains **3 decoupled, production-ready Cloudflare Pages surfaces**:
 1. **Public App + Edge Functions API (`messenger-clone`)** — Root (`/` + `/api/*`), built into `dist/` with Cloudflare Pages Functions in `functions/api/[[path]].ts`.
-2. **Standalone Admin Control Center V2 (`messenger-clone-admin`)** — Located in `admin/`, built into `admin/dist/` (`admin/wrangler.toml`).
-3. **Standalone Page Manager (`page-manager`)** — Located in `manage/`, 100% static browser ZIP/manifest editor (`manage/wrangler.toml`).
+2. **Standalone Admin Control Center V2 (`messenger-clone-admin`)** — Located in `admin/`, built into `admin/dist/` (`admin/wrangler.template.toml`, with `admin/wrangler.toml` gitignored so Dashboard `VITE_API_BASE_URL` is never wiped).
+3. **Standalone Page Manager (`page-manager`)** — Located in `manage/`, 100% static browser ZIP/manifest editor (`manage/wrangler.template.toml`, with `manage/wrangler.toml` gitignored).
 
 ---
 
@@ -12,17 +12,17 @@ This repository contains **3 decoupled, production-ready Cloudflare Pages surfac
 | Command | Surface | Action |
 | :--- | :--- | :--- |
 | `npm run cf:build:all` | All 3 (`root` + `admin` + `manage`) | Runs `pages:sync` + `cf:provision`, builds Public `dist/` + `.wrangler/functions-dist/`, builds `admin/dist/`, and verifies `manage/`. |
-| `npm run cf:provision` | Build-Time Auto-Provisioner (`scripts/cf-auto-provision.ts`) | When `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set, creates (1st build) or reuses (subsequent rebuilds) D1 (`messenger-db`) & R2 (`messenger-clone-r2`), initializes `migrations/0001_initial.sql`, and binds `DB` + `APP_R2` in `wrangler.toml`. |
-| `npm run cf:build` | Public + Functions (`messenger-clone`) | Runs `pages:sync` + `cf:provision`, builds `dist/`, and compiles `.wrangler/functions-dist/index.js` (`0` `node:` imports). |
+| `npm run cf:provision` | Build-Time Auto-Provisioner (`scripts/cf-auto-provision.ts`) | When `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are set, creates (1st build via `POST /r2/buckets` & `POST /d1/database`) or reuses (subsequent rebuilds) D1 (`messenger-db`) & R2 (`messenger-clone-r2`), initializes `migrations/0001_initial.sql`, merges existing Pages Dashboard bindings/vars via `GET -> PATCH`, and binds `DB` + `APP_R2` in generated `wrangler.toml`. |
+| `npm run cf:build` | Public + Functions (`messenger-clone`) | Runs `pages:sync` + `cf:provision`, builds `dist/`, and compiles `.wrangler/functions-dist/index.js` (`0` runtime `node:` imports). |
 | `npm run cf:dev` | Public + Functions (`messenger-clone`) | Runs `wrangler pages dev dist` locally. |
-| `npm run cf:deploy` | Public + Functions (`messenger-clone`) | Builds `dist/` and deploys via `wrangler pages deploy dist`. |
-| `npm run cf:d1:init` | Cloudflare D1 (`messenger-db`) | Applies `migrations/0001_initial.sql` (`7` tables) to local D1 via `wrangler d1 execute`. |
+| `npm run cf:deploy` | Public + Functions (`messenger-clone`) | Builds `dist/` and deploys via `wrangler pages deploy dist --project-name messenger-clone`. |
+| `npm run cf:d1:init` | Cloudflare D1 (`messenger-db`) | Runs `scripts/cf-d1-init.ts` to apply `migrations/0001_initial.sql` (`7` tables) to local D1 (`.wrangler/state/v3/d1`) even when root `wrangler.toml` is absent. |
 | `npm run cf:build:admin` | Standalone Admin V2 (`admin/`) | Builds `admin/dist/` (`base: './'`, chunk-split `<405 kB`). |
 | `npm run cf:dev:admin` | Standalone Admin V2 (`admin/`) | Builds and previews `admin/dist/` on port `3001` via `npx wrangler pages dev`. |
-| `npm run cf:deploy:admin` | Standalone Admin V2 (`admin/`) | Builds and deploys `admin/dist/` via `npx wrangler pages deploy dist`. |
+| `npm run cf:deploy:admin` | Standalone Admin V2 (`admin/`) | Builds and deploys `admin/dist/` via `npx wrangler pages deploy dist --project-name messenger-clone-admin`. |
 | `npm run cf:build:manage` | Standalone Page Manager (`manage/`) | Verifies static output in `manage/`. |
 | `npm run cf:dev:manage` | Standalone Page Manager (`manage/`) | Previews `manage/` on port `3002` via `npx wrangler pages dev .`. |
-| `npm run cf:deploy:manage` | Standalone Page Manager (`manage/`) | Deploys `manage/` via `npx wrangler pages deploy .`. |
+| `npm run cf:deploy:manage` | Standalone Page Manager (`manage/`) | Deploys `manage/` via `npx wrangler pages deploy . --project-name page-manager`. |
 
 ---
 

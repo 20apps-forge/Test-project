@@ -1,0 +1,6 @@
+# Reference Wrangler template for standalone Admin Control Center V2.
+# Keep admin/wrangler.toml gitignored so Cloudflare Pages Pre-build does not enter
+# Wrangler BETA mode and wipe Dashboard-configured VITE_API_BASE_URL variables.
+name = "messenger-clone-admin"
+compatibility_date = "2026-11-29"
+pages_build_output_dir = "dist"

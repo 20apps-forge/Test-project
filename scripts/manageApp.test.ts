@@ -918,10 +918,14 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.equal(shouldExclude('.DS_Store'), true);
     assert.equal(shouldExclude('src/.DS_Store'), true);
     assert.equal(shouldExclude('npm-debug.log'), true);
+    assert.equal(shouldExclude('wrangler.toml'), true);
+    assert.equal(shouldExclude('admin/wrangler.toml'), true);
 
     // Non-secret templates must be preserved
     assert.equal(shouldExclude('.env.example'), false);
     assert.equal(shouldExclude('admin/.env.example'), false);
+    assert.equal(shouldExclude('wrangler.template.toml'), false);
+    assert.equal(shouldExclude('admin/wrangler.template.toml'), false);
 
     const m = buildValidManifest({
       pageId: 'secret-filter-page',
@@ -934,6 +938,9 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       session.files.set('src/pages/entry/SecretFilterPage/Page.tsx', 'export default function SecretFilterPage() { return null; }');
       session.files.set('.env.example', 'PORT=3000');
       session.files.set('admin/.env.example', 'VITE_API_BASE_URL=');
+      session.files.set('wrangler.template.toml', 'name = "messenger-clone"');
+      session.files.set('wrangler.toml', 'name = "messenger-clone"');
+      session.files.set('admin/wrangler.toml', 'name = "messenger-clone-admin"');
       session.files.set('.dev.vars', 'API_AUTH_TOKEN=super-secret');
       session.files.set('.env.production', 'API_AUTH_TOKEN=prod-secret');
       session.files.set('coverage/index.html', '<html>coverage</html>');
@@ -944,6 +951,9 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     const exportedPaths = sb.downloads[0].entries.map(([rel]) => rel);
     assert.equal(exportedPaths.includes('.env.example'), true);
     assert.equal(exportedPaths.includes('admin/.env.example'), true);
+    assert.equal(exportedPaths.includes('wrangler.template.toml'), true);
+    assert.equal(exportedPaths.includes('wrangler.toml'), false);
+    assert.equal(exportedPaths.includes('admin/wrangler.toml'), false);
     assert.equal(exportedPaths.includes('.dev.vars'), false);
     assert.equal(exportedPaths.includes('.env.production'), false);
     assert.equal(exportedPaths.some((p) => p.startsWith('coverage/')), false);
@@ -964,9 +974,14 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       'standalone · cloudflare-pages'
     );
 
-    // CF-06: manage/wrangler.toml, manage/_headers, manage/package.json, manage/index.html parity
+    // CF-06 & CF-AUDIT-04: manage/wrangler.template.toml (no tracked wrangler.toml), manage/_headers, manage/package.json, manage/index.html parity
+    assert.equal(
+      fs.existsSync(path.resolve(process.cwd(), 'manage/wrangler.toml')),
+      false,
+      'manage/wrangler.toml must stay gitignored so Cloudflare Pages Pre-build stays in Dashboard mode'
+    );
     const manageWrangler = fs.readFileSync(
-      path.resolve(process.cwd(), 'manage/wrangler.toml'),
+      path.resolve(process.cwd(), 'manage/wrangler.template.toml'),
       'utf8'
     );
     assert.match(manageWrangler, /compatibility_date\s*=\s*"2026-11-29"/);
@@ -977,6 +992,10 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.equal(
       managePkg.scripts['cf:dev'],
       'npx wrangler pages dev . --port 3002'
+    );
+    assert.equal(
+      managePkg.scripts.deploy,
+      'npx wrangler pages deploy . --project-name page-manager'
     );
 
     const manageHeaders = fs.readFileSync(

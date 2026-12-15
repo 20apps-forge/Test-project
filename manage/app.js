@@ -44,6 +44,7 @@ function shouldExcludePath(relPath) {
     norm.startsWith('build/') ||
     baseName === '.DS_Store' ||
     baseName === '.dev.vars' ||
+    baseName === 'wrangler.toml' ||
     baseName.endsWith('.log')
   ) {
     return true;

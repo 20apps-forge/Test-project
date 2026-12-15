@@ -40,6 +40,19 @@ export interface CreatePagesApiHandlerOptions extends CreateApiEngineOptions {
   createNeonPersistenceOverride?: (databaseUrl: string) => ApiStatePersistence;
 }
 
+export function sanitizeEnvString(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  let cleaned = raw.trim();
+  while (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned || undefined;
+}
+
 export function createPagesApiHandler(
   options: CreatePagesApiHandlerOptions = {}
 ): PagesFunction<CloudflarePagesEnv> {
@@ -57,7 +70,10 @@ export function createPagesApiHandler(
     Map<string, ApiEngine>
   >();
   const d1EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
-  const d1R2EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
+  const d1R2EnginesByBinding = new WeakMap<
+    object,
+    WeakMap<object, Map<string, ApiEngine>>
+  >();
   const neonEnginesByUrl = new Map<string, ApiEngine>();
   const r2EnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
   const kvEnginesByBinding = new WeakMap<object, Map<string, ApiEngine>>();
@@ -91,10 +107,29 @@ export function createPagesApiHandler(
     return engine;
   }
 
+  function getOrCreateDualBindingEngine(
+    primaryBinding: object,
+    secondaryBinding: object,
+    secKey: string,
+    createEngine: () => ApiEngine
+  ): ApiEngine {
+    let bySecondary = d1R2EnginesByBinding.get(primaryBinding);
+    if (!bySecondary) {
+      bySecondary = new WeakMap<object, Map<string, ApiEngine>>();
+      d1R2EnginesByBinding.set(primaryBinding, bySecondary);
+    }
+    return getOrCreateBindingEngine(
+      bySecondary,
+      secondaryBinding,
+      secKey,
+      createEngine
+    );
+  }
+
   function parseOptionalBool(raw: unknown): boolean | undefined {
-    if (typeof raw !== 'string') return undefined;
-    const normalized = raw.trim().toLowerCase();
-    if (!normalized) return undefined;
+    const cleaned = sanitizeEnvString(raw);
+    if (!cleaned) return undefined;
+    const normalized = cleaned.toLowerCase();
     if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
       return true;
     }
@@ -107,7 +142,10 @@ export function createPagesApiHandler(
   function resolveEnvEngineOptions(
     env: CloudflarePagesEnv | undefined
   ): CreateApiEngineOptions {
-    const rawLimit = Number(env?.RATE_LIMIT_MAX_MUTATING_PER_MIN ?? '');
+    const sanitizedLimit = sanitizeEnvString(
+      env?.RATE_LIMIT_MAX_MUTATING_PER_MIN
+    );
+    const rawLimit = sanitizedLimit ? Number(sanitizedLimit) : Number.NaN;
     const parsedRequireAuthForReads = parseOptionalBool(
       env?.REQUIRE_AUTH_FOR_READS
     );
@@ -116,11 +154,11 @@ export function createPagesApiHandler(
       env?.ALLOW_UNAUTHENTICATED_ADMIN
     );
     const parsedForceSyncOnRead = parseOptionalBool(env?.FORCE_SYNC_ON_READ);
+    const sanitizedDatabaseUrl = sanitizeEnvString(env?.DATABASE_URL);
     const hasPersistentBinding = Boolean(
       env?.DB ||
         env?.APP_R2 ||
-        (typeof env?.DATABASE_URL === 'string' &&
-          env.DATABASE_URL.trim().length > 0) ||
+        Boolean(sanitizedDatabaseUrl) ||
         env?.APP_STATE_KV
     );
     const resolvedRequireAdminAuth =
@@ -132,10 +170,7 @@ export function createPagesApiHandler(
       ...engineOptions,
       trustProxyHeaders: engineOptions.trustProxyHeaders ?? true,
       apiAuthToken:
-        engineOptions.apiAuthToken ??
-        (typeof env?.API_AUTH_TOKEN === 'string'
-          ? env.API_AUTH_TOKEN.trim()
-          : undefined),
+        engineOptions.apiAuthToken ?? sanitizeEnvString(env?.API_AUTH_TOKEN),
       requireAuthForReads:
         engineOptions.requireAuthForReads ?? parsedRequireAuthForReads,
       requireAdminAuth: resolvedRequireAdminAuth,
@@ -145,9 +180,7 @@ export function createPagesApiHandler(
         (hasPersistentBinding ? true : undefined),
       corsOrigin:
         engineOptions.corsOrigin ??
-        (typeof env?.CORS_ALLOWED_ORIGIN === 'string'
-          ? env.CORS_ALLOWED_ORIGIN.trim()
-          : undefined),
+        sanitizeEnvString(env?.CORS_ALLOWED_ORIGIN),
       rateLimitMaxMutatingPerMinute:
         engineOptions.rateLimitMaxMutatingPerMinute ??
         (Number.isFinite(rawLimit) && rawLimit > 0
@@ -188,9 +221,9 @@ export function createPagesApiHandler(
     const r2Binding = context.env?.APP_R2;
     if (isD1DatabaseLike(d1Binding)) {
       if (isR2BucketLike(r2Binding)) {
-        const d1R2Engine = getOrCreateBindingEngine(
-          d1R2EnginesByBinding,
+        const d1R2Engine = getOrCreateDualBindingEngine(
           d1Binding,
+          r2Binding,
           secKey,
           () =>
             createApiEngine({
@@ -220,9 +253,9 @@ export function createPagesApiHandler(
       return d1Engine.handleRequest(context.request);
     }
 
-    const rawDatabaseUrl = context.env?.DATABASE_URL;
+    const rawDatabaseUrl = sanitizeEnvString(context.env?.DATABASE_URL);
     if (isValidPostgresConnectionUrl(rawDatabaseUrl)) {
-      const normalizedUrl = rawDatabaseUrl.trim();
+      const normalizedUrl = rawDatabaseUrl;
       const cacheKey = `${normalizedUrl}|${secKey}`;
       let neonEngine = neonEnginesByUrl.get(cacheKey);
       if (!neonEngine) {

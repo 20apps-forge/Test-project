@@ -10,7 +10,15 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   const indexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
   const pkgJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package.json'), 'utf8'));
   const adminVite = fs.readFileSync(path.join(ADMIN_DIR, 'vite.config.ts'), 'utf8');
-  const wranglerToml = fs.readFileSync(path.join(ADMIN_DIR, 'wrangler.toml'), 'utf8');
+  const wranglerTemplate = fs.readFileSync(
+    path.join(ADMIN_DIR, 'wrangler.template.toml'),
+    'utf8'
+  );
+  assert.equal(
+    fs.existsSync(path.join(ADMIN_DIR, 'wrangler.toml')),
+    false,
+    'admin/wrangler.toml must stay gitignored so Cloudflare Pages Pre-build does not wipe Dashboard VITE_API_BASE_URL'
+  );
   const headersFile = fs.readFileSync(path.join(ADMIN_DIR, 'public', '_headers'), 'utf8');
   const indexCss = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'index.css'), 'utf8');
   const apiTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'api.ts'), 'utf8');
@@ -44,7 +52,7 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   assert.ok(indexHtml.includes('/src/main.tsx'));
   assert.ok(indexCss.includes('@import "tailwindcss"'));
   assert.ok(adminVite.includes("base: './'"));
-  assert.ok(wranglerToml.includes('pages_build_output_dir = "dist"'));
+  assert.ok(wranglerTemplate.includes('pages_build_output_dir = "dist"'));
   assert.ok(headersFile.includes('Cache-Control: no-store'));
 
   // Zero coupling to public src/ and zero VITE_* secret leaks
@@ -293,7 +301,10 @@ test('ADMIN-V2-SIDEBAR-UI-UPDATE Phases 01-02 (SBA-01..05): w-64 readability, fl
 test('PRODUCTION-HARDENING-029 Phase 02 (BUG-02, BUG-07, BUG-08, BUG-10, BUG-13): ConfigSection focus/numeric guards, LiveData concurrency/validation, Admin ErrorBoundary/chunking/branding, and defaultChatId init', () => {
   const pkgJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package.json'), 'utf8'));
   const lockJson = JSON.parse(fs.readFileSync(path.join(ADMIN_DIR, 'package-lock.json'), 'utf8'));
-  const wranglerToml = fs.readFileSync(path.join(ADMIN_DIR, 'wrangler.toml'), 'utf8');
+  const wranglerTemplate = fs.readFileSync(
+    path.join(ADMIN_DIR, 'wrangler.template.toml'),
+    'utf8'
+  );
   const indexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
   const adminVite = fs.readFileSync(path.join(ADMIN_DIR, 'vite.config.ts'), 'utf8');
   const mainTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'main.tsx'), 'utf8');
@@ -333,7 +344,7 @@ test('PRODUCTION-HARDENING-029 Phase 02 (BUG-02, BUG-07, BUG-08, BUG-10, BUG-13)
   assert.ok(adminVite.includes("return 'vendor-icons'"));
   assert.equal(pkgJson.name, 'messenger-clone-admin');
   assert.equal(lockJson.name, 'messenger-clone-admin');
-  assert.ok(wranglerToml.includes('name = "messenger-clone-admin"'));
+  assert.ok(wranglerTemplate.includes('name = "messenger-clone-admin"'));
   assert.ok(indexHtml.includes('Messenger Clone'));
   assert.ok(!indexHtml.includes('Test-project'));
 
@@ -357,7 +368,7 @@ test('CLOUDFLARE-DEPLOY Phase 02 (CF-05): admin/package.json npx wrangler + cf:d
   );
   assert.equal(
     pkgJson.scripts['cf:deploy'],
-    'npm run build && npx wrangler pages deploy dist'
+    'npm run build && npx wrangler pages deploy dist --project-name messenger-clone-admin'
   );
 
   // 2) inline SVG favicon & non-secret admin/.env.example

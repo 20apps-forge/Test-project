@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist",
     "cf:dev": "npm run build && npx wrangler pages dev dist --port 3001",
-    "cf:deploy": "npm run build && npx wrangler pages deploy dist"
+    "cf:deploy": "npm run build && npx wrangler pages deploy dist --project-name messenger-clone-admin"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

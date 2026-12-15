@@ -46,6 +46,7 @@ const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const STATIC_SECTIONS = new Set<string>([
   'overview',
   'global',
+  'messaging',
   'live-data',
   'history',
   'json-inspector',
@@ -370,11 +371,16 @@ export default function App() {
   }
 
   let sectionTitle = 'Overview & DB Health';
-  const showConfigActions = activeSection === 'global' || activeSection.startsWith('page:');
+  const showConfigActions =
+    activeSection === 'global' ||
+    activeSection === 'messaging' ||
+    activeSection.startsWith('page:');
   const activePageId = activeSection.startsWith('page:') ? activeSection.slice(5) : null;
 
   if (activeSection === 'global') {
     sectionTitle = 'Global App Config';
+  } else if (activeSection === 'messaging') {
+    sectionTitle = 'Chat & Profile Defaults';
   } else if (activePageId) {
     const manifest = schema?.manifests?.[activePageId];
     sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId;
@@ -386,7 +392,43 @@ export default function App() {
     sectionTitle = 'JSON Inspector';
   }
 
-  const { pages: _ignoredPages, schemaVersion: _v, ...globalSections } = draftConfig || {};
+  const globalTargetObj: Record<string, unknown> = draftConfig
+    ? {
+        site: {
+          appName:
+            typeof draftConfig.site?.appName === 'string'
+              ? draftConfig.site.appName
+              : '',
+        },
+        routing: draftConfig.routing || {},
+        popup: {
+          enabled:
+            typeof draftConfig.popup?.enabled === 'boolean'
+              ? draftConfig.popup.enabled
+              : true,
+          continueLabel:
+            typeof draftConfig.popup?.continueLabel === 'string'
+              ? draftConfig.popup.continueLabel
+              : 'Continue',
+          showTargetSelector:
+            typeof draftConfig.popup?.showTargetSelector === 'boolean'
+              ? draftConfig.popup.showTargetSelector
+              : true,
+        },
+      }
+    : {};
+
+  const messagingTargetObj: Record<string, unknown> = draftConfig
+    ? {
+        site: {
+          defaultChatId:
+            typeof draftConfig.site?.defaultChatId === 'number'
+              ? draftConfig.site.defaultChatId
+              : 4,
+        },
+        profiles: draftConfig.profiles || {},
+      }
+    : {};
   const contentWidthClass = previewOpen ? 'w-full' : 'mx-auto w-full max-w-5xl';
 
   return (
@@ -465,8 +507,21 @@ export default function App() {
                         const pageId = activeSection.slice(5);
                         const pageObj = draftConfig?.pages?.[pageId] || {};
                         void handleSaveConfigPatch({ pages: { [pageId]: pageObj } });
+                      } else if (activeSection === 'messaging') {
+                        void handleSaveConfigPatch({
+                          site: { defaultChatId: draftConfig?.site?.defaultChatId },
+                          profiles: draftConfig?.profiles || {},
+                        });
                       } else {
-                        void handleSaveConfigPatch(globalSections);
+                        void handleSaveConfigPatch({
+                          site: { appName: draftConfig?.site?.appName },
+                          routing: draftConfig?.routing || {},
+                          popup: {
+                            enabled: draftConfig?.popup?.enabled,
+                            continueLabel: draftConfig?.popup?.continueLabel,
+                            showTargetSelector: draftConfig?.popup?.showTargetSelector,
+                          },
+                        });
                       }
                     }}
                   >
@@ -513,9 +568,30 @@ export default function App() {
 
             {activeSection === 'global' && (
               <ConfigSection
-                targetObj={globalSections}
+                targetObj={globalTargetObj}
                 basePath={[]}
                 cardTitlePrefix="Core Settings"
+                sectionLabels={{
+                  site: 'Site Identity',
+                  routing: 'Entry & Target Routing',
+                  popup: 'Entry Redirect Runner Popup',
+                }}
+                schema={schema}
+                onUpdatePath={handleUpdatePath}
+                onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
+                onJsonErrorChange={handleJsonErrorChange}
+              />
+            )}
+
+            {activeSection === 'messaging' && (
+              <ConfigSection
+                targetObj={messagingTargetObj}
+                basePath={[]}
+                cardTitlePrefix="Chat & Profile Defaults"
+                sectionLabels={{
+                  site: 'Default Chat Selection',
+                  profiles: 'USA Girls Profile Generator',
+                }}
                 schema={schema}
                 onUpdatePath={handleUpdatePath}
                 onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}

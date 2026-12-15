@@ -23,16 +23,16 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `autoTrgRouting` | `boolean` | `false` | Must be boolean. Enables one-shot automatic transition from `chats` to `activeTrgPageId`. |
 | `autoTrgRoutingDelayMs` | `number` | `5000` | Finite number in `0..120000` (truncated via `Math.trunc`). |
 
-### `popup` (`PopupConfig`)
+### `popup` (`PopupConfig` — Global Entry Redirect Runner & Legacy Fallback)
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `enabled` | `boolean` | `true` | Boolean. Disables popup UI and routes triggers directly when `false`. |
-| `autoShowOnEntry` | `boolean` | `true` | Boolean. Enables timed entry popup on both `ChatsPage` (`ChatsEntryPopup`) and `InstagramEntryPage` mount. |
-| `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). |
-| `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string. |
-| `showTargetSelector` | `boolean` | `true` | Boolean. Shows target `<select>` inside global `EntryPopup`. |
+| `enabled` | `boolean` | `true` | Boolean. Master switch disabling `EntryPopup` redirect modals and routing triggers directly when `false` (shown in Admin V2 **`Global App Config` -> `Entry Redirect Runner Popup`**). |
+| `autoShowOnEntry` | `boolean` | `true` | Boolean. Legacy global fallback used only when a page `entryPopup.autoShowOnEntry` override is omitted (`ChatsPage` & `InstagramEntryPage` read their own per-page `entryPopup` setting first). |
+| `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). Legacy global fallback; active per-entry delay is configured inside each Entry Page's `entryPopup.autoShowDelayMs`. |
+| `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string (shown in Admin V2 **`Global App Config`**). |
+| `showTargetSelector` | `boolean` | `true` | Boolean. Shows target `<select>` inside global `EntryPopup` (shown in Admin V2 **`Global App Config`**). |
 
-### `profiles` (`ProfileDefaultsConfig`)
+### `profiles` (`ProfileDefaultsConfig` — Edited via Admin V2 **`Chat & Profile Defaults`**)
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `defaultMode` | `'default' \| 'auto' \| 'builtin'` | `'auto'` | Validated enum. |
@@ -43,13 +43,13 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 ### `pages` (`AppPagesConfig` — Built-in & Dynamically Installed `PAGE_MANIFESTS` Packages)
 | Page ID Key | Source (`page.manifest.json` + `page.config.tsx`) | Validated Sections |
 | :--- | :--- | :--- |
-| `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup`, `topNav`, `sidebar`, `chatArea`, `infoPanel` (non-empty trimmed strings) |
-| `'instagram-direct'` | `src/pages/entry/InstagramEntryPage/page.manifest.json` & `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup`, `inbox`, `thread` (non-empty trimmed strings) |
+| `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup` (`enabled: boolean`, `autoShowOnEntry: boolean`, `autoShowDelayMs: 0..120000` + non-empty trimmed strings), `topNav`, `sidebar`, `chatArea`, `infoPanel` (non-empty trimmed strings) |
+| `'instagram-direct'` | `src/pages/entry/InstagramEntryPage/page.manifest.json` & `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup` (`enabled: boolean`, `autoShowOnEntry: boolean`, `autoShowDelayMs: 0..120000` + non-empty trimmed strings), `inbox`, `thread` (non-empty trimmed strings) |
 | `'support-center'` | `src/pages/trg/SupportPage/page.manifest.json` & `src/components/trgpages/SupportPage/page.config.tsx` | `header`, `overview` (non-empty trimmed strings) |
 | `'windows-light-page'` | `src/pages/trg/windowsLight/page.manifest.json` & `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup`, `mainDialogPopup`, `floatingCardNotice`, `bottomBarNotice`, `emptyState` (non-empty trimmed strings) |
 | *Installed packages* | `src/pages/{entry,trg}/<Folder>/page.manifest.json` (synced via `npm run pages:sync` into `PAGE_MANIFESTS`) | Dynamically validated against each manifest's `config` shape via `validateConfigPatchAgainstShape()` & `resolveConfigFromShape()` |
 
-All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly reject unknown keys, `__proto__`/`constructor`/`prototype` keys, non-object sections, and blank strings (`400 INVALID_APP_CONFIG`), while resolving valid partial updates cleanly.
+All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly reject unknown keys, `__proto__`/`constructor`/`prototype` keys, non-object sections, invalid primitive types, out-of-range delays/timeouts, and blank strings (`400 INVALID_APP_CONFIG`), while resolving valid partial updates cleanly. In Admin Control Center V2 (`admin/`), `site.defaultChatId` and `profiles` are separated into **`System -> Chat & Profile Defaults`**, while `site.appName`, `routing`, and `Entry Redirect Runner Popup` stay in **`System -> Global App Config`**.
 
 ---
 

@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `Baseline 52 Frozen & Verified (CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE Phase 04 Completed, 128/128 Tests Passing)`  
-**Completed Phases:** `Baseline 01–52 + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2)`  
-**Remaining Phases:** `0` (`Baseline 52` frozen as active authoritative production baseline)  
-**Active Authoritative Baseline:** [`BASELINE/52_POST_CLOUDFLARE_TOKEN_RECOVERY_BASELINE_FREEZE.md`](./BASELINE/52_POST_CLOUDFLARE_TOKEN_RECOVERY_BASELINE_FREEZE.md)
+**Current Active Stage:** `Baseline 58 Frozen — All CONFIG-SEPARATION-UX-UPDATE Phases (4 / 4) Complete (134/134 Tests Passing)`  
+**Completed Phases:** `Baseline 01–58 + CONFIG-SEPARATION-UX-UPDATE (Phase 01–04 / 4) + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + ADMIN-V2-SIDEBAR-GROUP-DROPDOWN + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2) + CLOUDFLARE-BUILD-READINESS-UPDATE (3/3) + CLOUDFLARE-D1-HEALTH-FIX`  
+**Remaining Phases:** `0 / 4` *(Active track complete)*  
+**Active Authoritative Baseline:** [`BASELINE/58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`](./BASELINE/58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,32 @@
 ---
 
 ## Detailed Execution Records
+
+### `CONFIG-SEPARATION-UX-UPDATE` — Phase 04: Regression Tests, Docs Sync & `Baseline 58` Freeze (`4 / 4`, Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (Tests, Docs & Baseline Freeze Only — Zero Runtime `src/**`, `admin/src/**`, `functions/**`, `server.ts`, or `manage/**` Edits):** Expanded `scripts/adminApp.test.ts` with `CONFIG-SEPARATION-UX-UPDATE Phases 03-04` contract + rebuilt-bundle assertions (`9` tests in `scripts/adminApp.test.ts`), synchronized `docs/` & `project/` configuration/testing inventories (`134/134`), updated `/MEMORY.md` & governance ledgers, and froze [`notes/BASELINE/58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`](./BASELINE/58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md).
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`134/134` passing across `16` files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), and `npm run cf:build:all` (`dist/` `31` files in `574ms`, `.wrangler/functions-dist/index.js` `420,882 B`, `admin/dist/` `7` files in `382ms`, `manage/` static bundle OK).
+
+### `CONFIG-SEPARATION-UX-UPDATE` — Phase 03: Admin Control Center V2 UX Separation (`3 / 4`, Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (Admin Control Center V2 UI & Built `admin/dist/` Bundle Only):** Modified ONLY `admin/src/types.ts`, `admin/src/components/Sidebar.tsx`, `admin/src/components/ConfigSection.tsx`, `admin/src/App.tsx`, and `admin/dist/*`. Separated `'messaging'` (`Chat & Profile Defaults`: `site.defaultChatId`, `profiles`) cleanly from `'global'` (`Global App Config`: `site.appName`, `routing`, `Entry Redirect Runner Popup` `{ enabled, continueLabel, showTargetSelector }`), while surfacing per-entry `entryPopup` auto-show flags inside Entry Pages. Zero edits to `src/**`, `functions/**`, `server.ts`, or `manage/**`.
+- **Verified Proof:** `npm run build:admin` PASS, `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`133/133` passing across `16` files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` (`574ms`), and `npm run cf:build` (`550ms`, Worker compiled).
+
+### `CONFIG-SEPARATION-UX-UPDATE` — Phase 02: Per-Page Timed Auto-Popup Runtime Wiring (`2 / 4`, Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (Entry Page Timed Popup Scheduler & Entry Routing Tests Only):** Modified ONLY `src/pages/entry/ChatsPage/Page.tsx`, `src/pages/entry/InstagramEntryPage/Page.tsx` (`resolveTimedEntryPopupSettings()` + per-page `pageConfig.entryPopup.{enabled, autoShowOnEntry, autoShowDelayMs}` timer binding), and `src/runner/entryRouting.test.ts`. Zero edits to `src/App.tsx`, `src/runner/{entryRouting.tsx,entryPopup.tsx}`, `src/pages/trg/**`, `src/components/**`, `admin/**`, `functions/**`, `server.ts`, or `manage/**`.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`133/133` passing across `16` files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` (`508ms`), and `npm run cf:build` (`555ms`, Worker compiled).
+
+### `CONFIG-SEPARATION-UX-UPDATE` — Phase 01: Core `entryPopup` Schema, Mixed-Type Validator & Manifest Parity (`1 / 4`, Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (Core Config/Manifest Schema & Unit Tests Only):** Modified ONLY `src/components/entryPages/ChatsPage/page.config.tsx`, `src/components/entryPages/InstagramEntryPage/page.config.tsx`, `src/pages/entry/{ChatsPage,InstagramEntryPage}/page.manifest.json`, `src/generated/pages.manifest.gen.ts` (via `npm run pages:sync`), `src/App.Config.ts` (`validateEntryPopupSectionPatch` + `FORBIDDEN_MAP_KEYS` guard on `Object.keys(rawPage)`), `src/App.Config.test.ts`, and `src/components/pageConfig.test.ts`. Zero changes to `src/pages/**/Page.tsx`, `src/App.tsx`, `src/runner/**`, `admin/**`, `functions/**`, `server.ts`, or `manage/**`.
+- **Verified Proof:** `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`132/132` passing across `16` files**), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm run build` (`557ms`), and `npm run cf:build` (`567ms`, Worker compiled).
+
+### `Baseline 57` Freeze & `CONFIG-SEPARATION-UX-UPDATE` Forensic Audit + Roadmap Setup (Completed — Docs & Baseline Freeze Only, `2026-12-15`)
+- **Strict Scope Lock Verified (Docs & Baseline Freeze Only):** Zero modifications to `src/**`, `admin/src/**`, `functions/**`, `manage/**`, `scripts/**`, `server.ts`, or `package.json`. Froze [`notes/BASELINE/57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md`](./BASELINE/57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md) (`640` pre-freeze files / `6,971,326` bytes, `131/131` passing tests, `0` lint errors, `cf:build:all` PASS) and created `/notes/CONFIG-SEPARATION-UX-UPDATE/{README,MANIFEST,001-FORENSIC-AUDIT-REPORT,002-PHASE-ROADMAP,003-PHASE-COMPLETION-LOG,004-ERROR-HANDLING,005-ACTUAL-IMPLEMENTATION-STATUS,006-EXACT-CODE-PATCH-SPEC}.md` locking findings **`CFG-01`** (per-entry `entryPopup` timing/enablement) & **`CFG-02`** (`Global App Config` vs `Chat & Profile Defaults`) across `Phase 01–04` (`0 / 4` implemented, `Phase 01` next up).
+
+### `ADMIN-V2-SIDEBAR-GROUP-DROPDOWN-UPDATE` — Groupwise Collapsible Dropdown Navigation in Admin Sidebar (Completed — `2026-12-15`)
+- **Strict UI Scope Lock Verified (`/admin/src/components/Sidebar.tsx`, `/admin/dist/*`, `/scripts/adminApp.test.ts`):** Separated all Admin sidebar pages strictly by domain group (`Entry Pages`: `ChatsPage`, `InstagramEntryPage`; `Target Pages`: `SupportPage`, `windowsLight`) alongside collapsible `System` (`Overview & DB Health`, `Global App Config`) and `Database` (`Live Data`, `Config History`, `JSON Inspector`) dropdown groups. Clicking each main group nav button toggles its indented submenu (`aria-expanded`, `aria-controls`, `role="group"`), active-child groups highlight when collapsed and auto-open on route change, `#page-search-input` auto-expands matching groups, and redundant per-row pills were removed for clean compact scanning.
+- **Verified Proof:** `npm run build:admin` PASS, `npm run pages:sync` (`2 entry + 2 trg`), `npm run lint` (`0` errors across `app`, `functions`, and `admin`), `npm test` (**`131/131` passing**), `npm run build` PASS, and `npm run cf:build` PASS.
+
+### `Baseline 56` Freeze & Persistent `MEMORY.md` Synchronization Setup (Completed — `2026-12-15`)
+- **Verified Freeze:** Created `/MEMORY.md`, `/.cursorrules`, updated `/AGENTS.md` (Section 3 `CRITICAL RULE` for real-time `MEMORY.md` sync), and froze `notes/BASELINE/56_POST_CLOUDFLARE_D1_HEALTH_AND_MEMORY_BASELINE_FREEZE.md` (`634` pre-freeze files, `130/130` tests passing across `16` files, `0` TypeScript errors across `app`/`functions`/`admin`, `cf:build:all` passing cleanly).
 
 ### `CLOUDFLARE-D1-HEALTH-FIX` — Cloudflare D1 `pragma_table_info` Removal, Single-Line DDL Batching & `503` Health Diagnostics (`D1-HEALTH-01`–`D1-HEALTH-04`) (Completed — `2026-12-15`)
 - **Strict Scope Lock Verified (`D1-HEALTH-01`–`D1-HEALTH-04`):** Updated `src/core/db/sqlStateStore.ts` (`ensureWorkspaceTasksDetailsColumn` now probes `SELECT details FROM workspace_tasks LIMIT 0` instead of Cloudflare-blocked `pragma_table_info('workspace_tasks')`, and `ensureSchema` executes all 7 DDL statements in one single-line `db.exec(...)` call when `db.connector === 'cloudflare-d1'`), `functions/api/edgeDbAdapter.ts` (normalizes whitespace in `createD1InstanceConnector.exec`), `src/core/apiEngine.ts` (`/api/admin/health` `503` includes `code: 'STORAGE_UNHEALTHY'` and `error`), and regression tests in `src/core/db/sqlStateStore.test.ts` + `functions/api/cloudflareApi.test.ts`.

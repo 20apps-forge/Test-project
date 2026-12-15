@@ -18,6 +18,9 @@
   "config": {
     "pageId": "instagram-direct",
     "entryPopup": {
+      "enabled": true,
+      "autoShowOnEntry": true,
+      "autoShowDelayMs": 2500,
       "brandTitle": "Instagram",
       "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
       "acceptLabel": "Accept",

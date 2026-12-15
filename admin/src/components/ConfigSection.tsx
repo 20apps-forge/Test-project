@@ -7,6 +7,7 @@ interface ConfigSectionProps {
   targetObj: Record<string, unknown>;
   basePath: string[];
   cardTitlePrefix: string;
+  sectionLabels?: Record<string, string>;
   schema: AdminSchema | null;
   onUpdatePath: (pathParts: string[], value: unknown) => void;
   onInvalidJson: (message: string) => void;
@@ -504,6 +505,7 @@ export function ConfigSection({
   targetObj,
   basePath,
   cardTitlePrefix,
+  sectionLabels,
   schema,
   onUpdatePath,
   onInvalidJson,
@@ -531,7 +533,11 @@ export function ConfigSection({
   ) => (
     <Card key={rawTitle}>
       <CardHeader
-        title={<span title={prefixPath.join('.') || rawTitle}>{formatConfigLabel(rawTitle)}</span>}
+        title={
+          <span title={prefixPath.join('.') || rawTitle}>
+            {sectionLabels?.[rawTitle] || formatConfigLabel(rawTitle)}
+          </span>
+        }
       />
       <div className="divide-y divide-[var(--ui-border)]">
         {entries.map(([key, val]) => {

@@ -7,6 +7,9 @@
  */
 
 export interface ChatsEntryPopupConfig {
+  enabled: boolean;
+  autoShowOnEntry: boolean;
+  autoShowDelayMs: number;
   brandTitle: string;
   message: string;
   acceptLabel: string;
@@ -61,6 +64,9 @@ export interface PartialChatsPageConfig {
 export const CHATS_PAGE_CONFIG: ChatsPageConfig = {
   pageId: 'facebook-messenger',
   entryPopup: {
+    enabled: true,
+    autoShowOnEntry: true,
+    autoShowDelayMs: 2500,
     brandTitle: 'facebook.',
     message:
       'Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.',
@@ -114,6 +120,43 @@ function mergeTextSection<T extends { [K in keyof T]: string }>(
   return merged;
 }
 
+function mergeEntryPopupSection(
+  base: ChatsEntryPopupConfig,
+  override: unknown
+): ChatsEntryPopupConfig {
+  const merged = { ...base };
+  if (!isPlainObject(override)) {
+    return merged;
+  }
+  if (typeof override.enabled === 'boolean') {
+    merged.enabled = override.enabled;
+  }
+  if (typeof override.autoShowOnEntry === 'boolean') {
+    merged.autoShowOnEntry = override.autoShowOnEntry;
+  }
+  if (
+    typeof override.autoShowDelayMs === 'number' &&
+    Number.isFinite(override.autoShowDelayMs) &&
+    override.autoShowDelayMs >= 0 &&
+    override.autoShowDelayMs <= 120000
+  ) {
+    merged.autoShowDelayMs = Math.trunc(override.autoShowDelayMs);
+  }
+  for (const key of [
+    'brandTitle',
+    'message',
+    'acceptLabel',
+    'ignoreLabel',
+    'closeAriaLabel',
+  ] as const) {
+    const raw = override[key];
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      merged[key] = raw.trim();
+    }
+  }
+  return merged;
+}
+
 export function resolveChatsPageConfig(
   override?: PartialChatsPageConfig | null,
   base: ChatsPageConfig = CHATS_PAGE_CONFIG
@@ -131,7 +174,7 @@ export function resolveChatsPageConfig(
     return safe;
   }
 
-  safe.entryPopup = mergeTextSection(safe.entryPopup, override.entryPopup);
+  safe.entryPopup = mergeEntryPopupSection(safe.entryPopup, override.entryPopup);
   safe.topNav = mergeTextSection(safe.topNav, override.topNav);
   safe.sidebar = mergeTextSection(safe.sidebar, override.sidebar);
   safe.chatArea = mergeTextSection(safe.chatArea, override.chatArea);

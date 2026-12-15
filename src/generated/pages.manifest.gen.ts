@@ -41,6 +41,9 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
     "config": {
       "pageId": "facebook-messenger",
       "entryPopup": {
+        "enabled": true,
+        "autoShowOnEntry": true,
+        "autoShowDelayMs": 2500,
         "brandTitle": "facebook.",
         "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
         "acceptLabel": "Accept",
@@ -94,6 +97,9 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
     "config": {
       "pageId": "instagram-direct",
       "entryPopup": {
+        "enabled": true,
+        "autoShowOnEntry": true,
+        "autoShowDelayMs": 2500,
         "brandTitle": "Instagram",
         "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
         "acceptLabel": "Accept",
@@ -250,6 +256,9 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
     "config": {
       "pageId": "facebook-messenger",
       "entryPopup": {
+        "enabled": true,
+        "autoShowOnEntry": true,
+        "autoShowDelayMs": 2500,
         "brandTitle": "facebook.",
         "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
         "acceptLabel": "Accept",
@@ -303,6 +312,9 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
     "config": {
       "pageId": "instagram-direct",
       "entryPopup": {
+        "enabled": true,
+        "autoShowOnEntry": true,
+        "autoShowDelayMs": 2500,
         "brandTitle": "Instagram",
         "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
         "acceptLabel": "Accept",
@@ -435,6 +447,9 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
   "facebook-messenger": {
     "pageId": "facebook-messenger",
     "entryPopup": {
+      "enabled": true,
+      "autoShowOnEntry": true,
+      "autoShowDelayMs": 2500,
       "brandTitle": "facebook.",
       "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
       "acceptLabel": "Accept",
@@ -468,6 +483,9 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
   "instagram-direct": {
     "pageId": "instagram-direct",
     "entryPopup": {
+      "enabled": true,
+      "autoShowOnEntry": true,
+      "autoShowDelayMs": 2500,
       "brandTitle": "Instagram",
       "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
       "acceptLabel": "Accept",

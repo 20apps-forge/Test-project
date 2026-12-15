@@ -25,9 +25,12 @@ Stores immutable reference snapshots of verified project baselines:
 - `48_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: Prior full-repository continuation baseline (`2026-12-05T00:23:00-08:00`, `607` source/doc files, `127/127` tests PASS across `16` suites; superseded by `49_*`).
 - `49_PRE_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md`: Prior pre-`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE` baseline (`2026-12-05T02:08:00-08:00`, superseded by `50_*`).
 - `50_POST_ADMIN_SIDEBAR_EXACT_PAGE_NAME_BASELINE_FREEZE.md` – `54_POST_CLOUDFLARE_BUILD_READINESS_BASELINE_FREEZE.md`: Prior verified production & pre-update historical freezes (`ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE`, `CLOUDFLARE-AUTO-D1-R2-PROVISION-UPDATE` Phases 03–04, and `CLOUDFLARE-BUILD-READINESS-UPDATE` Phases 01–03; see `MANIFEST.md` for full chronological inventory; all superseded by `55_*`).
-- `55_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-15T07:40:00-08:00`) — 100% live-verified full-repository forensic freeze (`606` source/doc files, `129/129` tests PASS across `16` files, `0` TS lint errors, `cf:d1:init` PASS, `cf:build:all` PASS across Public+Functions, Admin V2, and Manage).
+- `55_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T07:40:00-08:00`, `129/129` tests PASS; superseded by `56_*`).
+- `56_POST_CLOUDFLARE_D1_HEALTH_AND_MEMORY_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T11:37:00-08:00`, `130/130` tests PASS; superseded by `57_*`).
+- `57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md`: Prior continuation & pre-`CONFIG-SEPARATION-UX-UPDATE` baseline (`2026-12-15T12:25:00-08:00`, `131/131` tests PASS; superseded by `58_*`).
+- `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-15T13:10:00-08:00`) — 100% live-verified freeze post-`CONFIG-SEPARATION-UX-UPDATE` (`4/4` phases complete, `649` pre-freeze files, `134/134` tests PASS across `16` files, `0` TS lint errors, `cf:build:all` PASS).
 
 ## When To Use This Folder
-- Read `55_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md` **first** before planning any future updates, bugfixes, or audits.
+- Read `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md` **first** before starting any future updates, audits, or bugfixes.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
 - Do **not** overwrite existing freeze snapshots when adding new features; log new changes in the active track's `003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

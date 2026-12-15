@@ -385,4 +385,98 @@ test('Phase 01 (BUG-01): resolveGlobalAppConfig replaces triggerTargetMap when p
   );
 });
 
+test('CONFIG-SEPARATION Phase 01 (CFG-01): per-page entryPopup mixed fields (enabled, autoShowOnEntry, autoShowDelayMs) validate and resolve independently', () => {
+  const valid = validateAppConfigPatch({
+    pages: {
+      'facebook-messenger': {
+        entryPopup: {
+          enabled: false,
+          autoShowOnEntry: false,
+          autoShowDelayMs: 1200.9,
+          acceptLabel: '  Continue  ',
+        },
+      },
+      'instagram-direct': {
+        entryPopup: {
+          enabled: true,
+          autoShowOnEntry: false,
+          autoShowDelayMs: 4500,
+        },
+      },
+    },
+  });
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(
+      valid.patch.pages?.['facebook-messenger']?.entryPopup?.enabled,
+      false
+    );
+    assert.equal(
+      valid.patch.pages?.['facebook-messenger']?.entryPopup?.autoShowDelayMs,
+      1200
+    );
+    assert.equal(
+      valid.patch.pages?.['instagram-direct']?.entryPopup?.autoShowOnEntry,
+      false
+    );
+    assert.equal(
+      valid.patch.pages?.['instagram-direct']?.entryPopup?.autoShowDelayMs,
+      4500
+    );
+  }
 
+  const merged = resolveGlobalAppConfig(
+    valid.ok ? valid.patch : undefined,
+    GLOBAL_APP_CONFIG
+  );
+  assert.equal(merged.pages['facebook-messenger'].entryPopup.enabled, false);
+  assert.equal(
+    merged.pages['facebook-messenger'].entryPopup.autoShowOnEntry,
+    false
+  );
+  assert.equal(
+    merged.pages['facebook-messenger'].entryPopup.autoShowDelayMs,
+    1200
+  );
+  assert.equal(merged.pages['instagram-direct'].entryPopup.enabled, true);
+  assert.equal(
+    merged.pages['instagram-direct'].entryPopup.autoShowOnEntry,
+    false
+  );
+  assert.equal(
+    merged.pages['instagram-direct'].entryPopup.autoShowDelayMs,
+    4500
+  );
+
+  // Reject malformed types, out-of-range delays, and forbidden keys
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'facebook-messenger': { entryPopup: { enabled: 'yes' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'instagram-direct': { entryPopup: { autoShowOnEntry: 1 } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'facebook-messenger': { entryPopup: { autoShowDelayMs: -1 } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'instagram-direct': { entryPopup: { autoShowDelayMs: 250000 } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch(
+      JSON.parse('{"pages":{"facebook-messenger":{"__proto__":{"x":1}}}}')
+    ).ok,
+    false
+  );
+});

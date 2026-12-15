@@ -7,6 +7,9 @@
  */
 
 export interface InstagramEntryPopupConfig {
+  enabled: boolean;
+  autoShowOnEntry: boolean;
+  autoShowDelayMs: number;
   brandTitle: string;
   message: string;
   acceptLabel: string;
@@ -44,6 +47,9 @@ export interface PartialInstagramPageConfig {
 export const INSTAGRAM_PAGE_CONFIG: InstagramPageConfig = {
   pageId: 'instagram-direct',
   entryPopup: {
+    enabled: true,
+    autoShowOnEntry: true,
+    autoShowDelayMs: 2500,
     brandTitle: 'Instagram',
     message:
       'Continue to review Direct Messaging notifications, account support options, and conversation settings.',
@@ -86,6 +92,37 @@ function mergeTextSection<T extends { [K in keyof T]: string }>(
   return merged;
 }
 
+function mergeEntryPopupSection(
+  base: InstagramEntryPopupConfig,
+  override: unknown
+): InstagramEntryPopupConfig {
+  const merged = { ...base };
+  if (!isPlainObject(override)) {
+    return merged;
+  }
+  if (typeof override.enabled === 'boolean') {
+    merged.enabled = override.enabled;
+  }
+  if (typeof override.autoShowOnEntry === 'boolean') {
+    merged.autoShowOnEntry = override.autoShowOnEntry;
+  }
+  if (
+    typeof override.autoShowDelayMs === 'number' &&
+    Number.isFinite(override.autoShowDelayMs) &&
+    override.autoShowDelayMs >= 0 &&
+    override.autoShowDelayMs <= 120000
+  ) {
+    merged.autoShowDelayMs = Math.trunc(override.autoShowDelayMs);
+  }
+  for (const key of ['brandTitle', 'message', 'acceptLabel', 'ignoreLabel'] as const) {
+    const raw = override[key];
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      merged[key] = raw.trim();
+    }
+  }
+  return merged;
+}
+
 export function resolveInstagramPageConfig(
   override?: PartialInstagramPageConfig | null,
   base: InstagramPageConfig = INSTAGRAM_PAGE_CONFIG
@@ -101,7 +138,7 @@ export function resolveInstagramPageConfig(
     return safe;
   }
 
-  safe.entryPopup = mergeTextSection(safe.entryPopup, override.entryPopup);
+  safe.entryPopup = mergeEntryPopupSection(safe.entryPopup, override.entryPopup);
   safe.inbox = mergeTextSection(safe.inbox, override.inbox);
   safe.thread = mergeTextSection(safe.thread, override.thread);
 

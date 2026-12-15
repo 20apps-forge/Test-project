@@ -186,4 +186,53 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
     resolveWindowsLightPageConfig({ emptyState: 123 as never }),
     WINDOWS_LIGHT_PAGE_CONFIG
   );
+
+  // Phase 01 (CFG-01): per-page entryPopup timing/enablement defaults & mixed fallback guards
+  assert.equal(CHATS_PAGE_CONFIG.entryPopup.enabled, true);
+  assert.equal(CHATS_PAGE_CONFIG.entryPopup.autoShowOnEntry, true);
+  assert.equal(CHATS_PAGE_CONFIG.entryPopup.autoShowDelayMs, 2500);
+  assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.enabled, true);
+  assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.autoShowOnEntry, true);
+  assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.autoShowDelayMs, 2500);
+
+  const chatsManifestPopup = (
+    INSTALLED_ENTRY_MANIFESTS.find((m) => m.pageId === ENTRY_PAGE_IDS.chats)?.config as
+      | { entryPopup?: Record<string, unknown> }
+      | undefined
+  )?.entryPopup;
+  assert.equal(chatsManifestPopup?.enabled, CHATS_PAGE_CONFIG.entryPopup.enabled);
+  assert.equal(
+    chatsManifestPopup?.autoShowOnEntry,
+    CHATS_PAGE_CONFIG.entryPopup.autoShowOnEntry
+  );
+  assert.equal(
+    chatsManifestPopup?.autoShowDelayMs,
+    CHATS_PAGE_CONFIG.entryPopup.autoShowDelayMs
+  );
+
+  const igManifestPopup = (
+    INSTALLED_ENTRY_MANIFESTS.find((m) => m.pageId === ENTRY_PAGE_IDS.instagram)?.config as
+      | { entryPopup?: Record<string, unknown> }
+      | undefined
+  )?.entryPopup;
+  assert.equal(igManifestPopup?.enabled, INSTAGRAM_PAGE_CONFIG.entryPopup.enabled);
+  assert.equal(
+    igManifestPopup?.autoShowOnEntry,
+    INSTAGRAM_PAGE_CONFIG.entryPopup.autoShowOnEntry
+  );
+  assert.equal(
+    igManifestPopup?.autoShowDelayMs,
+    INSTAGRAM_PAGE_CONFIG.entryPopup.autoShowDelayMs
+  );
+
+  const corruptPopupFallback = resolveChatsPageConfig({
+    entryPopup: {
+      enabled: 'bad' as never,
+      autoShowOnEntry: 1 as never,
+      autoShowDelayMs: 999999,
+      brandTitle: '   ',
+    },
+  });
+  assert.deepEqual(corruptPopupFallback.entryPopup, CHATS_PAGE_CONFIG.entryPopup);
 });
+

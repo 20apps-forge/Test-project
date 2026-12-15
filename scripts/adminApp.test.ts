@@ -449,3 +449,82 @@ test('ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE Phases 01-02 (PageN-01..04): Sidebar 
     appTsx.includes('sectionTitle = manifest?.folderName || manifest?.meta?.title || activePageId')
   );
 });
+
+test('ADMIN-V2-SIDEBAR-GROUP-DROPDOWN-UPDATE: groupwise page separation (Entry Pages / Target Pages), collapsible dropdown submenus, ARIA controls, and search auto-expand', () => {
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+
+  // Strict domain-related group separation
+  assert.ok(sidebarTsx.includes("if (groupKey === 'entry') return 'Entry Pages';"));
+  assert.ok(sidebarTsx.includes("if (groupKey === 'trg') return 'Target Pages';"));
+  assert.ok(sidebarTsx.includes("id: 'page-group:entry'"));
+  assert.ok(sidebarTsx.includes("id: 'page-group:trg'"));
+
+  // Collapsible dropdown controls & ARIA semantics for main group nav buttons
+  assert.ok(sidebarTsx.includes('const toggleGroup = (groupId: string) =>'));
+  assert.ok(sidebarTsx.includes('aria-expanded={systemOpen}'));
+  assert.ok(sidebarTsx.includes('aria-controls="sidebar-group-system"'));
+  assert.ok(sidebarTsx.includes('aria-expanded={isOpen}'));
+  assert.ok(sidebarTsx.includes('aria-controls={submenuId}'));
+  assert.ok(sidebarTsx.includes('aria-expanded={databaseOpen}'));
+  assert.ok(sidebarTsx.includes('aria-controls="sidebar-group-database"'));
+  assert.ok(sidebarTsx.includes('role="group"'));
+  assert.ok(sidebarTsx.includes('ChevronDown'));
+  assert.ok(sidebarTsx.includes('ChevronRight'));
+
+  // Search auto-expand, active-section auto-expand, and zero redundant page badges
+  assert.ok(sidebarTsx.includes('const isOpen = isSearching || Boolean(openGroups[bucket.id]);'));
+  assert.ok(sidebarTsx.includes('lastAutoExpandedRef'));
+  assert.ok(!sidebarTsx.includes('<Badge'));
+});
+
+test('CONFIG-SEPARATION-UX-UPDATE Phases 03-04 (CFG-01, CFG-02, ERR-CFG-04..05): clean Global App Config vs Chat & Profile Defaults separation and rebuilt admin/dist sync', () => {
+  const typesTs = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'types.ts'), 'utf8');
+  const sidebarTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'Sidebar.tsx'),
+    'utf8'
+  );
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+
+  // AdminSection & Sidebar System group ('overview', 'global', 'messaging')
+  assert.ok(typesTs.includes("| 'messaging'"));
+  assert.ok(sidebarTsx.includes("onClick={() => onSelectSection('messaging')}"));
+  assert.ok(sidebarTsx.includes('Chat &amp; Profile Defaults'));
+  assert.ok(sidebarTsx.includes("activeSection === 'messaging'"));
+  assert.ok(sidebarTsx.includes('<span className="font-mono text-[10px] font-normal">3</span>'));
+
+  // ConfigSection optional sectionLabels preserves native pathParts
+  assert.ok(configSectionTsx.includes('sectionLabels?: Record<string, string>;'));
+  assert.ok(configSectionTsx.includes('sectionLabels?.[rawTitle] || formatConfigLabel(rawTitle)'));
+
+  // Global App Config vs Chat & Profile Defaults separation & non-overwriting partial PATCH saves
+  assert.ok(appTsx.includes("'messaging'"));
+  assert.ok(appTsx.includes("sectionTitle = 'Chat & Profile Defaults';"));
+  assert.ok(appTsx.includes('const globalTargetObj: Record<string, unknown>'));
+  assert.ok(appTsx.includes('const messagingTargetObj: Record<string, unknown>'));
+  assert.ok(appTsx.includes("popup: 'Entry Redirect Runner Popup'"));
+  assert.ok(appTsx.includes("site: 'Default Chat Selection'"));
+  assert.ok(appTsx.includes("profiles: 'USA Girls Profile Generator'"));
+  assert.ok(appTsx.includes("} else if (activeSection === 'messaging') {"));
+  assert.ok(appTsx.includes('site: { defaultChatId: draftConfig?.site?.defaultChatId }'));
+  assert.ok(appTsx.includes('site: { appName: draftConfig?.site?.appName }'));
+  assert.equal(appTsx.includes('handleSaveConfigPatch(globalSections)'), false);
+
+  // Built admin/dist/ assets reflect separated labels
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  assert.ok(fs.existsSync(adminAssetsDir), 'admin/dist/assets must exist');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('Chat & Profile Defaults'));
+  assert.ok(bundleText.includes('Entry Redirect Runner Popup'));
+  assert.ok(bundleText.includes('USA Girls Profile Generator'));
+});

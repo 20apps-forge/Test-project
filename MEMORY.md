@@ -1,0 +1,128 @@
+# MEMORY.md — Persistent Project Memory & Architecture Reference
+
+> **Purpose:** Authoritative real-time memory file capturing the repository's verified tech stack, modular architecture, persistence topology, active features, workflows, and verification gates so full context is preserved across sessions without re-auditing from scratch.
+> **Last Synchronized:** `2026-12-15` (`Baseline 58 Frozen` — `CONFIG-SEPARATION-UX-UPDATE` `4 / 4` Complete, `134/134` tests passing across `16` suites)
+
+---
+
+## 1. Tech Stack & Dependencies
+
+### Core Runtime & Build Tooling (`package.json`)
+- **Project:** `messenger-clone` (`"type": "module"`, Node.js `>=22.12.0`)
+- **Frontend UI & Styling:** `react` `^19.0.1`, `react-dom` `^19.0.1`, `tailwindcss` `^4.3.3`, `@tailwindcss/vite` `^4.3.3`, `lucide-react` `^0.546.0`
+- **Build & Dev Server:** `vite` `^8.3.0`, `@vitejs/plugin-react` `^6.1.1`, `tsx` `^4.21.0`, `typescript` `^7.0.2`
+- **Backend HTTP & Multi-DB:** `express` `^4.21.2`, `db0` `^0.4.2`, `pg` `^8.23.1`, `@neondatabase/serverless` `^1.2.2`, `dotenv` `^17.2.3` (plus Node built-in `node:sqlite` in `nodeDbAdapter.ts`)
+- **Cloudflare Edge Tooling:** `wrangler` `^4.170.0`, `@cloudflare/workers-types` `^5.20261129.1`
+
+### Standalone Admin Control Center V2 (`admin/package.json`)
+- **Project:** `messenger-clone-admin` (`v2.0.0`, zero imports from root `src/`)
+- **Stack:** `react` `^19.0.1`, `react-dom` `^19.0.1`, `vite` `^8.3.0`, `@vitejs/plugin-react` `^6.1.1`, `tailwindcss` `^4.3.3`, `@tailwindcss/vite` `^4.3.3`, `lucide-react` `^0.546.0`, `typescript` `^7.0.2`
+
+### Dev-Only Page Manager (`manage/`)
+- Vanilla browser ES/HTML tool (`index.html`, `app.js`, `zip.js`, `styles.css`, `schema/`, `docs/`, `wrangler.template.toml`) strictly excluded from `dist/`, `.wrangler/functions-dist/`, and runtime imports (`NODE_ENV !== 'production'` in Vite dev middleware or standalone Pages deploy).
+
+---
+
+## 2. Core Architecture & File Organization
+
+The codebase operates across **3 decoupled deployment surfaces** sharing one JSON-serializable contract (`src/App.Config.ts`):
+
+1. **Public Read-Only SPA + Full-Stack API (`src/`, `server.ts`, `functions/`)**
+   - `src/App.Config.ts` — Single source of truth for `site`, `routing`, `popup`, `profiles`, per-page `pages` configs, strict patch validator (`validateAppConfigPatch`), and merger (`resolveGlobalAppConfig`).
+   - `src/App.tsx` & `src/main.tsx` — Root orchestrator handling boot state, `/api/config` & `/api/chats` hydration, URL search param sync (`?view=&entry=&trg=&chat=`), `autoTrgRouting` timer, and keyboard `Escape` handling.
+   - `src/pages/{entry,trg}/<Page>/` — Self-contained page packages (`page.manifest.json`, `Page.tsx` default export, optional `assets/`):
+     - `entry/`: `ChatsPage` (`facebook-messenger`), `InstagramEntryPage` (`instagram-direct`)
+     - `trg/`: `SupportPage` (`support-center` -> routes `support-help`, `support-privacy`, `support-account`), `windowsLight` (`windows-light-page` -> route `windows-light`)
+   - `src/generated/` — Auto-generated `pages.manifest.gen.ts` and `pages.ui.gen.ts` built by `scripts/sync-pages.ts` (`npm run pages:sync`). **Never edit manually.**
+   - `src/runner/` — `entryRouting.tsx` (`EntryPageRenderer`) and `entryPopup.tsx` (`EntryPopup`).
+   - `src/trgCore/` — `trgRouting.ts` (`buildTargetRegistry`, `TRG_PAGE_REGISTRY`, trigger-to-target resolution) and `TrgPageRenderer.tsx`.
+   - `src/entryPages/` & `src/trgpages/` — Thin compatibility re-export shims forwarding to `src/pages/{entry,trg}/*/Page.tsx`.
+   - `src/components/shared/` — Cross-page `ErrorBoundary.tsx` and `MainLayout.tsx`.
+   - `src/components/{entryPages,trgpages}/<Page>/` — Strictly page-isolated UI kits (`ui/`, `sections/`, `layout/`, `page.config.tsx`, `entryPopup.tsx` / `trgPopup.tsx`). `<TopNav />` renders strictly for `ChatsPage`.
+   - `src/globalAsset/` — Typed media asset registry (`index.ts`) and per-page `photos/` (`ChatsPage/photos/logo.webp`, `avatars/girl-01..12.jpg`, `windowsLight/photos/bg.png`, SVGs).
+   - `src/data/` — `mockChats.ts` (9 baseline chats & per-chat timelines) and `profileGenerator.ts` (deterministic Mulberry32 USA Girls PRNG + `randomuser.me` parser with `3000ms` timeout fallback).
+   - `src/core/`:
+     - `apiEngine.ts` — Web Standard `Request`/`Response` API engine shared identically by Express (`server.ts`) and Cloudflare Pages Functions (`functions/api/[[path]].ts`).
+     - `apiClient.ts` — Browser typed SDK (`fetch` with `8000ms` timeout).
+     - `pageManifest.ts` — Manifest & config shape validation (`additionalProperties: false`, prototype pollution guards).
+     - `workspaceStore.ts` — Reducer & runtime display formatters (`formatRuntimeDisplay()`).
+     - `db/schema.ts` & `db/sqlStateStore.ts` — `db0`-backed SQL state store (pure Web Standard, zero `node:` imports). Note: Cloudflare D1 blocks `pragma_table_info(...)`, so `sqlStateStore.ts` probes `SELECT details FROM workspace_tasks LIMIT 0` and runs `ensureSchema()` as 1 flattened single-line `db.exec(...)` on `cloudflare-d1`.
+     - `db/nodeDbAdapter.ts` — Node-only database selector (`node:sqlite`, `pg.Pool`, stateless `@neondatabase/serverless`, or `memory`).
+   - `server.ts` — Express 4 server hosting `/api/*`, `vite.middlewares` (dev), and hardened static `dist/` (prod) on port `3000` (binds `0.0.0.0`).
+   - `functions/api/` — Cloudflare Pages Functions catch-all (`[[path]].ts`), `edgeDbAdapter.ts` (D1 `exec()` whitespace normalizer + Neon HTTP), `r2StateStore.ts` (`APP_R2` snapshot/backup), and `kvStateStore.ts` (`APP_STATE_KV` optimistic-locking store).
+
+- **2. Admin Control Center V2 (`admin/`):**
+  - Separate React 19 + Vite 8 + Tailwind v4 SPA (`admin/src/`).
+  - Components: `AuthGate.tsx`, `TopBar.tsx`, `Sidebar.tsx` (compact groupwise collapsible dropdown navigation separating `System` [`Overview & DB Health`, `Global App Config`, `Chat & Profile Defaults`], `Entry Pages` [`ChatsPage`, `InstagramEntryPage`], `Target Pages` [`SupportPage`, `windowsLight`], and `Database` with search auto-expand and active-group highlighting), `OverviewSection.tsx`, `ConfigSection.tsx` (scoped `Global App Config`, `Chat & Profile Defaults`, & per-page form + JSON controls), `LiveDataSection.tsx` (chats, messages, profiles, tasks CRUD), `HistorySection.tsx` (config revision history & rollback), `JsonInspectorSection.tsx`, `LivePreviewPane.tsx` (`1440px` / `390px`), `ConfirmBar.tsx`, `ErrorBoundary.tsx`, and flat `ui/` primitives.
+  - Communicates exclusively via `/api/admin/*` with runtime Bearer token input (never bundled into `VITE_*`).
+
+3. **Build, Provisioning & Governance (`scripts/`, `migrations/`, `notes/`, `project/`, `docs/`)**
+   - `scripts/sync-pages.ts` — Scans `src/pages/{entry,trg}/*/page.manifest.json` -> writes `src/generated/pages.*.gen.ts`.
+   - `scripts/cf-auto-provision.ts` — Runs automatically in `prebuild`/`precf:build` (`npm run cf:provision`). If `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` exist, idempotently creates/reuses D1 (`messenger-db`) + applies `migrations/0001_initial.sql`, creates/reuses R2 (`messenger-clone-r2`), merges existing Pages Dashboard bindings/vars (never wiping user secrets/env), and writes gitignored `/wrangler.toml` from `/wrangler.template.toml`.
+   - `scripts/cf-d1-init.ts` — Local D1 initializer (`npm run cf:d1:init`) writing `.wrangler/state/v3/d1`.
+   - `migrations/0001_initial.sql` — Authoritative SQL schema (`app_state`, `chats`, `chat_messages`, `workspace_tasks`, `config_history`).
+   - `notes/`, `project/`, `docs/` — Governed documentation directories (each subfolder maintains `README.md` and `MANIFEST.md` per `AGENTS.md`).
+
+---
+
+## 3. Persistence Topology & API Surface
+
+### Storage Priority & Modes
+- **Cloudflare Pages Functions (`functions/api/[[path]].ts`):**
+  1. `DB` + `APP_R2` -> **`cloudflare-d1+r2`** (primary D1 SQL with automatic R2 cold-empty-D1 recovery & backup sync; nested `(d1, r2)` `WeakMap` engine cache)
+  2. `DB` only -> **`cloudflare-d1`**
+  3. `DATABASE_URL` -> **`neon-postgres`** (stateless HTTP via `edgeDbAdapter.ts`)
+  4. `APP_R2` only -> **`cloudflare-r2`**
+  5. `APP_STATE_KV` only -> **`cloudflare-kv`** (ETag/revision conflict checking)
+  6. Fallback -> **`memory`**
+- **Node.js Express (`server.ts` + `nodeDbAdapter.ts`):** `DB_DRIVER=auto` selects `SQLITE_PATH` (`node:sqlite`) -> `DATABASE_URL` (`pg` or `neon`) -> `memory`.
+
+### HTTP API Endpoints (`src/core/apiEngine.ts`)
+- **Public Read & Interaction (`/api/*`):**
+  - `GET|HEAD /api/health` (`200` when storage `ping()` passes, `503` otherwise)
+  - `GET /api/config`
+  - `GET /api/chats`, `POST /api/chats/profiles`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/read`, `PATCH /api/chats/:id/mute`
+  - `GET|POST /api/workspace/tasks`, `PATCH|DELETE /api/workspace/tasks/:id`
+- **Admin Control Center V2 (`/api/admin/*`, fail-closed by default via `API_AUTH_TOKEN` unless `ALLOW_UNAUTHENTICATED_ADMIN="true"`):**
+  - `GET /api/admin/health` (returns `storageMode`, `configSource`, or `503` with `code: 'STORAGE_UNHEALTHY'`)
+  - `GET /api/admin/schema`
+  - `GET|PATCH /api/admin/config`, `GET /api/admin/config/history`, `POST /api/admin/config/rollback`, `POST /api/admin/config/reset`
+  - `POST /api/admin/chats/profiles`, `PATCH /api/admin/chats/:id`, `POST /api/admin/chats/:id/messages`, `DELETE /api/admin/chats/:id/messages/:messageId`
+  - `GET|POST /api/admin/tasks`, `PATCH|DELETE /api/admin/tasks/:id`
+
+---
+
+## 4. Current Active Features & Workflow
+
+### Active User & Developer Workflows
+1. **Pure Read-Only Public App:** Public pages are 100% config-driven (`src/App.Config.ts` + DB/KV/R2 overrides). Interactive UI flows (Messenger 3-column layout, Instagram Direct entry, popups, Support Center, `windowsLight` DemoDesk) operate smoothly with automatic local fallbacks if persistence or external avatar fetch (`randomuser.me`) is unavailable.
+2. **Admin Control Center V2 (`admin/`):** Runs standalone on Cloudflare Pages (e.g., `admin.mxflow.shop`) or locally via `/admin/` (root Vite dev serves `admin/dist/`). Allows authenticating via Bearer token, editing global routing/popup/profile/page settings, managing live chats/messages/tasks, inspecting config JSON, previewing `1440px`/`390px`, and rolling back config snapshots.
+3. **Cloudflare Pages Deployment (`wrangler.template.toml`):** Root `/wrangler.toml`, `/admin/wrangler.toml`, and `/manage/wrangler.toml` are intentionally gitignored so Cloudflare Pre-build never wipes Dashboard/Setup-Wizard env vars. Note: User's `CLOUDFLARE_API_TOKEN` for auto-provisioning requires Account-level `D1:Edit`, `Workers R2 Storage:Edit`, and `Cloudflare Pages:Edit`.
+4. **Mandatory Verification Gate (`AGENTS.md`):**
+   - `npm run pages:sync` — regenerate manifests (`2 entry + 2 trg`)
+   - `npm test` — `tsx --test` across `src/`, `server.test.ts`, `functions/`, `scripts/{manageApp,adminApp}.test.ts` (**`134/134` tests passing**)
+   - `npm run lint` — `lint:app` (`tsc --noEmit`), `lint:functions`, `lint:admin`
+   - `npm run build` / `npm run cf:build` — Vite SPA build + Wrangler Pages Functions Worker build (`0` `node:`/`react` runtime imports, `0` `/manage/` leaks)
+
+---
+
+## 5. Recent Session Change Log
+
+- **2026-12-15 (`CLOUDFLARE-D1-HEALTH-FIX`):**
+  - Fixed live Cloudflare Pages D1+R2 `/api/health` & `/api/admin/health` returning HTTP `503` despite active `DB` & `APP_R2` bindings (`SQLITE_AUTH` on `pragma_table_info` and multi-line `d1.exec()` risks).
+  - Updated `src/core/db/sqlStateStore.ts` (`SELECT details FROM workspace_tasks LIMIT 0` probe + single-line `db.exec()` schema init on `cloudflare-d1`), `functions/api/edgeDbAdapter.ts` (SQL whitespace normalization in `createD1InstanceConnector.exec`), `src/core/apiEngine.ts` (`503 STORAGE_UNHEALTHY` error payload on `/api/admin/health`), plus regression tests in `src/core/db/sqlStateStore.test.ts` and `functions/api/cloudflareApi.test.ts` (`130/130` tests passing).
+- **2026-12-15 (`Baseline 56` Freeze & Persistent Memory Setup):**
+  - Created root `MEMORY.md`, added `.cursorrules`, and updated `AGENTS.md` (Section 3) with the permanent real-time `MEMORY.md` synchronization rule.
+  - Froze `notes/BASELINE/56_POST_CLOUDFLARE_D1_HEALTH_AND_MEMORY_BASELINE_FREEZE.md` as the active authoritative continuation baseline (`130/130` tests passing across `16` files, `0` TS errors, `cf:build:all` passing cleanly).
+- **2026-12-15 (`ADMIN-V2-SIDEBAR-GROUP-DROPDOWN-UPDATE`):**
+  - Refactored `admin/src/components/Sidebar.tsx` (under UI Scope Lock) into strictly domain-separated collapsible dropdown groups (`System`, `Entry Pages` [`ChatsPage`, `InstagramEntryPage`], `Target Pages` [`SupportPage`, `windowsLight`], `Database`) with click-to-toggle headers, active-child group highlight, search auto-expand, and zero-pill compact rows (`131/131` tests passing, `admin/dist/` rebuilt).
+- **2026-12-15 (`Baseline 57` Freeze & `CONFIG-SEPARATION-UX-UPDATE` Forensic Audit/Roadmap):**
+  - Froze `notes/BASELINE/57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md` (`640` pre-freeze files / `6,971,326 B`, `131/131` tests PASS, `0` TS errors, `cf:build:all` clean) and documented `CFG-01` & `CFG-02` across `notes/CONFIG-SEPARATION-UX-UPDATE/{001..006}.md` for 4-phase execution (`Phase 01–04` pending user go-ahead; zero runtime code changed yet).
+- **2026-12-15 (`CONFIG-SEPARATION-UX-UPDATE` — Phase `01 / 4`):**
+  - Added `enabled: true`, `autoShowOnEntry: true`, and `autoShowDelayMs: 2500` to `ChatsEntryPopupConfig` & `InstagramEntryPopupConfig` (`page.config.tsx` + pure-JSON `mergeEntryPopupSection()`), synced both Entry Page `page.manifest.json` files + `src/generated/pages.manifest.gen.ts`, added mixed-type `validateEntryPopupSectionPatch()` + `__proto__`/`FORBIDDEN_MAP_KEYS` pre-check in `src/App.Config.ts`, and added Phase 01 tests in `src/App.Config.test.ts` & `src/components/pageConfig.test.ts` (`132/132` tests passing, `0` TS errors, `build` + `cf:build` passing).
+- **2026-12-15 (`CONFIG-SEPARATION-UX-UPDATE` — Phase `02 / 4`):**
+  - Exported `resolveTimedEntryPopupSettings()` in `src/pages/entry/ChatsPage/Page.tsx` and `src/pages/entry/InstagramEntryPage/Page.tsx` so each Entry Page's timed entry popup reads its own `pageConfig.entryPopup.{enabled, autoShowOnEntry, autoShowDelayMs}` with nullish `popupConfig` fallback and non-negative finite clamping (`ERR-CFG-03`), plus regression coverage in `src/runner/entryRouting.test.ts` (`133/133` tests passing, `0` TS errors, `build` + `cf:build` passing).
+- **2026-12-15 (`CONFIG-SEPARATION-UX-UPDATE` — Phase `03 / 4`):**
+  - Separated Admin Control Center V2 configuration UX cleanly: added `'messaging'` (`Chat & Profile Defaults` -> `site.defaultChatId`, `profiles`) into `admin/src/types.ts`, `Sidebar.tsx` (`System` dropdown -> `3` items), and `admin/src/App.tsx`; cleaned `Global App Config` to only `Site Identity` (`site.appName`), `Entry & Target Routing` (`routing`), and `Entry Redirect Runner Popup` (`popup.{enabled, continueLabel, showTargetSelector}`) with non-overwriting scoped PATCH saves (`ERR-CFG-04`, `ERR-CFG-05`) and rebuilt `admin/dist/*` (`133/133` tests passing, `0` TS errors, `build` + `cf:build` passing).
+- **2026-12-15 (`CONFIG-SEPARATION-UX-UPDATE` — Phase `04 / 4` & `Baseline 58` Freeze):**
+  - Expanded `scripts/adminApp.test.ts` with Admin V2 config-separation contract & bundle checks (`9` tests), synced `docs/` & `project/` configuration/testing docs (`134/134` tests PASS across `16` files, `0` TS lint errors across `app`/`functions`/`admin`, `npm run cf:build:all` clean with `31` `dist/` files, `7` `admin/dist/` files, & `420,882 B` Worker), and froze `notes/BASELINE/58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`.

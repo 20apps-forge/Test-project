@@ -874,6 +874,68 @@ function validateSimpleSectionsPage<
   return { ok: true, patch: pagePatch };
 }
 
+function validateEntryPopupSectionPatch<
+  T extends {
+    enabled: boolean;
+    autoShowOnEntry: boolean;
+    autoShowDelayMs: number;
+  }
+>(
+  rawSection: unknown,
+  baseSection: T,
+  pathPrefix: string
+): { ok: true; patch: Partial<T> } | { ok: false; error: string } {
+  if (!isPlainObject(rawSection)) {
+    return { ok: false, error: `${pathPrefix} must be an object.` };
+  }
+  const allowedKeys = new Set<string>(Object.keys(baseSection));
+  const sectionPatch: Partial<T> = {};
+  for (const [fieldKey, fieldValue] of Object.entries(rawSection)) {
+    if (FORBIDDEN_MAP_KEYS.has(fieldKey) || !allowedKeys.has(fieldKey)) {
+      return {
+        ok: false,
+        error: `Unknown config field "${pathPrefix}.${fieldKey}".`,
+      };
+    }
+    if (fieldValue === undefined) {
+      continue;
+    }
+    if (fieldKey === 'enabled' || fieldKey === 'autoShowOnEntry') {
+      if (typeof fieldValue !== 'boolean') {
+        return {
+          ok: false,
+          error: `${pathPrefix}.${fieldKey} must be a boolean.`,
+        };
+      }
+      sectionPatch[fieldKey as keyof T] = fieldValue as T[keyof T];
+      continue;
+    }
+    if (fieldKey === 'autoShowDelayMs') {
+      if (
+        typeof fieldValue !== 'number' ||
+        !Number.isFinite(fieldValue) ||
+        fieldValue < 0 ||
+        fieldValue > 120000
+      ) {
+        return {
+          ok: false,
+          error: `${pathPrefix}.autoShowDelayMs must be a number between 0 and 120000.`,
+        };
+      }
+      sectionPatch[fieldKey as keyof T] = Math.trunc(fieldValue) as T[keyof T];
+      continue;
+    }
+    if (typeof fieldValue !== 'string' || !fieldValue.trim()) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+  }
+  return { ok: true, patch: sectionPatch };
+}
+
 function validateAppPagesPatch(
   rawPages: unknown,
   installedManifests: typeof PAGE_MANIFESTS = PAGE_MANIFESTS
@@ -893,10 +955,21 @@ function validateAppPagesPatch(
       continue;
     }
     if (pageId === ENTRY_PAGE_IDS.chats) {
-      const res = validateSimpleSectionsPage(
-        rawPage,
+      if (!isPlainObject(rawPage)) {
+        return { ok: false, error: `pages.${pageId} must be an object.` };
+      }
+      for (const secKey of Object.keys(rawPage)) {
+        if (FORBIDDEN_MAP_KEYS.has(secKey)) {
+          return {
+            ok: false,
+            error: `Unknown page section "pages.${pageId}.${secKey}".`,
+          };
+        }
+      }
+      const { entryPopup: rawEntryPopup, ...restSections } = rawPage;
+      const textRes = validateSimpleSectionsPage(
+        restSections,
         {
-          entryPopup: CHATS_PAGE_CONFIG.entryPopup,
           topNav: CHATS_PAGE_CONFIG.topNav,
           sidebar: CHATS_PAGE_CONFIG.sidebar,
           chatArea: CHATS_PAGE_CONFIG.chatArea,
@@ -904,20 +977,51 @@ function validateAppPagesPatch(
         },
         pageId
       );
-      if (!res.ok) return res;
-      pagesPatch[ENTRY_PAGE_IDS.chats] = res.patch;
+      if (!textRes.ok) return textRes;
+      const chatsPatch: PartialChatsPageConfig = { ...textRes.patch };
+      if (rawEntryPopup !== undefined) {
+        const popupRes = validateEntryPopupSectionPatch(
+          rawEntryPopup,
+          CHATS_PAGE_CONFIG.entryPopup,
+          `pages.${pageId}.entryPopup`
+        );
+        if (!popupRes.ok) return popupRes;
+        chatsPatch.entryPopup = popupRes.patch;
+      }
+      pagesPatch[ENTRY_PAGE_IDS.chats] = chatsPatch;
     } else if (pageId === ENTRY_PAGE_IDS.instagram) {
-      const res = validateSimpleSectionsPage(
-        rawPage,
+      if (!isPlainObject(rawPage)) {
+        return { ok: false, error: `pages.${pageId} must be an object.` };
+      }
+      for (const secKey of Object.keys(rawPage)) {
+        if (FORBIDDEN_MAP_KEYS.has(secKey)) {
+          return {
+            ok: false,
+            error: `Unknown page section "pages.${pageId}.${secKey}".`,
+          };
+        }
+      }
+      const { entryPopup: rawEntryPopup, ...restSections } = rawPage;
+      const textRes = validateSimpleSectionsPage(
+        restSections,
         {
-          entryPopup: INSTAGRAM_PAGE_CONFIG.entryPopup,
           inbox: INSTAGRAM_PAGE_CONFIG.inbox,
           thread: INSTAGRAM_PAGE_CONFIG.thread,
         },
         pageId
       );
-      if (!res.ok) return res;
-      pagesPatch[ENTRY_PAGE_IDS.instagram] = res.patch;
+      if (!textRes.ok) return textRes;
+      const igPatch: PartialInstagramPageConfig = { ...textRes.patch };
+      if (rawEntryPopup !== undefined) {
+        const popupRes = validateEntryPopupSectionPatch(
+          rawEntryPopup,
+          INSTAGRAM_PAGE_CONFIG.entryPopup,
+          `pages.${pageId}.entryPopup`
+        );
+        if (!popupRes.ok) return popupRes;
+        igPatch.entryPopup = popupRes.patch;
+      }
+      pagesPatch[ENTRY_PAGE_IDS.instagram] = igPatch;
     } else if (pageId === TRG_PAGE_IDS.support) {
       const res = validateSimpleSectionsPage(
         rawPage,

@@ -16,6 +16,8 @@ import {
   resolveEntryPageId,
 } from './entryRouting';
 import { buildEntryPopupConfig } from './entryPopup';
+import { resolveTimedEntryPopupSettings as resolveChatsTimedPopup } from '../pages/entry/ChatsPage/Page';
+import { resolveTimedEntryPopupSettings as resolveInstagramTimedPopup } from '../pages/entry/InstagramEntryPage/Page';
 
 test('resolveEntryPageId selects valid entry providers and falls back to App.Config default', () => {
   assert.equal(ACTIVE_ENTRY_PAGE_ID, GLOBAL_APP_CONFIG.routing.activeEntryPageId);
@@ -137,4 +139,76 @@ test('Phase 04 (BUG-06): entryRouting & App.tsx decouple ChatsPage static shell 
   assert.equal(customOnly.routing.activeEntryPageId, ENTRY_PAGE_IDS.instagram);
   assert.equal(customOnly.routing.activeTrgPageId, 'windows-light');
   assert.deepEqual(customOnly.routing.triggerTargetMap, { manual: 'windows-light' });
+});
+
+test('CONFIG-SEPARATION Phase 02 (CFG-01, ERR-CFG-03): ChatsPage & InstagramEntryPage resolve timed auto-popup independently per page', () => {
+  const globalPopup = {
+    enabled: true,
+    autoShowOnEntry: true,
+    autoShowDelayMs: 2500,
+    continueLabel: 'Continue',
+    showTargetSelector: true,
+  };
+
+  // Independent overrides on ChatsPage vs InstagramEntryPage
+  const chatsSettings = resolveChatsTimedPopup(
+    { enabled: false, autoShowOnEntry: false, autoShowDelayMs: 900 },
+    globalPopup
+  );
+  const igSettings = resolveInstagramTimedPopup(
+    { enabled: true, autoShowOnEntry: true, autoShowDelayMs: 4200 },
+    globalPopup
+  );
+  assert.deepEqual(chatsSettings, {
+    enabled: false,
+    autoShowOnEntry: false,
+    autoShowDelayMs: 900,
+  });
+  assert.deepEqual(igSettings, {
+    enabled: true,
+    autoShowOnEntry: true,
+    autoShowDelayMs: 4200,
+  });
+
+  // ERR-CFG-03: nullish fallback & negative/NaN/fractional delay sanitization
+  assert.deepEqual(resolveChatsTimedPopup(undefined, globalPopup), {
+    enabled: true,
+    autoShowOnEntry: true,
+    autoShowDelayMs: 2500,
+  });
+  assert.deepEqual(
+    resolveInstagramTimedPopup({ autoShowDelayMs: -150 }, globalPopup),
+    { enabled: true, autoShowOnEntry: true, autoShowDelayMs: 0 }
+  );
+  assert.deepEqual(
+    resolveChatsTimedPopup({ autoShowDelayMs: Number.NaN }, globalPopup),
+    { enabled: true, autoShowOnEntry: true, autoShowDelayMs: 2500 }
+  );
+  assert.deepEqual(
+    resolveInstagramTimedPopup({ autoShowDelayMs: 1350.9 }, globalPopup),
+    { enabled: true, autoShowOnEntry: true, autoShowDelayMs: 1350 }
+  );
+
+  // Verify both entry Page.tsx timers wire resolveTimedEntryPopupSettings + disableAutoPopup
+  for (const relPath of [
+    'src/pages/entry/ChatsPage/Page.tsx',
+    'src/pages/entry/InstagramEntryPage/Page.tsx',
+  ]) {
+    const source = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    assert.equal(
+      source.includes('resolveTimedEntryPopupSettings(pageConfig.entryPopup, popupConfig)'),
+      true,
+      `${relPath} must read timed popup settings from pageConfig.entryPopup`
+    );
+    assert.equal(
+      source.includes('disableAutoPopup || !entryPopupEnabled || !entryAutoShowOnEntry'),
+      true,
+      `${relPath} must respect disableAutoPopup and per-page entryPopup flags`
+    );
+    assert.equal(
+      source.includes('!popupConfig.enabled'),
+      false,
+      `${relPath} must not bypass per-page entryPopup.enabled with global popupConfig.enabled`
+    );
+  }
 });

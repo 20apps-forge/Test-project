@@ -4,6 +4,7 @@ import { ChatFilter, ChatItem, ThreadItem } from '../../../data/mockChats';
 import { ChatsEntryPopup } from '../../../components/entryPages/ChatsPage/entryPopup';
 import {
   CHATS_PAGE_CONFIG,
+  type ChatsEntryPopupConfig,
   type ChatsPageConfig,
 } from '../../../components/entryPages/ChatsPage/page.config';
 import {
@@ -14,6 +15,30 @@ import {
 import { GLOBAL_ASSET_REGISTRY } from '../../../globalAsset';
 
 export const CHATS_ENTRY_PAGE_ID = 'facebook-messenger' as const;
+
+export function resolveTimedEntryPopupSettings(
+  entryPopup:
+    | Partial<
+        Pick<
+          ChatsEntryPopupConfig,
+          'enabled' | 'autoShowOnEntry' | 'autoShowDelayMs'
+        >
+      >
+    | undefined,
+  popupConfig: PopupConfig
+): { enabled: boolean; autoShowOnEntry: boolean; autoShowDelayMs: number } {
+  const enabled = entryPopup?.enabled ?? popupConfig.enabled;
+  const autoShowOnEntry =
+    entryPopup?.autoShowOnEntry ?? popupConfig.autoShowOnEntry;
+  const rawDelayMs = entryPopup?.autoShowDelayMs ?? popupConfig.autoShowDelayMs;
+  const fallbackDelayMs = Number.isFinite(popupConfig.autoShowDelayMs)
+    ? Math.max(0, Math.trunc(popupConfig.autoShowDelayMs))
+    : 0;
+  const autoShowDelayMs = Number.isFinite(rawDelayMs)
+    ? Math.max(0, Math.trunc(rawDelayMs))
+    : fallbackDelayMs;
+  return { enabled, autoShowOnEntry, autoShowDelayMs };
+}
 
 export interface ChatsPageProps {
   chats: ChatItem[];
@@ -104,12 +129,14 @@ export function ChatsPage({
     };
   }, []);
 
+  const {
+    enabled: entryPopupEnabled,
+    autoShowOnEntry: entryAutoShowOnEntry,
+    autoShowDelayMs: entryAutoShowDelayMs,
+  } = resolveTimedEntryPopupSettings(pageConfig.entryPopup, popupConfig);
+
   useEffect(() => {
-    if (
-      disableAutoPopup ||
-      !popupConfig.enabled ||
-      !popupConfig.autoShowOnEntry
-    ) {
+    if (disableAutoPopup || !entryPopupEnabled || !entryAutoShowOnEntry) {
       setIsTimedPopupOpen(false);
       return;
     }
@@ -117,21 +144,20 @@ export function ChatsPage({
       return;
     }
 
-    const delayMs = Math.max(0, popupConfig.autoShowDelayMs);
     const timerId = window.setTimeout(() => {
       if (!hasHandledTimedPopupRef.current) {
         setIsTimedPopupOpen(true);
       }
-    }, delayMs);
+    }, entryAutoShowDelayMs);
 
     return () => {
       window.clearTimeout(timerId);
     };
   }, [
     disableAutoPopup,
-    popupConfig.enabled,
-    popupConfig.autoShowOnEntry,
-    popupConfig.autoShowDelayMs,
+    entryPopupEnabled,
+    entryAutoShowOnEntry,
+    entryAutoShowDelayMs,
     isTimedPopupOpen,
   ]);
 

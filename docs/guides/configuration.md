@@ -35,11 +35,10 @@ Behavior implemented in `src/App.tsx`:
 
 ---
 
-## 3. Timed `ChatsEntryPopup` & Global `EntryPopup` Controls
+## 3. Timed Per-Page `entryPopup` & Global `EntryPopup` Controls
 
-- `POPUP_CONFIG.enabled` (`true`): Master switch. When `false`, clicking a popup trigger navigates directly to the resolved target page without opening `EntryPopup`.
-- `POPUP_CONFIG.autoShowOnEntry` (`true`) & `POPUP_CONFIG.autoShowDelayMs` (`2500`): Controls when `ChatsPage` displays its timed `ChatsEntryPopup` overlay. Outside backdrop clicks do **not** dismiss `ChatsEntryPopup`; only `Accept`, `Ignore`, `×`, or `Escape` dismiss/route it.
-- `POPUP_CONFIG.showTargetSelector` / `continueLabel`: Customize controls inside `src/runner/entryPopup.tsx`.
+- **`appConfig.pages['facebook-messenger'].entryPopup` / `appConfig.pages['instagram-direct'].entryPopup`:** Each Entry Page independently owns `enabled` (`true`), `autoShowOnEntry` (`true`), and `autoShowDelayMs` (`2500`, `0..120000`) plus copy strings (falling back safely to `POPUP_CONFIG` only if omitted, and suppressed automatically when `routing.autoTrgRouting` is enabled). Outside backdrop clicks do **not** dismiss `ChatsEntryPopup`; only `Accept`, `Ignore`, `×`, or `Escape` dismiss/route it.
+- **`POPUP_CONFIG.enabled` (`true`), `continueLabel`, `showTargetSelector` (`src/runner/entryPopup.tsx`):** Edited under Admin V2 **`System -> Global App Config`** (`Entry Redirect Runner Popup`). When `enabled === false`, clicking a popup trigger navigates directly to the resolved target page without opening `EntryPopup`.
 
 ---
 

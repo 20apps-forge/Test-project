@@ -32,6 +32,9 @@
   "config": {
     "pageId": "facebook-messenger",
     "entryPopup": {
+      "enabled": true,
+      "autoShowOnEntry": true,
+      "autoShowDelayMs": 2500,
       "brandTitle": "facebook.",
       "message": "Welcome to Messenger Workspace. Continue to the Support Center to browse help topics, or ignore to keep chatting.",
       "acceptLabel": "Accept",

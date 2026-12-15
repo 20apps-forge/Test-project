@@ -41,3 +41,11 @@ All engineers and AI coding agents working in this repository MUST follow these 
 2. **Modular Structure:** Keep shared error boundaries in `src/components/shared/`, self-contained JSON-manifest page packages in `src/pages/{entry,trg}/<Page>/{page.manifest.json,Page.tsx,assets/}` synced via `npm run pages:sync` (`src/generated/pages.{manifest,ui}.gen.ts`), page-isolated UI/layout/section components in `src/components/{entryPages,trgpages}/<Page>/`, generic manifest/config helpers in `src/core/pageManifest.ts`, central config in `src/App.Config.ts`, target routing in `src/trgCore/`, entry routing + popup runner in `src/runner/`, state/API/SQL layer in `src/core/`, Express adapter in `server.ts`, and Cloudflare Pages Functions in `functions/api/`.
 3. **Strict `/manage/` Isolation:** `manage/` is a dev-only (`NODE_ENV !== 'production'`) browser Page Manager tool. Zero files in `src/`, `server.ts`, or `functions/` may import from `manage/`, and `manage/` MUST remain excluded from `dist/`, `.wrangler/functions-dist/`, and exported `.zip` archives.
 4. **Verification Gate:** Run `npm run pages:sync`, `npm test`, `npm run lint`, `npm run build`, and `npm run cf:build` after code edits.
+
+---
+
+## 3. Persistent Project Memory (`MEMORY.md`)
+
+- Maintain [`MEMORY.md`](./MEMORY.md) in the repository root as the live architectural and operational snapshot of the codebase.
+- **CRITICAL RULE:** Whenever any code change, bug fix, or new feature is implemented during our session, you must automatically update the `MEMORY.md` file in real-time or provide the exact markdown snippet to keep the project context completely synchronized.
+

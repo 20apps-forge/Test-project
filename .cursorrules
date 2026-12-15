@@ -1,0 +1,13 @@
+# Workspace Persistent AI Rules
+
+Always read `MEMORY.md` and `AGENTS.md` at the start of a task to retain full architectural, dependency, isolation, and verification context.
+
+CRITICAL RULE: Whenever any code change, bug fix, or new feature is implemented during our session, you must automatically update the `MEMORY.md` file in real-time or provide the exact markdown snippet to keep the project context completely synchronized.
+
+## Repository Guardrails Summary
+- Keep public pages (`src/pages/**`, `src/entryPages/**`, `src/trgpages/**`) read-only and config-driven via `src/App.Config.ts`.
+- Keep `admin/` (`admin/src/**`) decoupled from root `src/`, routing mutations strictly through `/api/admin/*` without bundling secrets in `VITE_*`.
+- Never import from `manage/` inside `src/`, `server.ts`, or `functions/`.
+- Never manually edit `src/generated/pages.*.gen.ts` or tracked `wrangler.toml`; run `npm run pages:sync` and preserve `wrangler.template.toml`.
+- Keep `src/core/apiEngine.ts` and `src/core/db/sqlStateStore.ts` free of `node:*` imports for Cloudflare Pages Functions compatibility.
+- Verify changes with `npm run pages:sync && npm test && npm run lint && npm run build && npm run cf:build`.

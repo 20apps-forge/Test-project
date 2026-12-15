@@ -90,6 +90,7 @@ export interface AdminTask {
 export type AdminSection =
   | 'overview'
   | 'global'
+  | 'messaging'
   | `page:${string}`
   | 'live-data'
   | 'history'

@@ -1,7 +1,7 @@
 # MEMORY.md — Persistent Project Memory & Architecture Reference
 
 > **Purpose:** Authoritative real-time memory file capturing the repository's verified tech stack, modular architecture, persistence topology, active features, workflows, and verification gates so full context is preserved across sessions without re-auditing from scratch.
-> **Last Synchronized:** `2026-12-15` (`WINDOWS-LIGHT-BG-AUDIO-UPDATE` Completed post-`Baseline 59`, `139/139` tests passing across `16` suites)
+> **Last Synchronized:** `2026-12-15` (`ADMIN-V2-SESSION-PERSISTENCE-UPDATE` Completed post-`Baseline 59`, `140/140` tests passing across `16` suites)
 
 ---
 
@@ -54,7 +54,7 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
 - **2. Admin Control Center V2 (`admin/`):**
   - Separate React 19 + Vite 8 + Tailwind v4 SPA (`admin/src/`).
   - Components: `AuthGate.tsx`, `TopBar.tsx`, `Sidebar.tsx` (compact groupwise collapsible dropdown navigation separating `System` [`Overview & DB Health`, `Global App Config`, `Chat & Profile Defaults`], `Entry Pages` [`ChatsPage`, `InstagramEntryPage`], `Target Pages` [`SupportPage`, `windowsLight`], and `Database` with search auto-expand and active-group highlighting), `OverviewSection.tsx`, `ConfigSection.tsx` (scoped `Global App Config`, `Chat & Profile Defaults`, & per-page form + JSON controls), `LiveDataSection.tsx` (chats, messages, profiles, tasks CRUD), `HistorySection.tsx` (config revision history & rollback), `JsonInspectorSection.tsx`, `LivePreviewPane.tsx` (`1440px` / `390px`), `ConfirmBar.tsx`, `ErrorBoundary.tsx`, and flat `ui/` primitives.
-  - Communicates exclusively via `/api/admin/*` with runtime Bearer token input (never bundled into `VITE_*`).
+  - Communicates exclusively via `/api/admin/*` with runtime Bearer token input (never bundled into `VITE_*`) and persists active tab sessions across reloads in `window.sessionStorage` (`admin-v2-session`), auto-restoring on mount and clearing cleanly on `Disconnect` or HTTP `401`/`403`.
 
 3. **Build, Provisioning & Governance (`scripts/`, `migrations/`, `notes/`, `project/`, `docs/`)**
    - `scripts/sync-pages.ts` — Scans `src/pages/{entry,trg}/*/page.manifest.json` -> writes `src/generated/pages.*.gen.ts`.
@@ -100,7 +100,7 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
 3. **Cloudflare Pages Deployment (`wrangler.template.toml`):** Root `/wrangler.toml`, `/admin/wrangler.toml`, and `/manage/wrangler.toml` are intentionally gitignored so Cloudflare Pre-build never wipes Dashboard/Setup-Wizard env vars. Note: User's `CLOUDFLARE_API_TOKEN` for auto-provisioning requires Account-level `D1:Edit`, `Workers R2 Storage:Edit`, and `Cloudflare Pages:Edit`.
 4. **Mandatory Verification Gate (`AGENTS.md`):**
    - `npm run pages:sync` — regenerate manifests (`2 entry + 2 trg`)
-   - `npm test` — `tsx --test` across `src/`, `server.test.ts`, `functions/`, `scripts/{manageApp,adminApp}.test.ts` (**`139/139` tests passing**)
+   - `npm test` — `tsx --test` across `src/`, `server.test.ts`, `functions/`, `scripts/{manageApp,adminApp}.test.ts` (**`140/140` tests passing**)
    - `npm run lint` — `lint:app` (`tsc --noEmit`), `lint:functions`, `lint:admin`
    - `npm run build` / `npm run cf:build` — Vite SPA build + Wrangler Pages Functions Worker build (`0` `node:`/`react` runtime imports, `0` `/manage/` leaks)
 
@@ -138,3 +138,5 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
   - Updated `admin/src/App.tsx` (`globalTargetObj.popup`, scoped Global PATCH payload, and `sectionLabels.popup = 'Shared Popup & Redirect Runner'`) exposing all 8 shared popup defaults while keeping legacy `autoShowOnEntry` & `autoShowDelayMs` excluded from Global PATCH (`POP-04`, `ERR-POP-06`); rebuilt `admin/dist/*` (`7` files, `551,805` B), expanded `scripts/adminApp.test.ts` (`10` tests), verified `/admin/` live in headless Chromium (`0` console errors/warnings), synchronized `docs/`, `project/`, and `notes/`, verified **`138/138` tests PASS across `16` files**, `0` TS errors, and `npm run cf:build:all` clean (`31` `dist/` files, `7` `admin/dist/` files, `428,117 B` Worker), and froze `notes/BASELINE/59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md`.
 - **2026-12-15 (`WINDOWS-LIGHT-BG-AUDIO-UPDATE`):**
   - Downloaded `https://res.cloudinary.com/qunqg4us/video/upload/v1797375296/win.mp3` (`34,992` B) into `src/globalAsset/trgpages/windowsLight/audio/win.mp3`, registered `audio.bgMusic` in `GLOBAL_ASSET_REGISTRY` & `src/pages/trg/windowsLight/page.manifest.json`, added `src/components/trgpages/windowsLight/audioResolver.ts` (local-first + direct Cloudinary fallback), wired continuous full-volume (`volume = 1`, `loop = true`) hidden `<audio>` with user-action unlock, one-shot `onError` fallback, unmount cleanup, and zero mute UI in `src/pages/trg/windowsLight/Page.tsx`, and verified **`139/139` tests PASS**, `0` TS errors, `cf:build` clean, and live headless Chromium audio playback (`HTTP 200`, `readyState=4`, `paused=false`, `0` console errors/warnings).
+- **2026-12-15 (`ADMIN-V2-SESSION-PERSISTENCE-UPDATE`):**
+  - Added `sessionStorage`-backed Admin V2 session persistence (`admin-v2-session`) in `admin/src/api.ts`, clean auto-restore UI in `admin/src/components/AuthGate.tsx`, and race-safe mount restore + `Disconnect`/`401`/`403` cleanup in `admin/src/App.tsx`; rebuilt `admin/dist/*`, added session tests in `scripts/adminApp.test.ts`, and verified **`140/140` tests PASS**, `0` TS errors, `cf:build:all` clean, and live headless Chromium reload + `Disconnect` persistence (`0` console errors/warnings).

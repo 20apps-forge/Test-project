@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AdminApiError,
   applyAdminChatProfiles,
+  clearAdminSession,
   connectAndSync,
   createAdminTask,
   deleteAdminChatMessage,
   deleteAdminTask,
   fetchConfigHistory,
+  loadSavedAdminSession,
   loadSavedApiBaseUrl,
   normalizeBaseUrl,
   patchAdminChat,
   patchAdminTask,
   resetConfigToDefaults,
   rollbackConfigSnapshot,
+  saveAdminSession,
   saveApiBaseUrl,
   saveConfigPatch,
   sendAdminChatMessage,
@@ -91,9 +94,19 @@ function sanitizeConfigPatchForApi(rawPatch: Record<string, unknown>): Record<st
 }
 
 export default function App() {
-  const [apiBaseUrl, setApiBaseUrl] = useState(loadSavedApiBaseUrl);
-  const [authToken, setAuthToken] = useState('');
+  const initialSavedSessionRef = useRef(loadSavedAdminSession());
+  const restoreCancelledRef = useRef(false);
+  const [apiBaseUrl, setApiBaseUrl] = useState(
+    () => initialSavedSessionRef.current?.apiBaseUrl || loadSavedApiBaseUrl()
+  );
+  const [authToken, setAuthToken] = useState(
+    () => initialSavedSessionRef.current?.authToken || ''
+  );
   const [connected, setConnected] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(
+    () => initialSavedSessionRef.current !== null
+  );
+  const [authGateError, setAuthGateError] = useState<string | null>(null);
 
   const [health, setHealth] = useState<AdminHealth | null>(null);
   const [schema, setSchema] = useState<AdminSchema | null>(null);
@@ -178,8 +191,13 @@ export default function App() {
     });
   }, []);
 
-  const applySnapshot = async (base: string, token: string) => {
+  const applySnapshot = async (
+    base: string,
+    token: string,
+    shouldApply?: () => boolean
+  ) => {
     const snap = await connectAndSync(base, token);
+    if (shouldApply && !shouldApply()) return;
     setHealth(snap.health);
     setSchema(snap.schema);
     setDraftConfig(deepClone(snap.config));
@@ -221,8 +239,62 @@ export default function App() {
     const normalized = normalizeBaseUrl(rawBase);
     await applySnapshot(normalized, token);
     saveApiBaseUrl(normalized);
+    saveAdminSession(normalized, token);
     setApiBaseUrl(normalized);
     setAuthToken(token);
+    setAuthGateError(null);
+    setRestoringSession(false);
+  };
+
+  useEffect(() => {
+    const saved = initialSavedSessionRef.current;
+    if (!saved) return;
+    let isCancelled = false;
+    restoreCancelledRef.current = false;
+
+    void (async () => {
+      try {
+        await applySnapshot(
+          saved.apiBaseUrl,
+          saved.authToken,
+          () => !isCancelled && !restoreCancelledRef.current
+        );
+        if (isCancelled || restoreCancelledRef.current) return;
+        saveApiBaseUrl(saved.apiBaseUrl);
+        setApiBaseUrl(saved.apiBaseUrl);
+        setAuthToken(saved.authToken);
+        setAuthGateError(null);
+      } catch (err) {
+        if (isCancelled || restoreCancelledRef.current) return;
+        if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+          clearAdminSession();
+          setAuthToken('');
+          setAuthGateError('Saved session expired or unauthorized. Please sign in again.');
+        } else {
+          setAuthGateError(
+            err instanceof Error ? err.message : 'Unable to restore previous admin session.'
+          );
+        }
+        setConnected(false);
+      } finally {
+        if (!isCancelled) {
+          setRestoringSession(false);
+        }
+      }
+    })();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  const handleCancelRestore = () => {
+    restoreCancelledRef.current = true;
+    clearAdminSession();
+    setRestoringSession(false);
+    setConnected(false);
+    setAuthToken('');
+    setAuthGateError(null);
   };
 
   const handleRefresh = async () => {
@@ -244,8 +316,12 @@ export default function App() {
   };
 
   const handleDisconnect = () => {
+    restoreCancelledRef.current = true;
+    clearAdminSession();
     setConnected(false);
+    setRestoringSession(false);
     setAuthToken('');
+    setAuthGateError(null);
     setPreviewOpen(false);
     setAlert(null);
     setConfirmResetOpen(false);
@@ -367,7 +443,15 @@ export default function App() {
   };
 
   if (!connected) {
-    return <AuthGate initialBaseUrl={apiBaseUrl} onConnect={handleConnect} />;
+    return (
+      <AuthGate
+        initialBaseUrl={apiBaseUrl}
+        initialError={authGateError}
+        restoring={restoringSession}
+        onCancelRestore={handleCancelRestore}
+        onConnect={handleConnect}
+      />
+    );
   }
 
   let sectionTitle = 'Overview & DB Health';

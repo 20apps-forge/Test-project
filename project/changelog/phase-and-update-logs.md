@@ -4,6 +4,13 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `ADMIN-V2-SESSION-PERSISTENCE-UPDATE` — Admin Control Center V2 Session Persistence Across Browser Reloads (`2026-12-15`)
+- **Strict Scope Lock Verified (`admin/src/{api.ts,App.tsx,components/AuthGate.tsx}`, `admin/dist/*`, `scripts/adminApp.test.ts`, `notes/**`, `project/**`, `/MEMORY.md` — Zero Public `src/**`, `functions/**`, `server.ts`, or `manage/**` Edits):**
+  - Added `ADMIN_SESSION_STORAGE_KEY = 'admin-v2-session'`, `SavedAdminSession`, `loadSavedAdminSession()`, `saveAdminSession()`, and `clearAdminSession()` in `admin/src/api.ts` using `try/catch`-guarded `window.sessionStorage` with `isValidHttpBaseUrl()` and corrupt-JSON protection.
+  - Updated `admin/src/components/AuthGate.tsx` with `restoring`, `initialError`, and `onCancelRestore` props so page reloads display a clean `"Restoring active admin session..."` card instead of flashing the login form.
+  - Updated `admin/src/App.tsx` to save sessions on `handleConnect`, auto-restore active sessions on mount (preserving `?section=...` and guarding against StrictMode unmount / manual cancel via `shouldApply`), and clear saved sessions on `handleDisconnect`, manual cancel, or HTTP `401`/`403` auth errors.
+  - Rebuilt `admin/dist/*`, added `ADMIN-V2-SESSION-PERSISTENCE-UPDATE` tests in `scripts/adminApp.test.ts` (`11` tests), and verified `npm run pages:sync`, `npm test` (**`140 / 140` PASS across `16` files**), `npm run lint` (`0` errors across `app`/`functions`/`admin`), `npm run cf:build:all`, and live Playwright headless Chromium reload + `Disconnect` verification (`0` console errors/warnings).
+
 ## 0. `WINDOWS-LIGHT-BG-AUDIO-UPDATE` — `windowsLight` Local-First + Remote-Fallback Continuous Background Music (`2026-12-15`)
 - **Strict Scope Lock Verified (`src/globalAsset/trgpages/windowsLight/audio/win.mp3`, `src/globalAsset/{index.ts,globalAsset.test.ts}`, `src/components/trgpages/windowsLight/{audioResolver.ts,index.ts,windowsLight.test.ts}`, `src/pages/trg/windowsLight/{page.manifest.json,Page.tsx}`, `src/generated/pages.manifest.gen.ts`, `notes/**`, `project/**`, `/MEMORY.md` — Zero `src/pages/entry/**`, `src/components/entryPages/**`, `src/pages/trg/SupportPage/**`, `src/App.tsx`, `src/App.Config.ts`, `src/runner/**`, `src/trgCore/**`, `admin/**`, `functions/**`, `server.ts`, or `manage/**` Edits):**
   - Downloaded `https://res.cloudinary.com/qunqg4us/video/upload/v1797375296/win.mp3` (`34,992` bytes, MPEG audio) into `src/globalAsset/trgpages/windowsLight/audio/win.mp3` and registered `bgMusic` in `GLOBAL_ASSET_REGISTRY.trgpages.windowsLight.audio` and `src/pages/trg/windowsLight/page.manifest.json` (synced into `src/generated/pages.manifest.gen.ts`).

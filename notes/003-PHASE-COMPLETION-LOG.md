@@ -1,7 +1,7 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `WINDOWS-LIGHT-BG-AUDIO-UPDATE Completed (Post-Baseline 59, 139/139 Tests Passing)`  
-**Completed Phases:** `Baseline 01–59 + WINDOWS-LIGHT-BG-AUDIO-UPDATE (1/1) + POPUP-SETTINGS-HYBRID-UPDATE (Phase 01–04 / 4) + CONFIG-SEPARATION-UX-UPDATE (Phase 01–04 / 4) + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + ADMIN-V2-SIDEBAR-GROUP-DROPDOWN + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2) + CLOUDFLARE-BUILD-READINESS-UPDATE (3/3) + CLOUDFLARE-D1-HEALTH-FIX`  
+**Current Active Stage:** `ADMIN-V2-SESSION-PERSISTENCE-UPDATE Completed (Post-Baseline 59, 140/140 Tests Passing)`  
+**Completed Phases:** `Baseline 01–59 + ADMIN-V2-SESSION-PERSISTENCE-UPDATE (1/1) + WINDOWS-LIGHT-BG-AUDIO-UPDATE (1/1) + POPUP-SETTINGS-HYBRID-UPDATE (Phase 01–04 / 4) + CONFIG-SEPARATION-UX-UPDATE (Phase 01–04 / 4) + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + ADMIN-V2-SIDEBAR-GROUP-DROPDOWN + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2) + CLOUDFLARE-BUILD-READINESS-UPDATE (3/3) + CLOUDFLARE-D1-HEALTH-FIX`  
 **Remaining Phases:** `0`  
 **Active Authoritative Baseline:** [`BASELINE/59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md`](./BASELINE/59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md)
 
@@ -22,6 +22,10 @@
 ---
 
 ## Detailed Execution Records
+
+### `ADMIN-V2-SESSION-PERSISTENCE-UPDATE` — Admin Control Center V2 Reload Session Persistence (`sessionStorage`) (Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (`admin/src/{api.ts,App.tsx,components/AuthGate.tsx}`, `admin/dist/*`, `scripts/adminApp.test.ts` — Zero Public `src/**`, `functions/**`, `server.ts`, or `manage/**` Edits):** Added `try/catch`-guarded `loadSavedAdminSession()`, `saveAdminSession()`, and `clearAdminSession()` using `window.sessionStorage` (`admin-v2-session`), auto-restored saved sessions on mount with race-safe `shouldApply` cancellation and a clean restoring state in `AuthGate`, and cleared saved sessions cleanly on `Disconnect`, manual cancel, or HTTP `401`/`403` responses.
+- **Verified Proof:** `npm run build:admin` (`404ms`), `npm run pages:sync` (`2 entry + 2 trg`), `npm test` (**`140/140` passing across `16` files**), `npm run lint` (`0` errors across `app`/`functions`/`admin`), `npm run cf:build:all` (all 3 targets clean), and live Playwright headless Chromium reload + `Disconnect` verification on `/admin/?section=global` (`0` console errors/warnings).
 
 ### `WINDOWS-LIGHT-BG-AUDIO-UPDATE` — Local-First + Remote-Fallback Full-Volume Background Music on `windowsLight` (Completed — `2026-12-15`)
 - **Strict Scope Lock Verified (`src/globalAsset/trgpages/windowsLight/audio/win.mp3`, `src/globalAsset/{index.ts,globalAsset.test.ts}`, `src/components/trgpages/windowsLight/{audioResolver.ts,index.ts,windowsLight.test.ts}`, `src/pages/trg/windowsLight/{page.manifest.json,Page.tsx}`, `src/generated/pages.manifest.gen.ts` — Zero Entry Pages, `SupportPage`, `App.tsx`, `App.Config.ts`, `admin/**`, `functions/**`, `server.ts`, or `manage/**` Edits):** Downloaded `win.mp3` (`34,992` bytes) into `src/globalAsset/trgpages/windowsLight/audio/win.mp3`, added pure `resolveWindowsLightAudio()` with direct Cloudinary fallback (`https://res.cloudinary.com/qunqg4us/video/upload/v1797375296/win.mp3`), and wired continuous full-volume (`volume = 1`, `loop = true`) `<audio>` playback with immediate + user-action unlock listeners, one-shot `onError` fallback, unmount cleanup, and zero user mute UI.

@@ -569,3 +569,101 @@ test('POPUP-SETTINGS-HYBRID Phase 04 (POP-04, ERR-POP-06): Admin V2 exposes all 
   assert.ok(bundleText.includes('cancelLabel'));
 });
 
+test('ADMIN-V2-SESSION-PERSISTENCE-UPDATE: persists admin session in sessionStorage across refreshes, rejects corrupt/non-http entries, and clears on disconnect/401', async () => {
+  const { loadSavedAdminSession, saveAdminSession, clearAdminSession } = await import(
+    '../admin/src/api'
+  );
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  try {
+    const sessionMap = new Map<string, string>();
+    (globalThis as { window?: unknown }).window = {
+      location: { origin: 'https://admin.example.com' },
+      sessionStorage: {
+        getItem: (k: string) => sessionMap.get(k) ?? null,
+        setItem: (k: string, v: string) => sessionMap.set(k, v),
+        removeItem: (k: string) => sessionMap.delete(k),
+      },
+    };
+
+    // Empty storage returns null
+    assert.equal(loadSavedAdminSession(), null);
+
+    // Valid HTTP/HTTPS session saves and loads normalized URL + token
+    saveAdminSession('https://app.example.com///', 'secret-token-123');
+    assert.deepEqual(loadSavedAdminSession(), {
+      apiBaseUrl: 'https://app.example.com',
+      authToken: 'secret-token-123',
+    });
+
+    // Supports empty token (local unauthenticated dev mode)
+    saveAdminSession('http://localhost:3000/', '');
+    assert.deepEqual(loadSavedAdminSession(), {
+      apiBaseUrl: 'http://localhost:3000',
+      authToken: '',
+    });
+
+    // Rejects javascript: or invalid URLs when saving
+    clearAdminSession();
+    saveAdminSession('javascript:alert(1)', 'tok');
+    assert.equal(loadSavedAdminSession(), null);
+
+    // Safely returns null on corrupt JSON or invalid stored shape
+    sessionMap.set('admin-v2-session', '{bad-json');
+    assert.equal(loadSavedAdminSession(), null);
+    sessionMap.set(
+      'admin-v2-session',
+      JSON.stringify({ apiBaseUrl: 'ftp://bad.example.com', authToken: 'tok' })
+    );
+    assert.equal(loadSavedAdminSession(), null);
+
+    // clearAdminSession removes stored session cleanly
+    saveAdminSession('https://app.example.com', 'tok-2');
+    assert.ok(loadSavedAdminSession());
+    clearAdminSession();
+    assert.equal(loadSavedAdminSession(), null);
+
+    // Throwing sessionStorage never crashes
+    (globalThis as { window?: unknown }).window = {
+      location: { origin: 'https://admin.example.com' },
+      sessionStorage: {
+        getItem: () => {
+          throw new Error('SecurityError');
+        },
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+        removeItem: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    };
+    assert.doesNotThrow(() => saveAdminSession('https://app.example.com', 'tok'));
+    assert.equal(loadSavedAdminSession(), null);
+    assert.doesNotThrow(() => clearAdminSession());
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+  }
+
+  // Verify App.tsx, AuthGate.tsx, and rebuilt admin/dist/ wire auto-restore + disconnect cleanup
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const authGateTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'AuthGate.tsx'),
+    'utf8'
+  );
+  assert.ok(appTsx.includes('loadSavedAdminSession()'));
+  assert.ok(appTsx.includes('saveAdminSession(normalized, token)'));
+  assert.ok(appTsx.includes('clearAdminSession()'));
+  assert.ok(appTsx.includes('err.status === 401 || err.status === 403'));
+  assert.ok(authGateTsx.includes('Restoring active admin session...'));
+
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('admin-v2-session'));
+  assert.ok(bundleText.includes('Restoring active admin session...'));
+});
+
+

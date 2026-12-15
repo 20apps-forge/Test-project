@@ -11,7 +11,13 @@ import type {
 } from './types';
 
 const API_BASE_STORAGE_KEY = 'admin-v2-api-base-url';
+const ADMIN_SESSION_STORAGE_KEY = 'admin-v2-session';
 const REQUEST_TIMEOUT_MS = 10000;
+
+export interface SavedAdminSession {
+  apiBaseUrl: string;
+  authToken: string;
+}
 
 export class AdminApiError extends Error {
   status: number;
@@ -70,6 +76,55 @@ export function loadSavedApiBaseUrl(envFallbackOverride?: string): string {
 export function saveApiBaseUrl(url: string): void {
   try {
     window.localStorage.setItem(API_BASE_STORAGE_KEY, normalizeBaseUrl(url));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSavedAdminSession(): SavedAdminSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const candidate = parsed as Record<string, unknown>;
+    if (
+      typeof candidate.apiBaseUrl !== 'string' ||
+      !isValidHttpBaseUrl(candidate.apiBaseUrl) ||
+      typeof candidate.authToken !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      apiBaseUrl: normalizeBaseUrl(candidate.apiBaseUrl),
+      authToken: candidate.authToken,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveAdminSession(apiBaseUrl: string, authToken: string): void {
+  const normalized = normalizeBaseUrl(apiBaseUrl);
+  if (!isValidHttpBaseUrl(normalized)) return;
+  try {
+    window.sessionStorage.setItem(
+      ADMIN_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        apiBaseUrl: normalized,
+        authToken: String(authToken || ''),
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAdminSession(): void {
+  try {
+    window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }

@@ -388,9 +388,13 @@ test('apiEngine caches read hydration across GETs and returns 503 on storage out
   const unhealthyBody = (await unhealthyGet.json()) as {
     ok: boolean;
     storageHealthy: boolean;
+    code?: string;
+    error?: string;
   };
   assert.equal(unhealthyBody.ok, false);
   assert.equal(unhealthyBody.storageHealthy, false);
+  assert.equal(unhealthyBody.code, 'STORAGE_UNHEALTHY');
+  assert.match(unhealthyBody.error ?? '', /failed health check/i);
 
   const unhealthyHead = await engine.handleRequest(
     new Request('http://localhost/api/health', { method: 'HEAD' })

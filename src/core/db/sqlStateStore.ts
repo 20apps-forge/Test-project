@@ -150,40 +150,53 @@ export function createSqlStateStore(
         return;
       } catch (pgErr) {
         // Fallback only for SQLite-backed unit-test mocks running with dialect='postgresql'
-        const pragmaRes =
-          await db.sql`SELECT name FROM pragma_table_info('workspace_tasks')`.catch(
-            () => null
-          );
-        if (!pragmaRes || !Array.isArray(pragmaRes.rows)) {
-          throw pgErr;
-        }
-        const hasDetailsCol = pragmaRes.rows.some(
-          (row) => (row as Record<string, unknown>).name === 'details'
-        );
+        const hasDetailsCol = await db.sql`SELECT details FROM workspace_tasks LIMIT 0`
+          .then(() => true)
+          .catch(() => false);
         if (!hasDetailsCol) {
-          await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
+          await db
+            .exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT')
+            .catch((alterErr) => {
+              const msg =
+                alterErr instanceof Error ? alterErr.message : String(alterErr);
+              if (!/duplicate column/i.test(msg)) {
+                throw pgErr;
+              }
+            });
         }
         return;
       }
     }
 
-    const pragmaRes =
-      await db.sql`SELECT name FROM pragma_table_info('workspace_tasks')`;
-    const hasDetailsCol = Array.isArray(pragmaRes?.rows)
-      ? pragmaRes.rows.some(
-          (row) => (row as Record<string, unknown>).name === 'details'
-        )
-      : false;
+    const hasDetailsCol = await db.sql`SELECT details FROM workspace_tasks LIMIT 0`
+      .then(() => true)
+      .catch(() => false);
     if (!hasDetailsCol) {
-      await db.exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT');
+      await db
+        .exec('ALTER TABLE workspace_tasks ADD COLUMN details TEXT')
+        .catch((alterErr) => {
+          const msg =
+            alterErr instanceof Error ? alterErr.message : String(alterErr);
+          if (!/duplicate column/i.test(msg)) {
+            throw alterErr;
+          }
+        });
     }
   }
 
   async function ensureSchema(): Promise<void> {
     if (!schemaReadyPromise) {
       schemaReadyPromise = (async () => {
-        for (const statement of SCHEMA_STATEMENTS) {
-          await db.exec(statement);
+        if (db.connector === 'cloudflare-d1') {
+          const combinedSql =
+            SCHEMA_STATEMENTS.map((stmt) =>
+              stmt.replace(/\s+/g, ' ').trim()
+            ).join('; ') + ';';
+          await db.exec(combinedSql);
+        } else {
+          for (const statement of SCHEMA_STATEMENTS) {
+            await db.exec(statement);
+          }
         }
         // Dialect-safe migration for pre-Phase 04 databases created before details TEXT existed
         await ensureWorkspaceTasksDetailsColumn();

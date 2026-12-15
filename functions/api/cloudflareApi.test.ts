@@ -2476,6 +2476,114 @@ test('CLOUDFLARE-BUILD-READINESS Phase 02 (CF-AUDIT-03, CF-AUDIT-05, CF-AUDIT-06
   );
 });
 
+test('CLOUDFLARE-D1-HEALTH-FIX: Strict Cloudflare D1 runtime rejects pragma_table_info and multi-line exec(), yet D1+R2 /api/health, /api/admin/health, and writes succeed cleanly', async () => {
+  const { d1, close } = createMockD1Database();
+  const r2Store = new Map<string, string>();
+  const mockR2 = {
+    async get(key: string) {
+      const value = r2Store.get(key);
+      if (value === undefined) return null;
+      return {
+        async text() {
+          return value;
+        },
+      };
+    },
+    async put(key: string, value: string) {
+      r2Store.set(key, value);
+      return {};
+    },
+  } as unknown as R2Bucket;
+
+  let execCount = 0;
+  const strictD1 = {
+    async exec(query: string) {
+      execCount += 1;
+      if (/pragma/i.test(query)) {
+        throw new Error('D1_ERROR: SQLITE_AUTH: not authorized');
+      }
+      if (/[\r\n]/.test(query)) {
+        throw new Error('D1_EXEC_ERROR: Error in line 1: incomplete input');
+      }
+      return (d1 as unknown as D1DatabaseLike).exec(query);
+    },
+    prepare(query: string) {
+      if (/pragma_table_info|pragma/i.test(query)) {
+        throw new Error('D1_ERROR: SQLITE_AUTH: not authorized');
+      }
+      return (d1 as unknown as D1DatabaseLike).prepare(query);
+    },
+    async batch(statements: unknown[]) {
+      return (d1 as unknown as { batch: (s: unknown[]) => Promise<unknown[]> }).batch(
+        statements
+      );
+    },
+  } as unknown as D1Database;
+
+  try {
+    const handler = createPagesApiHandler();
+    const env: CloudflarePagesEnv = {
+      DB: strictD1,
+      APP_R2: mockR2 as unknown as CloudflarePagesEnv['APP_R2'],
+      API_AUTH_TOKEN: 'strict-d1-token',
+      CORS_ALLOWED_ORIGIN: 'https://admin.mxflow.shop',
+    };
+
+    const healthRes = await invokePagesFunction(handler, '/api/health', undefined, env);
+    assert.equal(healthRes.status, 200);
+    const healthJson = (await healthRes.json()) as { ok: boolean };
+    assert.equal(healthJson.ok, true);
+    assert.equal(execCount, 1, 'ensureSchema() must initialize all 7 D1 tables in 1 single-line exec() call');
+
+    const adminHealthRes = await invokePagesFunction(
+      handler,
+      '/api/admin/health',
+      { headers: { Authorization: 'Bearer strict-d1-token' } },
+      env
+    );
+    assert.equal(adminHealthRes.status, 200);
+    const adminHealthJson = (await adminHealthRes.json()) as {
+      ok: boolean;
+      storageMode: string;
+      storageHealthy: boolean;
+    };
+    assert.equal(adminHealthJson.ok, true);
+    assert.equal(adminHealthJson.storageMode, 'cloudflare-d1+r2');
+    assert.equal(adminHealthJson.storageHealthy, true);
+
+    const patchRes = await invokePagesFunction(
+      handler,
+      '/api/admin/config',
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer strict-d1-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ site: { appName: 'MXFlow Strict D1' } }),
+      },
+      env
+    );
+    assert.equal(patchRes.status, 200);
+
+    const freshHandler = createPagesApiHandler();
+    const reloadRes = await invokePagesFunction(
+      freshHandler,
+      '/api/config',
+      undefined,
+      env
+    );
+    assert.equal(reloadRes.status, 200);
+    const reloadJson = (await reloadRes.json()) as {
+      config: { site: { appName: string } };
+    };
+    assert.equal(reloadJson.config.site.appName, 'MXFlow Strict D1');
+  } finally {
+    close();
+  }
+});
+
+
 
 
 

@@ -1835,6 +1835,12 @@ export function createApiEngine(
             runtime: options.runtimeLabel ?? 'web-standard',
             storageMode: resolvedStorageMode,
             storageHealthy,
+            ...(storageHealthy
+              ? {}
+              : {
+                  code: 'STORAGE_UNHEALTHY',
+                  error: `Active storage backend (${resolvedStorageMode}) failed health check`,
+                }),
             timestamp: new Date().toISOString(),
           },
           status

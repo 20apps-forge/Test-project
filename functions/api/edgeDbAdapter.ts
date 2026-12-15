@@ -95,7 +95,7 @@ function createD1InstanceConnector(
     dialect: 'sqlite',
     capabilityOverrides: { transactions: typeof d1.batch === 'function' },
     getInstance: () => d1,
-    exec: (sql: string) => d1.exec(sql),
+    exec: (sql: string) => d1.exec(sql.replace(/\s+/g, ' ').trim()),
     prepare(sql: string) {
       const bindStatement = (boundParams: Primitive[]) => ({
         bind: (...nextParams: Primitive[]) =>

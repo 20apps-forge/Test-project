@@ -410,10 +410,30 @@ export default function App() {
             typeof draftConfig.popup?.continueLabel === 'string'
               ? draftConfig.popup.continueLabel
               : 'Continue',
+          cancelLabel:
+            typeof draftConfig.popup?.cancelLabel === 'string'
+              ? draftConfig.popup.cancelLabel
+              : 'Cancel',
           showTargetSelector:
             typeof draftConfig.popup?.showTargetSelector === 'boolean'
               ? draftConfig.popup.showTargetSelector
               : true,
+          closeOnBackdropClick:
+            typeof draftConfig.popup?.closeOnBackdropClick === 'boolean'
+              ? draftConfig.popup.closeOnBackdropClick
+              : false,
+          backdropBlur:
+            typeof draftConfig.popup?.backdropBlur === 'boolean'
+              ? draftConfig.popup.backdropBlur
+              : true,
+          showCloseIcon:
+            typeof draftConfig.popup?.showCloseIcon === 'boolean'
+              ? draftConfig.popup.showCloseIcon
+              : true,
+          showOncePerSession:
+            typeof draftConfig.popup?.showOncePerSession === 'boolean'
+              ? draftConfig.popup.showOncePerSession
+              : false,
         },
       }
     : {};
@@ -519,7 +539,15 @@ export default function App() {
                           popup: {
                             enabled: draftConfig?.popup?.enabled,
                             continueLabel: draftConfig?.popup?.continueLabel,
-                            showTargetSelector: draftConfig?.popup?.showTargetSelector,
+                            cancelLabel: draftConfig?.popup?.cancelLabel,
+                            showTargetSelector:
+                              draftConfig?.popup?.showTargetSelector,
+                            closeOnBackdropClick:
+                              draftConfig?.popup?.closeOnBackdropClick,
+                            backdropBlur: draftConfig?.popup?.backdropBlur,
+                            showCloseIcon: draftConfig?.popup?.showCloseIcon,
+                            showOncePerSession:
+                              draftConfig?.popup?.showOncePerSession,
                           },
                         });
                       }
@@ -574,7 +602,7 @@ export default function App() {
                 sectionLabels={{
                   site: 'Site Identity',
                   routing: 'Entry & Target Routing',
-                  popup: 'Entry Redirect Runner Popup',
+                  popup: 'Shared Popup & Redirect Runner',
                 }}
                 schema={schema}
                 onUpdatePath={handleUpdatePath}

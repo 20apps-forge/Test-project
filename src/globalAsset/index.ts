@@ -77,7 +77,9 @@ export const GLOBAL_ASSET_REGISTRY = {
         reopenIcon: '/src/globalAsset/trgpages/windowsLight/photos/reopen.svg',
       },
       videos: {},
-      audio: {},
+      audio: {
+        bgMusic: '/src/globalAsset/trgpages/windowsLight/audio/win.mp3',
+      },
     },
   },
 } as const satisfies {

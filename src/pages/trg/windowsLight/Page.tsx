@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { TRG_PAGE_IDS } from '../../../App.Config';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  GLOBAL_APP_CONFIG,
+  type PopupConfig,
+  TRG_PAGE_IDS,
+} from '../../../App.Config';
 import { type TrgPageId } from '../../../trgCore/trgRouting';
 import {
   BottomBarNoticeModel,
   FloatingCardNoticeModel,
   MainDialogTrgPopup,
+  resolveWindowsLightAudio,
   resolveWindowsLightBackground,
   TopBannerTrgPopup,
+  WINDOWS_LIGHT_FALLBACK_AUDIO_URL,
 } from '../../../components/trgpages/windowsLight';
 import {
   WINDOWS_LIGHT_PAGE_CONFIG,
@@ -16,13 +22,63 @@ import { GLOBAL_ASSET_REGISTRY } from '../../../globalAsset';
 
 export const WINDOWS_LIGHT_TRG_PAGE_ID = TRG_PAGE_IDS.windowsLight;
 
+export interface WindowsLightPopupDefaults {
+  topBannerEnabled: boolean;
+  mainDialogEnabled: boolean;
+  mainDialogDelayMs: number;
+  confirmActionFeedback: boolean;
+  floatingNoticeEnabled: boolean;
+  showReopenButton: boolean;
+}
+
+export function resolveWindowsLightPopupDefaults(
+  pageConfig: WindowsLightPageConfig = WINDOWS_LIGHT_PAGE_CONFIG
+): WindowsLightPopupDefaults {
+  const topBannerEnabled =
+    typeof pageConfig.topBannerPopup?.enabled === 'boolean'
+      ? pageConfig.topBannerPopup.enabled
+      : WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.enabled;
+  const mainDialogEnabled =
+    typeof pageConfig.mainDialogPopup?.enabled === 'boolean'
+      ? pageConfig.mainDialogPopup.enabled
+      : WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.enabled;
+  const rawDelay = pageConfig.mainDialogPopup?.autoShowDelayMs;
+  const mainDialogDelayMs =
+    typeof rawDelay === 'number' && Number.isFinite(rawDelay)
+      ? Math.min(120000, Math.max(0, Math.trunc(rawDelay)))
+      : WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.autoShowDelayMs;
+  const confirmActionFeedback =
+    typeof pageConfig.mainDialogPopup?.confirmActionFeedback === 'boolean'
+      ? pageConfig.mainDialogPopup.confirmActionFeedback
+      : WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.confirmActionFeedback;
+  const floatingNoticeEnabled =
+    typeof pageConfig.floatingCardNotice?.enabled === 'boolean'
+      ? pageConfig.floatingCardNotice.enabled
+      : WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice.enabled;
+  const showReopenButton =
+    typeof pageConfig.emptyState?.showReopenButton === 'boolean'
+      ? pageConfig.emptyState.showReopenButton
+      : WINDOWS_LIGHT_PAGE_CONFIG.emptyState.showReopenButton;
+
+  return {
+    topBannerEnabled,
+    mainDialogEnabled,
+    mainDialogDelayMs,
+    confirmActionFeedback,
+    floatingNoticeEnabled,
+    showReopenButton,
+  };
+}
+
 export interface WindowsLightPageProps {
   onBackToEntry?: () => void;
   onSelectTrgPage?: (id: TrgPageId) => void;
+  popupConfig?: PopupConfig;
   pageConfig?: WindowsLightPageConfig;
 }
 
 const WINDOWS_LIGHT_PHOTOS = GLOBAL_ASSET_REGISTRY.trgpages.windowsLight.photos;
+const WINDOWS_LIGHT_AUDIO = GLOBAL_ASSET_REGISTRY.trgpages.windowsLight.audio;
 
 const GLOB_BG_MODULES: Record<string, string> =
   typeof import.meta.glob === 'function'
@@ -37,13 +93,63 @@ const LOCAL_BG_MODULES: Record<string, string> = {
   ...GLOB_BG_MODULES,
 };
 
+const GLOB_AUDIO_MODULES: Record<string, string> =
+  typeof import.meta.glob === 'function'
+    ? (import.meta.glob(
+        '/src/globalAsset/trgpages/windowsLight/{,audio/}win.{mp3,ogg,wav,m4a,aac,webm}',
+        { eager: true, query: '?url', import: 'default' }
+      ) as Record<string, string>)
+    : {};
+
+const LOCAL_AUDIO_MODULES: Record<string, string> = {
+  ...(WINDOWS_LIGHT_AUDIO.bgMusic
+    ? { [WINDOWS_LIGHT_AUDIO.bgMusic]: WINDOWS_LIGHT_AUDIO.bgMusic }
+    : {}),
+  ...GLOB_AUDIO_MODULES,
+};
+
 export function WindowsLightPage({
+  popupConfig = GLOBAL_APP_CONFIG.popup,
   pageConfig = WINDOWS_LIGHT_PAGE_CONFIG,
 }: WindowsLightPageProps) {
-  const [isTopBannerOpen, setIsTopBannerOpen] = useState(true);
-  const [isMainDialogOpen, setIsMainDialogOpen] = useState(true);
-  const [isFloatingNoticeOpen, setIsFloatingNoticeOpen] = useState(true);
+  const popupDefaults = resolveWindowsLightPopupDefaults(pageConfig);
+
+  const [isTopBannerOpen, setIsTopBannerOpen] = useState(
+    popupDefaults.topBannerEnabled
+  );
+  const [isMainDialogOpen, setIsMainDialogOpen] = useState(
+    popupDefaults.mainDialogEnabled && popupDefaults.mainDialogDelayMs === 0
+  );
+  const [isFloatingNoticeOpen, setIsFloatingNoticeOpen] = useState(
+    popupDefaults.floatingNoticeEnabled
+  );
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsTopBannerOpen(popupDefaults.topBannerEnabled);
+  }, [popupDefaults.topBannerEnabled]);
+
+  useEffect(() => {
+    setIsFloatingNoticeOpen(popupDefaults.floatingNoticeEnabled);
+  }, [popupDefaults.floatingNoticeEnabled]);
+
+  useEffect(() => {
+    if (!popupDefaults.mainDialogEnabled) {
+      setIsMainDialogOpen(false);
+      return;
+    }
+    if (popupDefaults.mainDialogDelayMs === 0) {
+      setIsMainDialogOpen(true);
+      return;
+    }
+    setIsMainDialogOpen(false);
+    const timerId = window.setTimeout(() => {
+      setIsMainDialogOpen(true);
+    }, popupDefaults.mainDialogDelayMs);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [popupDefaults.mainDialogEnabled, popupDefaults.mainDialogDelayMs]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -83,9 +189,117 @@ export function WindowsLightPage({
     []
   );
 
+  const initialAudio = useMemo(
+    () => resolveWindowsLightAudio(LOCAL_AUDIO_MODULES),
+    []
+  );
+  const [audioState, setAudioState] = useState(initialAudio);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const hasAudioFallenBackRef = useRef(
+    initialAudio.source === 'remote-fallback'
+  );
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || typeof window === 'undefined') return;
+
+    let isCancelled = false;
+    audio.volume = 1;
+    audio.muted = false;
+    audio.loop = true;
+
+    const unlockEvents: readonly (keyof WindowEventMap)[] = [
+      'pointerdown',
+      'click',
+      'touchstart',
+      'keydown',
+      'wheel',
+      'scroll',
+      'mousemove',
+    ];
+
+    const removeUnlockListeners = () => {
+      for (const eventName of unlockEvents) {
+        window.removeEventListener(eventName, handleUserAction, true);
+      }
+    };
+
+    const tryStartPlayback = () => {
+      if (isCancelled || !audioRef.current) return;
+      const el = audioRef.current;
+      el.volume = 1;
+      el.muted = false;
+      el.loop = true;
+      if (!el.paused && !el.ended) {
+        removeUnlockListeners();
+        return;
+      }
+      try {
+        const playPromise = el.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              if (!isCancelled) {
+                removeUnlockListeners();
+              }
+            })
+            .catch(() => {
+              // Browser autoplay policy may block passive events; wait for next trusted gesture.
+            });
+        } else {
+          removeUnlockListeners();
+        }
+      } catch {
+        // Ignore synchronous play rejection; unlock listeners stay active.
+      }
+    };
+
+    function handleUserAction() {
+      tryStartPlayback();
+    }
+
+    for (const eventName of unlockEvents) {
+      window.addEventListener(eventName, handleUserAction, {
+        capture: true,
+        passive: true,
+      });
+    }
+
+    tryStartPlayback();
+
+    return () => {
+      isCancelled = true;
+      removeUnlockListeners();
+      audio.pause();
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // Ignore if audio metadata has not loaded yet.
+      }
+    };
+  }, [audioState.src]);
+
+  const handleAudioError = () => {
+    if (hasAudioFallenBackRef.current) return;
+    hasAudioFallenBackRef.current = true;
+    setAudioState({
+      src: WINDOWS_LIGHT_FALLBACK_AUDIO_URL,
+      source: 'remote-fallback',
+    });
+  };
+
   const hasAnyPopupOpen = isTopBannerOpen || isMainDialogOpen;
+  const canReopenAny =
+    popupDefaults.showReopenButton &&
+    (popupDefaults.topBannerEnabled ||
+      popupDefaults.mainDialogEnabled ||
+      popupDefaults.floatingNoticeEnabled);
 
   const handleDecision = (decision: 'allow' | 'deny') => {
+    if (!popupDefaults.confirmActionFeedback) {
+      setActionFeedback(null);
+      return;
+    }
     setActionFeedback(
       decision === 'allow'
         ? pageConfig.mainDialogPopup.allowFeedback
@@ -94,9 +308,9 @@ export function WindowsLightPage({
   };
 
   const handleReopenAll = () => {
-    setIsTopBannerOpen(true);
-    setIsMainDialogOpen(true);
-    setIsFloatingNoticeOpen(true);
+    setIsTopBannerOpen(popupDefaults.topBannerEnabled);
+    setIsMainDialogOpen(popupDefaults.mainDialogEnabled);
+    setIsFloatingNoticeOpen(popupDefaults.floatingNoticeEnabled);
     setActionFeedback(null);
   };
 
@@ -104,8 +318,23 @@ export function WindowsLightPage({
     <main
       data-trg-page-id={WINDOWS_LIGHT_TRG_PAGE_ID}
       data-bg-source={resolvedBg.source}
+      data-audio-source={audioState.source}
       className="relative flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden bg-slate-900"
     >
+      {/* Continuous full-volume background music (local globalAsset first, direct Cloudinary fallback on error/missing) */}
+      <audio
+        ref={audioRef}
+        src={audioState.src}
+        autoPlay
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        data-audio-layer="windows-light"
+        onError={handleAudioError}
+        className="hidden"
+      />
+
       {/* Fixed Full-Viewport Background Layer loaded from globalAsset */}
       <img
         src={resolvedBg.src}
@@ -122,6 +351,7 @@ export function WindowsLightPage({
           <div className="w-full max-w-[460px] flex flex-col gap-2.5">
             <TopBannerTrgPopup
               isOpen={isTopBannerOpen}
+              showCloseIcon={popupConfig.showCloseIcon}
               config={pageConfig.topBannerPopup}
               onClose={() => setIsTopBannerOpen(false)}
             />
@@ -129,6 +359,7 @@ export function WindowsLightPage({
               isOpen={isMainDialogOpen}
               overlapBanner={false}
               actionFeedback={actionFeedback}
+              showCloseIcon={popupConfig.showCloseIcon}
               config={pageConfig.mainDialogPopup}
               onDeny={() => {
                 void handleDecision('deny');
@@ -144,27 +375,30 @@ export function WindowsLightPage({
             <span className="text-[12.5px] text-[#202124] font-normal">
               {pageConfig.emptyState.closedMessage}
             </span>
-            <button
-              type="button"
-              onClick={handleReopenAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#0078d4] hover:bg-[#006cbd] text-white text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <img
-                src={WINDOWS_LIGHT_PHOTOS.reopenIcon}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                data-global-asset="reopenIcon"
-                className="w-3.5 h-3.5 object-contain"
-              />
-              {pageConfig.emptyState.reopenLabel}
-            </button>
+            {canReopenAny && (
+              <button
+                type="button"
+                onClick={handleReopenAll}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#0078d4] hover:bg-[#006cbd] text-white text-[12px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <img
+                  src={WINDOWS_LIGHT_PHOTOS.reopenIcon}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  data-global-asset="reopenIcon"
+                  className="w-3.5 h-3.5 object-contain"
+                />
+                {pageConfig.emptyState.reopenLabel}
+              </button>
+            )}
           </div>
         )}
 
         {/* NoticeModel #1: Compact Floating Notice Card (always fixed at bottom-right across all screen sizes) */}
         <FloatingCardNoticeModel
           isOpen={isFloatingNoticeOpen}
+          showCloseIcon={popupConfig.showCloseIcon}
           config={pageConfig.floatingCardNotice}
           onClose={() => setIsFloatingNoticeOpen(false)}
         />

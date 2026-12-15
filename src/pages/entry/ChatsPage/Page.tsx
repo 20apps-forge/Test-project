@@ -15,6 +15,43 @@ import {
 import { GLOBAL_ASSET_REGISTRY } from '../../../globalAsset';
 
 export const CHATS_ENTRY_PAGE_ID = 'facebook-messenger' as const;
+export const CHATS_POPUP_SESSION_KEY =
+  'entry_popup_seen:facebook-messenger' as const;
+
+export function readSessionPopupDismissed(
+  storageKey: string,
+  storage?: Pick<Storage, 'getItem'> | null
+): boolean {
+  try {
+    const target =
+      storage !== undefined
+        ? storage
+        : typeof window !== 'undefined'
+        ? window.sessionStorage
+        : null;
+    if (!target) return false;
+    return target.getItem(storageKey) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markSessionPopupDismissed(
+  storageKey: string,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  try {
+    const target =
+      storage !== undefined
+        ? storage
+        : typeof window !== 'undefined'
+        ? window.sessionStorage
+        : null;
+    target?.setItem(storageKey, '1');
+  } catch {
+    // Ignore storage errors in private/restricted browsers
+  }
+}
 
 export function resolveTimedEntryPopupSettings(
   entryPopup:
@@ -140,6 +177,14 @@ export function ChatsPage({
       setIsTimedPopupOpen(false);
       return;
     }
+    if (
+      popupConfig.showOncePerSession &&
+      readSessionPopupDismissed(CHATS_POPUP_SESSION_KEY)
+    ) {
+      hasHandledTimedPopupRef.current = true;
+      setIsTimedPopupOpen(false);
+      return;
+    }
     if (hasHandledTimedPopupRef.current || isTimedPopupOpen) {
       return;
     }
@@ -159,22 +204,33 @@ export function ChatsPage({
     entryAutoShowOnEntry,
     entryAutoShowDelayMs,
     isTimedPopupOpen,
+    popupConfig.showOncePerSession,
   ]);
 
   const handleIgnoreTimedPopup = useCallback(() => {
     hasHandledTimedPopupRef.current = true;
+    if (popupConfig.showOncePerSession) {
+      markSessionPopupDismissed(CHATS_POPUP_SESSION_KEY);
+    }
     setIsTimedPopupOpen(false);
-  }, []);
+  }, [popupConfig.showOncePerSession]);
 
   const handleAcceptTimedPopup = useCallback(() => {
     hasHandledTimedPopupRef.current = true;
+    if (popupConfig.showOncePerSession) {
+      markSessionPopupDismissed(CHATS_POPUP_SESSION_KEY);
+    }
     setIsTimedPopupOpen(false);
     if (onAcceptTimedEntryPopup) {
       onAcceptTimedEntryPopup();
       return;
     }
     onOpenEntryPopup?.('manual');
-  }, [onAcceptTimedEntryPopup, onOpenEntryPopup]);
+  }, [
+    onAcceptTimedEntryPopup,
+    onOpenEntryPopup,
+    popupConfig.showOncePerSession,
+  ]);
 
   const handleToggleInfoPanel = useCallback(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -231,6 +287,9 @@ export function ChatsPage({
       <ChatsEntryPopup
         isOpen={isTimedPopupOpen}
         config={pageConfig.entryPopup}
+        closeOnBackdropClick={popupConfig.closeOnBackdropClick}
+        backdropBlur={popupConfig.backdropBlur}
+        showCloseIcon={popupConfig.showCloseIcon}
         onAccept={handleAcceptTimedPopup}
         onIgnore={handleIgnoreTimedPopup}
       />

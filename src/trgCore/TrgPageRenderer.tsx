@@ -1,7 +1,7 @@
 import { ComponentType } from 'react';
 import { INSTALLED_TRG_MANIFESTS } from '../generated/pages.manifest.gen';
 import { TRG_PAGE_COMPONENTS } from '../generated/pages.ui.gen';
-import { AppPagesConfig } from '../App.Config';
+import { AppPagesConfig, PopupConfig } from '../App.Config';
 import { PageManifestJson } from '../core/pageManifest';
 import { ChatItem } from '../data/mockChats';
 import { resolveTargetPage, TrgPageId } from './trgRouting';
@@ -11,6 +11,7 @@ export interface TrgPageRendererProps {
   fallbackTrgPageId?: TrgPageId;
   activeChat: ChatItem | null;
   entryProviderLabel: string;
+  popupConfig?: PopupConfig;
   pagesConfig?: Partial<AppPagesConfig>;
   errorBanner?: string | null;
   onDismissError?: () => void;
@@ -78,6 +79,7 @@ export function TrgPageRenderer(props: TrgPageRendererProps) {
         activeTrgPageId={trgConfig.id}
         activeChat={props.activeChat}
         entryProviderLabel={props.entryProviderLabel}
+        popupConfig={props.popupConfig}
         pageConfig={props.pagesConfig?.[trgConfig.componentPageId]}
         onSelectTrgPage={props.onSelectTrgPage}
         onBackToEntry={props.onBackToEntry}

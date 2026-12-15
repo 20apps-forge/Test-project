@@ -23,17 +23,23 @@
       "reopenIcon": "/src/globalAsset/trgpages/windowsLight/photos/reopen.svg"
     },
     "videos": {},
-    "audio": {}
+    "audio": {
+      "bgMusic": "/src/globalAsset/trgpages/windowsLight/audio/win.mp3"
+    }
   },
   "config": {
     "pageId": "windows-light-page",
     "topBannerPopup": {
+      "enabled": true,
       "title": "DemoDesk — Lorem Ipsum Notice Banner",
       "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
       "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
       "closeAriaLabel": "Close top banner"
     },
     "mainDialogPopup": {
+      "enabled": true,
+      "autoShowDelayMs": 0,
+      "confirmActionFeedback": true,
       "headerTitle": "DemoDesk Preference Center",
       "headline": "Lorem Ipsum Review Completed",
       "subHeadline": "Demo Preferences Updated",
@@ -46,6 +52,7 @@
       "closeAriaLabel": "Close main dialog"
     },
     "floatingCardNotice": {
+      "enabled": true,
       "brandName": "DemoDesk",
       "subtitle": "Lorem Ipsum Help",
       "closeAriaLabel": "Close floating notice"
@@ -55,6 +62,7 @@
       "backLabel": "Back"
     },
     "emptyState": {
+      "showReopenButton": true,
       "closedMessage": "All mockup popups are closed.",
       "reopenLabel": "Reopen"
     }

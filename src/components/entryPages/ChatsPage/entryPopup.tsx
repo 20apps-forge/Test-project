@@ -5,6 +5,9 @@ import { CHATS_PAGE_CONFIG, type ChatsPageConfig } from './page.config';
 export interface ChatsEntryPopupProps {
   isOpen: boolean;
   config?: ChatsPageConfig['entryPopup'];
+  closeOnBackdropClick?: boolean;
+  backdropBlur?: boolean;
+  showCloseIcon?: boolean;
   onAccept: () => void;
   onIgnore: () => void;
 }
@@ -12,6 +15,9 @@ export interface ChatsEntryPopupProps {
 export function ChatsEntryPopup({
   isOpen,
   config = CHATS_PAGE_CONFIG.entryPopup,
+  closeOnBackdropClick = false,
+  backdropBlur = true,
+  showCloseIcon = true,
   onAccept,
   onIgnore,
 }: ChatsEntryPopupProps) {
@@ -40,21 +46,30 @@ export function ChatsEntryPopup({
       role="dialog"
       aria-modal="true"
       aria-labelledby="chats-entry-popup-logo"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
+      onClick={(event) => {
+        if (closeOnBackdropClick && event.target === event.currentTarget) {
+          onIgnore();
+        }
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 ${
+        backdropBlur ? 'backdrop-blur-[2px] ' : ''
+      }p-4`}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         className="relative w-full max-w-[396px] bg-white border border-[#e4e6eb] rounded-xl px-5 py-6 sm:px-6 sm:py-7 shadow-[0_12px_32px_rgba(0,0,0,0.12)] text-center outline-none"
       >
-        <button
-          type="button"
-          onClick={onIgnore}
-          aria-label={config.closeAriaLabel}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#65676b] hover:bg-[#f0f2f5] hover:text-[#1c1e21] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877f2]/40"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {showCloseIcon && (
+          <button
+            type="button"
+            onClick={onIgnore}
+            aria-label={config.closeAriaLabel}
+            className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#65676b] hover:bg-[#f0f2f5] hover:text-[#1c1e21] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877f2]/40"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
 
         <div className="mb-3.5 pt-0.5">
           <h2

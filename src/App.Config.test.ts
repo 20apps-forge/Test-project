@@ -480,3 +480,169 @@ test('CONFIG-SEPARATION Phase 01 (CFG-01): per-page entryPopup mixed fields (ena
     false
   );
 });
+
+test('POPUP-SETTINGS-HYBRID Phase 01 (POP-01, POP-03, ERR-POP-01..02): global popup UX defaults and windows-light-page mixed-type patches', () => {
+  // 1. Default global shared popup UX settings
+  assert.equal(GLOBAL_APP_CONFIG.popup.cancelLabel, 'Cancel');
+  assert.equal(GLOBAL_APP_CONFIG.popup.closeOnBackdropClick, false);
+  assert.equal(GLOBAL_APP_CONFIG.popup.backdropBlur, true);
+  assert.equal(GLOBAL_APP_CONFIG.popup.showCloseIcon, true);
+  assert.equal(GLOBAL_APP_CONFIG.popup.showOncePerSession, false);
+
+  // 2. Valid global popup + windows-light-page mixed-type patch
+  const valid = validateAppConfigPatch({
+    popup: {
+      cancelLabel: '  Not Now  ',
+      closeOnBackdropClick: true,
+      backdropBlur: false,
+      showCloseIcon: false,
+      showOncePerSession: true,
+    },
+    pages: {
+      'windows-light-page': {
+        topBannerPopup: { enabled: false, title: '  Quiet Banner  ' },
+        mainDialogPopup: {
+          enabled: true,
+          autoShowDelayMs: 1750.9,
+          confirmActionFeedback: false,
+          confirmLabel: '  Got It  ',
+        },
+        floatingCardNotice: { enabled: false },
+        emptyState: { showReopenButton: false },
+      },
+    },
+  });
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(valid.patch.popup?.cancelLabel, 'Not Now');
+    assert.equal(valid.patch.popup?.closeOnBackdropClick, true);
+    assert.equal(valid.patch.popup?.backdropBlur, false);
+    assert.equal(valid.patch.popup?.showCloseIcon, false);
+    assert.equal(valid.patch.popup?.showOncePerSession, true);
+
+    const wlPatch = valid.patch.pages?.['windows-light-page'];
+    assert.equal(wlPatch?.topBannerPopup?.enabled, false);
+    assert.equal(wlPatch?.topBannerPopup?.title, 'Quiet Banner');
+    assert.equal(wlPatch?.mainDialogPopup?.enabled, true);
+    assert.equal(wlPatch?.mainDialogPopup?.autoShowDelayMs, 1750);
+    assert.equal(wlPatch?.mainDialogPopup?.confirmActionFeedback, false);
+    assert.equal(wlPatch?.mainDialogPopup?.confirmLabel, 'Got It');
+    assert.equal(wlPatch?.floatingCardNotice?.enabled, false);
+    assert.equal(wlPatch?.emptyState?.showReopenButton, false);
+  }
+
+  // 3. Merge valid patch via resolveGlobalAppConfig and verify legacy/corrupt fallback
+  const merged = resolveGlobalAppConfig(
+    valid.ok ? valid.patch : undefined,
+    GLOBAL_APP_CONFIG
+  );
+  assert.equal(merged.popup.cancelLabel, 'Not Now');
+  assert.equal(merged.popup.closeOnBackdropClick, true);
+  assert.equal(merged.popup.backdropBlur, false);
+  assert.equal(merged.popup.showCloseIcon, false);
+  assert.equal(merged.popup.showOncePerSession, true);
+  assert.equal(merged.pages['windows-light-page'].topBannerPopup.enabled, false);
+  assert.equal(merged.pages['windows-light-page'].mainDialogPopup.autoShowDelayMs, 1750);
+  assert.equal(
+    merged.pages['windows-light-page'].mainDialogPopup.confirmActionFeedback,
+    false
+  );
+  assert.equal(merged.pages['windows-light-page'].floatingCardNotice.enabled, false);
+  assert.equal(merged.pages['windows-light-page'].emptyState.showReopenButton, false);
+
+  const corruptFallback = resolveGlobalAppConfig(
+    {
+      popup: {
+        cancelLabel: '   ',
+        closeOnBackdropClick: 'yes' as never,
+        backdropBlur: 1 as never,
+        showCloseIcon: null as never,
+        showOncePerSession: 'true' as never,
+      },
+      pages: {
+        'windows-light-page': {
+          topBannerPopup: { enabled: 'no' as never },
+          mainDialogPopup: {
+            enabled: 0 as never,
+            autoShowDelayMs: -50,
+            confirmActionFeedback: 'false' as never,
+          },
+          floatingCardNotice: { enabled: 1 as never },
+          emptyState: { showReopenButton: 'no' as never },
+        },
+      },
+    },
+    GLOBAL_APP_CONFIG
+  );
+  assert.deepEqual(corruptFallback.popup, GLOBAL_APP_CONFIG.popup);
+  assert.deepEqual(
+    corruptFallback.pages['windows-light-page'],
+    GLOBAL_APP_CONFIG.pages['windows-light-page']
+  );
+
+  // 4. Reject invalid global popup values and invalid windows-light-page values
+  assert.equal(validateAppConfigPatch({ popup: { cancelLabel: '   ' } }).ok, false);
+  assert.equal(
+    validateAppConfigPatch({ popup: { closeOnBackdropClick: 'true' } }).ok,
+    false
+  );
+  assert.equal(validateAppConfigPatch({ popup: { backdropBlur: 1 } }).ok, false);
+  assert.equal(validateAppConfigPatch({ popup: { showCloseIcon: 'no' } }).ok, false);
+  assert.equal(
+    validateAppConfigPatch({ popup: { showOncePerSession: 0 } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'windows-light-page': { topBannerPopup: { enabled: 'yes' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': { mainDialogPopup: { autoShowDelayMs: -1 } },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': { mainDialogPopup: { autoShowDelayMs: 120001 } },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': { mainDialogPopup: { confirmActionFeedback: 1 } },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': { emptyState: { showReopenButton: 'yes' } },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': { unknownSection: { enabled: true } },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch(
+      JSON.parse('{"pages":{"windows-light-page":{"__proto__":{"x":1}}}}')
+    ).ok,
+    false
+  );
+});
+

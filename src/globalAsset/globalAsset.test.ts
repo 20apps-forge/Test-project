@@ -76,6 +76,30 @@ test('GLOBAL_ASSET_REGISTRY maps all entryPages and trgpages bundles cleanly', (
     'Downloaded windowsLight bg.png must be present on disk'
   );
 
+  assert.equal(
+    windowsLight.audio.bgMusic,
+    '/src/globalAsset/trgpages/windowsLight/audio/win.mp3'
+  );
+  const absWinMp3 = path.resolve(
+    process.cwd(),
+    windowsLight.audio.bgMusic.replace(/^\/+/, '')
+  );
+  assert.equal(
+    fs.existsSync(absWinMp3),
+    true,
+    'Downloaded windowsLight win.mp3 must exist on disk'
+  );
+  const mp3Bytes = fs.readFileSync(absWinMp3);
+  assert.ok(mp3Bytes.length > 10_000, 'win.mp3 must be a non-empty MP3 file');
+  const hasId3Header =
+    mp3Bytes[0] === 0x49 && mp3Bytes[1] === 0x44 && mp3Bytes[2] === 0x33;
+  const hasMpegSyncHeader = mp3Bytes[0] === 0xff && (mp3Bytes[1] & 0xe0) === 0xe0;
+  assert.equal(
+    hasId3Header || hasMpegSyncHeader,
+    true,
+    'win.mp3 must begin with a valid ID3 or MPEG audio frame sync header'
+  );
+
   assert.equal(getPageAssets('entryPages', 'WorkspacePage' as never), null);
   assert.equal(getPageAssets('entryPages', 'MissingPage' as never), null);
 });

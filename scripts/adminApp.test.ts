@@ -508,7 +508,7 @@ test('CONFIG-SEPARATION-UX-UPDATE Phases 03-04 (CFG-01, CFG-02, ERR-CFG-04..05):
   assert.ok(appTsx.includes("sectionTitle = 'Chat & Profile Defaults';"));
   assert.ok(appTsx.includes('const globalTargetObj: Record<string, unknown>'));
   assert.ok(appTsx.includes('const messagingTargetObj: Record<string, unknown>'));
-  assert.ok(appTsx.includes("popup: 'Entry Redirect Runner Popup'"));
+  assert.ok(appTsx.includes("popup: 'Shared Popup & Redirect Runner'"));
   assert.ok(appTsx.includes("site: 'Default Chat Selection'"));
   assert.ok(appTsx.includes("profiles: 'USA Girls Profile Generator'"));
   assert.ok(appTsx.includes("} else if (activeSection === 'messaging') {"));
@@ -525,6 +525,47 @@ test('CONFIG-SEPARATION-UX-UPDATE Phases 03-04 (CFG-01, CFG-02, ERR-CFG-04..05):
     .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
     .join('\n');
   assert.ok(bundleText.includes('Chat & Profile Defaults'));
-  assert.ok(bundleText.includes('Entry Redirect Runner Popup'));
+  assert.ok(bundleText.includes('Shared Popup & Redirect Runner'));
   assert.ok(bundleText.includes('USA Girls Profile Generator'));
 });
+
+test('POPUP-SETTINGS-HYBRID Phase 04 (POP-04, ERR-POP-06): Admin V2 exposes all 8 shared popup controls with scoped PATCH and synced admin/dist bundle', () => {
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+
+  // Shared popup UX controls exposed in globalTargetObj.popup and scoped PATCH save
+  for (const field of [
+    'cancelLabel',
+    'closeOnBackdropClick',
+    'backdropBlur',
+    'showCloseIcon',
+    'showOncePerSession',
+  ]) {
+    assert.ok(
+      appTsx.includes(`draftConfig.popup?.${field}`),
+      `globalTargetObj.popup must expose ${field}`
+    );
+    assert.ok(
+      appTsx.includes(`draftConfig?.popup?.${field}`),
+      `Global Save Changes scoped PATCH must include ${field}`
+    );
+  }
+
+  // Legacy per-entry autoShow fields remain excluded from Global App Config PATCH
+  assert.equal(appTsx.includes('draftConfig?.popup?.autoShowOnEntry'), false);
+  assert.equal(appTsx.includes('draftConfig?.popup?.autoShowDelayMs'), false);
+
+  // Rebuilt admin/dist/ bundle contains all new shared popup settings
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('Shared Popup & Redirect Runner'));
+  assert.ok(bundleText.includes('closeOnBackdropClick'));
+  assert.ok(bundleText.includes('showOncePerSession'));
+  assert.ok(bundleText.includes('showCloseIcon'));
+  assert.ok(bundleText.includes('backdropBlur'));
+  assert.ok(bundleText.includes('cancelLabel'));
+});
+

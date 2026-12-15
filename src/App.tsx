@@ -597,6 +597,7 @@ export default function App() {
           fallbackTrgPageId={appConfig.routing.activeTrgPageId}
           activeChat={activeChat}
           entryProviderLabel={entryMeta.providerName}
+          popupConfig={appConfig.popup}
           pagesConfig={appConfig.pages}
           errorBanner={state.errorBanner}
           onDismissError={() =>

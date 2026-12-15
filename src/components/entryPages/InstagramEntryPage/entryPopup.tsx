@@ -9,6 +9,8 @@ export interface InstagramEntryPopupProps {
   onAccept: () => void;
   onIgnore: () => void;
   config?: InstagramPageConfig['entryPopup'];
+  closeOnBackdropClick?: boolean;
+  backdropBlur?: boolean;
 }
 
 export function InstagramEntryPopup({
@@ -16,6 +18,8 @@ export function InstagramEntryPopup({
   onAccept,
   onIgnore,
   config = INSTAGRAM_PAGE_CONFIG.entryPopup,
+  closeOnBackdropClick = false,
+  backdropBlur = false,
 }: InstagramEntryPopupProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -37,7 +41,14 @@ export function InstagramEntryPopup({
       role="dialog"
       aria-modal="true"
       aria-labelledby="instagram-entry-popup-logo"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      onClick={(event) => {
+        if (closeOnBackdropClick && event.target === event.currentTarget) {
+          onIgnore();
+        }
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/35 ${
+        backdropBlur ? 'backdrop-blur-[2px] ' : ''
+      }p-4`}
     >
       <div className="bg-white w-full max-w-[520px] px-6 py-8 sm:px-[30px] sm:py-[40px] rounded-[16px] shadow-[0_8px_30px_rgba(0,0,0,0.3)] text-center box-border">
         <div className="inline-block px-[20px] py-[8px] bg-white border border-[#f0f2f5] rounded-[8px] mb-[25px] shadow-[0_1px_3px_rgba(0,0,0,0.05)]">

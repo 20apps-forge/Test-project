@@ -31,6 +31,7 @@ export const WINDOWS_LIGHT_TRG_POPUPS: Record<
 export interface TopBannerTrgPopupProps {
   isOpen: boolean;
   onClose?: () => void;
+  showCloseIcon?: boolean;
   config?: WindowsLightPageConfig['topBannerPopup'];
 }
 
@@ -40,6 +41,7 @@ export interface TopBannerTrgPopupProps {
 export function TopBannerTrgPopup({
   isOpen,
   onClose,
+  showCloseIcon = true,
   config = WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup,
 }: TopBannerTrgPopupProps) {
   if (!isOpen) return null;
@@ -64,7 +66,7 @@ export function TopBannerTrgPopup({
             {config.title}
           </h2>
         </div>
-        {onClose && (
+        {onClose && showCloseIcon && (
           <button
             type="button"
             onClick={onClose}
@@ -96,6 +98,7 @@ export interface MainDialogTrgPopupProps {
   isOpen: boolean;
   overlapBanner?: boolean;
   actionFeedback: string | null;
+  showCloseIcon?: boolean;
   onDeny: () => void;
   onAllow: () => void;
   onClose: () => void;
@@ -108,6 +111,7 @@ export interface MainDialogTrgPopupProps {
 export function MainDialogTrgPopup({
   isOpen,
   actionFeedback,
+  showCloseIcon = true,
   onDeny,
   onAllow,
   onClose,
@@ -159,21 +163,23 @@ export function MainDialogTrgPopup({
             {config.headerTitle}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={config.closeAriaLabel}
-          className="w-6 h-6 -mr-1 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#e8eaed] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
-        >
-          <img
-            src={WINDOWS_LIGHT_PHOTOS.closeIcon}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            data-global-asset="closeIcon"
-            className="w-3.5 h-3.5 object-contain opacity-70"
-          />
-        </button>
+        {showCloseIcon && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={config.closeAriaLabel}
+            className="w-6 h-6 -mr-1 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#e8eaed] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+          >
+            <img
+              src={WINDOWS_LIGHT_PHOTOS.closeIcon}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              data-global-asset="closeIcon"
+              className="w-3.5 h-3.5 object-contain opacity-70"
+            />
+          </button>
+        )}
       </div>
 
       <div className="px-4 py-4 sm:px-5 sm:py-5 text-center flex flex-col items-center">

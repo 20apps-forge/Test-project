@@ -32,7 +32,7 @@
   - `sync-pages.ts` — Page manifest scanner, validator, and codegen CLI (`npm run pages:sync`).
   - `cf-auto-provision.ts` — Build-time idempotent Cloudflare D1 (`messenger-db` + `migrations/0001_initial.sql`) & R2 (`messenger-clone-r2` via `POST /r2/buckets`) auto-provisioner (`npm run cf:provision`, `resolvePagesProjectName`, `injectWranglerBindings`, `runCloudflareAutoProvision`) with Pages `GET`-Merge-`PATCH` preservation and non-fatal warning logs.
   - `cf-d1-init.ts` — Local Cloudflare D1 migration helper (`npm run cf:d1:init`, `resolveLocalD1InitPlan`, `runLocalD1Init`) generating an ephemeral `.wrangler/local-d1-init.toml` with `--persist-to .wrangler/state` when root `wrangler.toml` is absent.
-  - `manageApp.test.ts` & `adminApp.test.ts` — Automated test suites for `manage/` (`14` tests) and standalone `admin/` (`9` tests).
+  - `manageApp.test.ts` & `adminApp.test.ts` — Automated test suites for `manage/` (`14` tests) and standalone `admin/` (`10` tests).
 - `admin/` — Standalone React 19 + Vite 8 + Tailwind CSS v4 Admin Control Center V2 (`admin/src/**`, `admin/wrangler.template.toml`, `admin/CLOUDFLARE-DEPLOY.md`; `admin/wrangler.toml` gitignored).
 - `manage/` — Dev-only & standalone Cloudflare Pages Page Package Manager (`manage/app.js`, `manage/zip.js`, `manage/wrangler.template.toml`, `manage/CLOUDFLARE-DEPLOY.md`; `manage/wrangler.toml` gitignored).
 - `public/`
@@ -67,7 +67,7 @@
 | `npm run build` | `vite build` | `/package.json` line 17 | Bundles frontend React app into `dist/` (runs `prebuild` `pages:sync && cf:provision`). |
 | `npm start` | `NODE_ENV=production tsx server.ts` | `/package.json` line 15 | Serves `/api/*` + compiled static `dist/index.html` on port `3000`. |
 | `npm run lint` | `tsc --noEmit` + `tsc -p functions/tsconfig.json --noEmit` + `npm --prefix admin run typecheck` | `/package.json` lines 21–25 | Runs strict TypeScript typechecking across app, Cloudflare `functions/`, and `admin/`. |
-| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` | `/package.json` line 28 | Executes all `16` `.test.ts` unit, SQL, HTTP, Admin V2, Manage, and Cloudflare Worker test suites (`134` tests). |
+| `npm test` | `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` | `/package.json` line 28 | Executes all `16` `.test.ts` unit, SQL, HTTP, Admin V2, Manage, and Cloudflare Worker test suites (`138` tests). |
 | `npm run cf:build` | `vite build && wrangler pages functions build --outdir=.wrangler/functions-dist` | `/package.json` line 30 | Produces production `dist/` assets + zero-Node Cloudflare Worker bundle (runs `precf:build` `pages:sync && cf:provision`). |
 | `npm run cf:build:all` | `npm run cf:build && npm run cf:build:admin && npm run cf:build:manage` | `/package.json` line 39 | Builds all 3 Cloudflare Pages surfaces (`dist/` + `.wrangler/functions-dist/`, `admin/dist/`, and `manage/`). |
 | `npm run cf:d1:init` | `tsx scripts/cf-d1-init.ts` | `/package.json` line 40 | Initializes local Cloudflare D1 SQLite database (`.wrangler/state/v3/d1`) with the 7-table schema from `migrations/0001_initial.sql`, even when root `wrangler.toml` is absent. |

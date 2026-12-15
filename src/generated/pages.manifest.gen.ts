@@ -180,17 +180,23 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "reopenIcon": "/src/globalAsset/trgpages/windowsLight/photos/reopen.svg"
       },
       "videos": {},
-      "audio": {}
+      "audio": {
+        "bgMusic": "/src/globalAsset/trgpages/windowsLight/audio/win.mp3"
+      }
     },
     "config": {
       "pageId": "windows-light-page",
       "topBannerPopup": {
+        "enabled": true,
         "title": "DemoDesk — Lorem Ipsum Notice Banner",
         "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
         "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
         "closeAriaLabel": "Close top banner"
       },
       "mainDialogPopup": {
+        "enabled": true,
+        "autoShowDelayMs": 0,
+        "confirmActionFeedback": true,
         "headerTitle": "DemoDesk Preference Center",
         "headline": "Lorem Ipsum Review Completed",
         "subHeadline": "Demo Preferences Updated",
@@ -203,6 +209,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "closeAriaLabel": "Close main dialog"
       },
       "floatingCardNotice": {
+        "enabled": true,
         "brandName": "DemoDesk",
         "subtitle": "Lorem Ipsum Help",
         "closeAriaLabel": "Close floating notice"
@@ -212,6 +219,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "backLabel": "Back"
       },
       "emptyState": {
+        "showReopenButton": true,
         "closedMessage": "All mockup popups are closed.",
         "reopenLabel": "Reopen"
       }
@@ -398,17 +406,23 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
         "reopenIcon": "/src/globalAsset/trgpages/windowsLight/photos/reopen.svg"
       },
       "videos": {},
-      "audio": {}
+      "audio": {
+        "bgMusic": "/src/globalAsset/trgpages/windowsLight/audio/win.mp3"
+      }
     },
     "config": {
       "pageId": "windows-light-page",
       "topBannerPopup": {
+        "enabled": true,
         "title": "DemoDesk — Lorem Ipsum Notice Banner",
         "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
         "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
         "closeAriaLabel": "Close top banner"
       },
       "mainDialogPopup": {
+        "enabled": true,
+        "autoShowDelayMs": 0,
+        "confirmActionFeedback": true,
         "headerTitle": "DemoDesk Preference Center",
         "headline": "Lorem Ipsum Review Completed",
         "subHeadline": "Demo Preferences Updated",
@@ -421,6 +435,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
         "closeAriaLabel": "Close main dialog"
       },
       "floatingCardNotice": {
+        "enabled": true,
         "brandName": "DemoDesk",
         "subtitle": "Lorem Ipsum Help",
         "closeAriaLabel": "Close floating notice"
@@ -430,6 +445,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
         "backLabel": "Back"
       },
       "emptyState": {
+        "showReopenButton": true,
         "closedMessage": "All mockup popups are closed.",
         "reopenLabel": "Reopen"
       }
@@ -518,12 +534,16 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
   "windows-light-page": {
     "pageId": "windows-light-page",
     "topBannerPopup": {
+      "enabled": true,
       "title": "DemoDesk — Lorem Ipsum Notice Banner",
       "paragraph1": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
       "paragraph2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
       "closeAriaLabel": "Close top banner"
     },
     "mainDialogPopup": {
+      "enabled": true,
+      "autoShowDelayMs": 0,
+      "confirmActionFeedback": true,
       "headerTitle": "DemoDesk Preference Center",
       "headline": "Lorem Ipsum Review Completed",
       "subHeadline": "Demo Preferences Updated",
@@ -536,6 +556,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "closeAriaLabel": "Close main dialog"
     },
     "floatingCardNotice": {
+      "enabled": true,
       "brandName": "DemoDesk",
       "subtitle": "Lorem Ipsum Help",
       "closeAriaLabel": "Close floating notice"
@@ -545,6 +566,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "backLabel": "Back"
     },
     "emptyState": {
+      "showReopenButton": true,
       "closedMessage": "All mockup popups are closed.",
       "reopenLabel": "Reopen"
     }

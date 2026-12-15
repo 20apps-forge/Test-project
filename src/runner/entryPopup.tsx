@@ -18,7 +18,11 @@ export interface EntryPopupFeatureConfig {
   title: string;
   description: string;
   continueLabel: string;
+  cancelLabel: string;
   showTargetSelector: boolean;
+  closeOnBackdropClick: boolean;
+  backdropBlur: boolean;
+  showCloseIcon: boolean;
   defaultTargetPageId: TrgPageId;
 }
 
@@ -51,7 +55,21 @@ export function buildEntryPopupConfig(params: {
       ? `Triggered from ${providerMeta.providerName}. ${trgMeta.subtitle}`
       : `Triggered from ${providerMeta.providerName}. Destination: ${trgMeta.category}.`,
     continueLabel: popupSettings.continueLabel,
+    cancelLabel:
+      popupSettings.cancelLabel?.trim() || GLOBAL_APP_CONFIG.popup.cancelLabel,
     showTargetSelector: popupSettings.showTargetSelector,
+    closeOnBackdropClick:
+      typeof popupSettings.closeOnBackdropClick === 'boolean'
+        ? popupSettings.closeOnBackdropClick
+        : GLOBAL_APP_CONFIG.popup.closeOnBackdropClick,
+    backdropBlur:
+      typeof popupSettings.backdropBlur === 'boolean'
+        ? popupSettings.backdropBlur
+        : GLOBAL_APP_CONFIG.popup.backdropBlur,
+    showCloseIcon:
+      typeof popupSettings.showCloseIcon === 'boolean'
+        ? popupSettings.showCloseIcon
+        : GLOBAL_APP_CONFIG.popup.showCloseIcon,
     defaultTargetPageId: trgMeta.id,
   };
 }
@@ -107,7 +125,17 @@ export function EntryPopup({
       role="dialog"
       aria-modal="true"
       aria-labelledby="entry-popup-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={(event) => {
+        if (
+          config.closeOnBackdropClick &&
+          event.target === event.currentTarget
+        ) {
+          onClose();
+        }
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 ${
+        config.backdropBlur ? 'backdrop-blur-[2px] ' : ''
+      }p-4`}
     >
       <div className="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-xl overflow-hidden">
         {/* Header */}
@@ -128,14 +156,16 @@ export function EntryPopup({
               </h2>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close popup"
-            className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 cursor-pointer transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {config.showCloseIcon && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close popup"
+              className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 cursor-pointer transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Body */}
@@ -176,7 +206,7 @@ export function EntryPopup({
               onClick={onClose}
               className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer transition-colors"
             >
-              Cancel
+              {config.cancelLabel}
             </button>
             <button
               type="button"

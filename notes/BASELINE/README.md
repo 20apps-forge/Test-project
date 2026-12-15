@@ -28,9 +28,10 @@ Stores immutable reference snapshots of verified project baselines:
 - `55_FULL_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T07:40:00-08:00`, `129/129` tests PASS; superseded by `56_*`).
 - `56_POST_CLOUDFLARE_D1_HEALTH_AND_MEMORY_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T11:37:00-08:00`, `130/130` tests PASS; superseded by `57_*`).
 - `57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md`: Prior continuation & pre-`CONFIG-SEPARATION-UX-UPDATE` baseline (`2026-12-15T12:25:00-08:00`, `131/131` tests PASS; superseded by `58_*`).
-- `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-15T13:10:00-08:00`) — 100% live-verified freeze post-`CONFIG-SEPARATION-UX-UPDATE` (`4/4` phases complete, `649` pre-freeze files, `134/134` tests PASS across `16` files, `0` TS lint errors, `cf:build:all` PASS).
+- `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T13:10:00-08:00`, `134/134` tests PASS; superseded by `59_*`).
+- `59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-15`) — 100% live-verified freeze post-`POPUP-SETTINGS-HYBRID-UPDATE` (`4/4` phases complete, `658` pre-freeze files, `138/138` tests PASS across `16` files, `0` TS lint errors, `cf:build:all` PASS).
 
 ## When To Use This Folder
-- Read `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md` **first** before starting any future updates, audits, or bugfixes.
+- Read `59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md` **first** before starting any future updates, audits, or bugfixes.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
 - Do **not** overwrite existing freeze snapshots when adding new features; log new changes in the active track's `003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

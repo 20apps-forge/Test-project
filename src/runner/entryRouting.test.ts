@@ -16,8 +16,18 @@ import {
   resolveEntryPageId,
 } from './entryRouting';
 import { buildEntryPopupConfig } from './entryPopup';
-import { resolveTimedEntryPopupSettings as resolveChatsTimedPopup } from '../pages/entry/ChatsPage/Page';
-import { resolveTimedEntryPopupSettings as resolveInstagramTimedPopup } from '../pages/entry/InstagramEntryPage/Page';
+import {
+  CHATS_POPUP_SESSION_KEY,
+  markSessionPopupDismissed as markChatsSessionDismissed,
+  readSessionPopupDismissed as readChatsSessionDismissed,
+  resolveTimedEntryPopupSettings as resolveChatsTimedPopup,
+} from '../pages/entry/ChatsPage/Page';
+import {
+  INSTAGRAM_POPUP_SESSION_KEY,
+  markSessionPopupDismissed as markInstagramSessionDismissed,
+  readSessionPopupDismissed as readInstagramSessionDismissed,
+  resolveTimedEntryPopupSettings as resolveInstagramTimedPopup,
+} from '../pages/entry/InstagramEntryPage/Page';
 
 test('resolveEntryPageId selects valid entry providers and falls back to App.Config default', () => {
   assert.equal(ACTIVE_ENTRY_PAGE_ID, GLOBAL_APP_CONFIG.routing.activeEntryPageId);
@@ -53,6 +63,7 @@ test('buildEntryPopupConfig maps source triggers and respects App.Config popup o
     entryPageId: 'facebook-messenger',
     sourceTrigger: 'vip-flow',
     popupConfig: {
+      ...GLOBAL_APP_CONFIG.popup,
       enabled: false,
       autoShowOnEntry: false,
       autoShowDelayMs: 1500,
@@ -143,6 +154,7 @@ test('Phase 04 (BUG-06): entryRouting & App.tsx decouple ChatsPage static shell 
 
 test('CONFIG-SEPARATION Phase 02 (CFG-01, ERR-CFG-03): ChatsPage & InstagramEntryPage resolve timed auto-popup independently per page', () => {
   const globalPopup = {
+    ...GLOBAL_APP_CONFIG.popup,
     enabled: true,
     autoShowOnEntry: true,
     autoShowDelayMs: 2500,
@@ -212,3 +224,116 @@ test('CONFIG-SEPARATION Phase 02 (CFG-01, ERR-CFG-03): ChatsPage & InstagramEntr
     );
   }
 });
+
+test('POPUP-SETTINGS-HYBRID Phase 02 (POP-01, POP-02, ERR-POP-03..04): EntryPopup & Entry Pages wire shared popup UX defaults and safe sessionStorage', () => {
+  // 1. buildEntryPopupConfig exposes shared UX defaults & custom overrides
+  const defaultEntryPopup = buildEntryPopupConfig({
+    entryPageId: 'facebook-messenger',
+    sourceTrigger: 'manual',
+  });
+  assert.equal(defaultEntryPopup.cancelLabel, 'Cancel');
+  assert.equal(defaultEntryPopup.closeOnBackdropClick, false);
+  assert.equal(defaultEntryPopup.backdropBlur, true);
+  assert.equal(defaultEntryPopup.showCloseIcon, true);
+
+  const customEntryPopup = buildEntryPopupConfig({
+    entryPageId: 'instagram-direct',
+    sourceTrigger: 'instagram-support',
+    popupConfig: {
+      ...GLOBAL_APP_CONFIG.popup,
+      cancelLabel: 'Dismiss',
+      closeOnBackdropClick: true,
+      backdropBlur: false,
+      showCloseIcon: false,
+    },
+  });
+  assert.equal(customEntryPopup.cancelLabel, 'Dismiss');
+  assert.equal(customEntryPopup.closeOnBackdropClick, true);
+  assert.equal(customEntryPopup.backdropBlur, false);
+  assert.equal(customEntryPopup.showCloseIcon, false);
+
+  // Blank/corrupt cancelLabel safely falls back to default
+  const fallbackEntryPopup = buildEntryPopupConfig({
+    entryPageId: 'facebook-messenger',
+    popupConfig: {
+      ...GLOBAL_APP_CONFIG.popup,
+      cancelLabel: '   ',
+    },
+  });
+  assert.equal(fallbackEntryPopup.cancelLabel, GLOBAL_APP_CONFIG.popup.cancelLabel);
+
+  // 2. ERR-POP-03: safe sessionStorage read/write & throwing storage resilience
+  const memMap = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memMap.set(k, v);
+    },
+  };
+  assert.equal(readChatsSessionDismissed(CHATS_POPUP_SESSION_KEY, mockStorage), false);
+  markChatsSessionDismissed(CHATS_POPUP_SESSION_KEY, mockStorage);
+  assert.equal(readChatsSessionDismissed(CHATS_POPUP_SESSION_KEY, mockStorage), true);
+
+  assert.equal(
+    readInstagramSessionDismissed(INSTAGRAM_POPUP_SESSION_KEY, mockStorage),
+    false
+  );
+  markInstagramSessionDismissed(INSTAGRAM_POPUP_SESSION_KEY, mockStorage);
+  assert.equal(
+    readInstagramSessionDismissed(INSTAGRAM_POPUP_SESSION_KEY, mockStorage),
+    true
+  );
+
+  const throwingStorage = {
+    getItem: () => {
+      throw new Error('SecurityError: storage blocked');
+    },
+    setItem: () => {
+      throw new Error('SecurityError: storage blocked');
+    },
+  };
+  assert.equal(readChatsSessionDismissed(CHATS_POPUP_SESSION_KEY, throwingStorage), false);
+  assert.doesNotThrow(() =>
+    markChatsSessionDismissed(CHATS_POPUP_SESSION_KEY, throwingStorage)
+  );
+  assert.equal(
+    readInstagramSessionDismissed(INSTAGRAM_POPUP_SESSION_KEY, null),
+    false
+  );
+  assert.doesNotThrow(() =>
+    markInstagramSessionDismissed(INSTAGRAM_POPUP_SESSION_KEY, null)
+  );
+
+  // 3. ERR-POP-04: verify popup components forward UX props and keep accessible dismiss buttons + Escape
+  const entryPopupSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/runner/entryPopup.tsx'),
+    'utf8'
+  );
+  assert.equal(entryPopupSrc.includes('config.closeOnBackdropClick'), true);
+  assert.equal(entryPopupSrc.includes('config.backdropBlur'), true);
+  assert.equal(entryPopupSrc.includes('config.showCloseIcon'), true);
+  assert.equal(entryPopupSrc.includes('{config.cancelLabel}'), true);
+
+  const chatsPopupSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/entryPages/ChatsPage/entryPopup.tsx'),
+    'utf8'
+  );
+  assert.equal(chatsPopupSrc.includes('closeOnBackdropClick'), true);
+  assert.equal(chatsPopupSrc.includes('backdropBlur'), true);
+  assert.equal(chatsPopupSrc.includes('showCloseIcon'), true);
+  assert.equal(chatsPopupSrc.includes("event.key === 'Escape'"), true);
+  assert.equal(chatsPopupSrc.includes('{config.ignoreLabel}'), true);
+
+  const igPopupSrc = fs.readFileSync(
+    path.resolve(
+      process.cwd(),
+      'src/components/entryPages/InstagramEntryPage/entryPopup.tsx'
+    ),
+    'utf8'
+  );
+  assert.equal(igPopupSrc.includes('closeOnBackdropClick'), true);
+  assert.equal(igPopupSrc.includes('backdropBlur'), true);
+  assert.equal(igPopupSrc.includes("event.key === 'Escape'"), true);
+  assert.equal(igPopupSrc.includes('{config.ignoreLabel}'), true);
+});
+

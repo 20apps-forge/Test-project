@@ -35,10 +35,11 @@ Behavior implemented in `src/App.tsx`:
 
 ---
 
-## 3. Timed Per-Page `entryPopup` & Global `EntryPopup` Controls
+## 3. Hybrid Global & Per-Page Popup Controls
 
-- **`appConfig.pages['facebook-messenger'].entryPopup` / `appConfig.pages['instagram-direct'].entryPopup`:** Each Entry Page independently owns `enabled` (`true`), `autoShowOnEntry` (`true`), and `autoShowDelayMs` (`2500`, `0..120000`) plus copy strings (falling back safely to `POPUP_CONFIG` only if omitted, and suppressed automatically when `routing.autoTrgRouting` is enabled). Outside backdrop clicks do **not** dismiss `ChatsEntryPopup`; only `Accept`, `Ignore`, `×`, or `Escape` dismiss/route it.
-- **`POPUP_CONFIG.enabled` (`true`), `continueLabel`, `showTargetSelector` (`src/runner/entryPopup.tsx`):** Edited under Admin V2 **`System -> Global App Config`** (`Entry Redirect Runner Popup`). When `enabled === false`, clicking a popup trigger navigates directly to the resolved target page without opening `EntryPopup`.
+- **Global Shared Popup UX (`POPUP_CONFIG`, edited under Admin V2 `System -> Global App Config` -> `Shared Popup & Redirect Runner`):** Controls `enabled` (`true`), `continueLabel` (`'Continue'`), `cancelLabel` (`'Cancel'`), `showTargetSelector` (`true`), `closeOnBackdropClick` (`false`), `backdropBlur` (`true`), `showCloseIcon` (`true`), and `showOncePerSession` (`false`). When `enabled === false`, clicking a popup trigger navigates directly to the resolved target page without opening `EntryPopup`. `Escape` and explicit dismiss buttons always remain active.
+- **Per-Entry Timed Popups (`appConfig.pages['facebook-messenger'].entryPopup` / `appConfig.pages['instagram-direct'].entryPopup`):** Each Entry Page independently owns `enabled` (`true`), `autoShowOnEntry` (`true`), and `autoShowDelayMs` (`2500`, `0..120000`) plus copy strings (falling back safely to `POPUP_CONFIG` only if omitted, and suppressed automatically when `routing.autoTrgRouting` is enabled). When `popup.showOncePerSession` is `true`, each entry page records a `try/catch`-guarded `sessionStorage` flag once shown.
+- **Per-Target `windowsLight` Popups (`appConfig.pages['windows-light-page']`):** Independently configures `topBannerPopup.enabled`, `mainDialogPopup.{enabled, autoShowDelayMs, confirmActionFeedback}`, `floatingCardNotice.enabled`, and `emptyState.showReopenButton`, while respecting global `popup.showCloseIcon` across its popup surfaces.
 
 ---
 

@@ -30,6 +30,7 @@ export const WINDOWS_LIGHT_NOTICE_MODELS: Record<
 export interface FloatingCardNoticeModelProps {
   isOpen: boolean;
   onClose: () => void;
+  showCloseIcon?: boolean;
   config?: WindowsLightPageConfig['floatingCardNotice'];
 }
 
@@ -39,6 +40,7 @@ export interface FloatingCardNoticeModelProps {
 export function FloatingCardNoticeModel({
   isOpen,
   onClose,
+  showCloseIcon = true,
   config = WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
 }: FloatingCardNoticeModelProps) {
   if (!isOpen) return null;
@@ -49,21 +51,23 @@ export function FloatingCardNoticeModel({
       data-notice-model-id="floating-card-notice"
       className="fixed bottom-[46px] right-3 sm:bottom-[50px] sm:right-4 w-[196px] sm:w-[228px] max-w-[calc(100vw-1.5rem)] bg-white border border-[#dadce0] rounded-[4px] px-3.5 py-2.5 z-30 flex flex-col items-center text-center gap-1.5"
     >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={config.closeAriaLabel}
-        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
-      >
-        <img
-          src={WINDOWS_LIGHT_PHOTOS.closeIcon}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          data-global-asset="closeIcon"
-          className="w-3.5 h-3.5 object-contain opacity-70"
-        />
-      </button>
+      {showCloseIcon && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={config.closeAriaLabel}
+          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+        >
+          <img
+            src={WINDOWS_LIGHT_PHOTOS.closeIcon}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            data-global-asset="closeIcon"
+            className="w-3.5 h-3.5 object-contain opacity-70"
+          />
+        </button>
+      )}
 
       <div className="flex flex-col items-center min-w-0">
         <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#202124]">

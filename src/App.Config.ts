@@ -110,7 +110,12 @@ export interface PopupConfig {
   autoShowOnEntry: boolean;
   autoShowDelayMs: number;
   continueLabel: string;
+  cancelLabel: string;
   showTargetSelector: boolean;
+  closeOnBackdropClick: boolean;
+  backdropBlur: boolean;
+  showCloseIcon: boolean;
+  showOncePerSession: boolean;
 }
 
 export interface ProfileDefaultsConfig {
@@ -183,7 +188,12 @@ export const POPUP_CONFIG: PopupConfig = {
   autoShowOnEntry: true,
   autoShowDelayMs: 2500,
   continueLabel: 'Continue',
+  cancelLabel: 'Cancel',
   showTargetSelector: true,
+  closeOnBackdropClick: false,
+  backdropBlur: true,
+  showCloseIcon: true,
+  showOncePerSession: false,
 };
 
 export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
@@ -480,8 +490,26 @@ export function resolveGlobalAppConfig(
     ) {
       safeBase.popup.continueLabel = override.popup.continueLabel.trim();
     }
+    if (
+      typeof override.popup.cancelLabel === 'string' &&
+      override.popup.cancelLabel.trim()
+    ) {
+      safeBase.popup.cancelLabel = override.popup.cancelLabel.trim();
+    }
     if (typeof override.popup.showTargetSelector === 'boolean') {
       safeBase.popup.showTargetSelector = override.popup.showTargetSelector;
+    }
+    if (typeof override.popup.closeOnBackdropClick === 'boolean') {
+      safeBase.popup.closeOnBackdropClick = override.popup.closeOnBackdropClick;
+    }
+    if (typeof override.popup.backdropBlur === 'boolean') {
+      safeBase.popup.backdropBlur = override.popup.backdropBlur;
+    }
+    if (typeof override.popup.showCloseIcon === 'boolean') {
+      safeBase.popup.showCloseIcon = override.popup.showCloseIcon;
+    }
+    if (typeof override.popup.showOncePerSession === 'boolean') {
+      safeBase.popup.showOncePerSession = override.popup.showOncePerSession;
     }
   }
 
@@ -548,7 +576,12 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     'autoShowOnEntry',
     'autoShowDelayMs',
     'continueLabel',
+    'cancelLabel',
     'showTargetSelector',
+    'closeOnBackdropClick',
+    'backdropBlur',
+    'showCloseIcon',
+    'showOncePerSession',
   ]);
   const ALLOWED_PROFILES_KEYS = new Set([
     'defaultMode',
@@ -731,11 +764,44 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       }
       popupPatch.continueLabel = input.popup.continueLabel.trim();
     }
+    if (input.popup.cancelLabel !== undefined) {
+      if (
+        typeof input.popup.cancelLabel !== 'string' ||
+        !input.popup.cancelLabel.trim()
+      ) {
+        return { ok: false, error: 'popup.cancelLabel must be a non-empty string.' };
+      }
+      popupPatch.cancelLabel = input.popup.cancelLabel.trim();
+    }
     if (input.popup.showTargetSelector !== undefined) {
       if (typeof input.popup.showTargetSelector !== 'boolean') {
         return { ok: false, error: 'popup.showTargetSelector must be a boolean.' };
       }
       popupPatch.showTargetSelector = input.popup.showTargetSelector;
+    }
+    if (input.popup.closeOnBackdropClick !== undefined) {
+      if (typeof input.popup.closeOnBackdropClick !== 'boolean') {
+        return { ok: false, error: 'popup.closeOnBackdropClick must be a boolean.' };
+      }
+      popupPatch.closeOnBackdropClick = input.popup.closeOnBackdropClick;
+    }
+    if (input.popup.backdropBlur !== undefined) {
+      if (typeof input.popup.backdropBlur !== 'boolean') {
+        return { ok: false, error: 'popup.backdropBlur must be a boolean.' };
+      }
+      popupPatch.backdropBlur = input.popup.backdropBlur;
+    }
+    if (input.popup.showCloseIcon !== undefined) {
+      if (typeof input.popup.showCloseIcon !== 'boolean') {
+        return { ok: false, error: 'popup.showCloseIcon must be a boolean.' };
+      }
+      popupPatch.showCloseIcon = input.popup.showCloseIcon;
+    }
+    if (input.popup.showOncePerSession !== undefined) {
+      if (typeof input.popup.showOncePerSession !== 'boolean') {
+        return { ok: false, error: 'popup.showOncePerSession must be a boolean.' };
+      }
+      popupPatch.showOncePerSession = input.popup.showOncePerSession;
     }
     patch.popup = popupPatch;
   }
@@ -936,6 +1002,137 @@ function validateEntryPopupSectionPatch<
   return { ok: true, patch: sectionPatch };
 }
 
+function validateMixedSectionPatch<T extends object>(
+  rawSection: unknown,
+  baseSection: T,
+  pathPrefix: string
+): { ok: true; patch: Partial<T> } | { ok: false; error: string } {
+  if (!isPlainObject(rawSection)) {
+    return { ok: false, error: `${pathPrefix} must be an object.` };
+  }
+  const baseRecord = baseSection as Record<string, unknown>;
+  const allowedKeys = new Set<string>(Object.keys(baseRecord));
+  const sectionPatch: Partial<T> = {};
+  for (const [fieldKey, fieldValue] of Object.entries(rawSection)) {
+    if (FORBIDDEN_MAP_KEYS.has(fieldKey) || !allowedKeys.has(fieldKey)) {
+      return {
+        ok: false,
+        error: `Unknown config field "${pathPrefix}.${fieldKey}".`,
+      };
+    }
+    if (fieldValue === undefined) {
+      continue;
+    }
+    const baseVal = baseRecord[fieldKey];
+    if (typeof baseVal === 'boolean') {
+      if (typeof fieldValue !== 'boolean') {
+        return {
+          ok: false,
+          error: `${pathPrefix}.${fieldKey} must be a boolean.`,
+        };
+      }
+      sectionPatch[fieldKey as keyof T] = fieldValue as T[keyof T];
+      continue;
+    }
+    if (typeof baseVal === 'number') {
+      if (
+        typeof fieldValue !== 'number' ||
+        !Number.isFinite(fieldValue) ||
+        fieldValue < 0 ||
+        fieldValue > 120000
+      ) {
+        return {
+          ok: false,
+          error: `${pathPrefix}.${fieldKey} must be a number between 0 and 120000.`,
+        };
+      }
+      sectionPatch[fieldKey as keyof T] = Math.trunc(fieldValue) as T[keyof T];
+      continue;
+    }
+    if (typeof fieldValue !== 'string' || !fieldValue.trim()) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+  }
+  return { ok: true, patch: sectionPatch };
+}
+
+function validateWindowsLightPagePatch(
+  rawPage: unknown,
+  pageId: string
+):
+  | { ok: true; patch: PartialWindowsLightPageConfig }
+  | { ok: false; error: string } {
+  if (!isPlainObject(rawPage)) {
+    return { ok: false, error: `pages.${pageId} must be an object.` };
+  }
+  const sections = {
+    topBannerPopup: WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup,
+    mainDialogPopup: WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup,
+    floatingCardNotice: WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
+    bottomBarNotice: WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
+    emptyState: WINDOWS_LIGHT_PAGE_CONFIG.emptyState,
+  };
+  const allowedSections = new Set<string>(Object.keys(sections));
+  const pagePatch: PartialWindowsLightPageConfig = {};
+  for (const [secKey, rawSection] of Object.entries(rawPage)) {
+    if (FORBIDDEN_MAP_KEYS.has(secKey) || !allowedSections.has(secKey)) {
+      return {
+        ok: false,
+        error: `Unknown page section "pages.${pageId}.${secKey}".`,
+      };
+    }
+    if (rawSection === undefined) {
+      continue;
+    }
+    if (secKey === 'topBannerPopup') {
+      const res = validateMixedSectionPatch(
+        rawSection,
+        sections.topBannerPopup,
+        `pages.${pageId}.topBannerPopup`
+      );
+      if (!res.ok) return res;
+      pagePatch.topBannerPopup = res.patch;
+    } else if (secKey === 'mainDialogPopup') {
+      const res = validateMixedSectionPatch(
+        rawSection,
+        sections.mainDialogPopup,
+        `pages.${pageId}.mainDialogPopup`
+      );
+      if (!res.ok) return res;
+      pagePatch.mainDialogPopup = res.patch;
+    } else if (secKey === 'floatingCardNotice') {
+      const res = validateMixedSectionPatch(
+        rawSection,
+        sections.floatingCardNotice,
+        `pages.${pageId}.floatingCardNotice`
+      );
+      if (!res.ok) return res;
+      pagePatch.floatingCardNotice = res.patch;
+    } else if (secKey === 'bottomBarNotice') {
+      const res = validateMixedSectionPatch(
+        rawSection,
+        sections.bottomBarNotice,
+        `pages.${pageId}.bottomBarNotice`
+      );
+      if (!res.ok) return res;
+      pagePatch.bottomBarNotice = res.patch;
+    } else if (secKey === 'emptyState') {
+      const res = validateMixedSectionPatch(
+        rawSection,
+        sections.emptyState,
+        `pages.${pageId}.emptyState`
+      );
+      if (!res.ok) return res;
+      pagePatch.emptyState = res.patch;
+    }
+  }
+  return { ok: true, patch: pagePatch };
+}
+
 function validateAppPagesPatch(
   rawPages: unknown,
   installedManifests: typeof PAGE_MANIFESTS = PAGE_MANIFESTS
@@ -1034,17 +1231,7 @@ function validateAppPagesPatch(
       if (!res.ok) return res;
       pagesPatch[TRG_PAGE_IDS.support] = res.patch;
     } else if (pageId === TRG_PAGE_IDS.windowsLight) {
-      const res = validateSimpleSectionsPage(
-        rawPage,
-        {
-          topBannerPopup: WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup,
-          mainDialogPopup: WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup,
-          floatingCardNotice: WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
-          bottomBarNotice: WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
-          emptyState: WINDOWS_LIGHT_PAGE_CONFIG.emptyState,
-        },
-        pageId
-      );
+      const res = validateWindowsLightPagePatch(rawPage, pageId);
       if (!res.ok) return res;
       pagesPatch[TRG_PAGE_IDS.windowsLight] = res.patch;
     } else if (PAGE_MANIFESTS[pageId]) {

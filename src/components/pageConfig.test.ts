@@ -234,5 +234,78 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
     },
   });
   assert.deepEqual(corruptPopupFallback.entryPopup, CHATS_PAGE_CONFIG.entryPopup);
+
+  // POPUP-SETTINGS-HYBRID Phase 01: windowsLight popup controls parity & mixed-type resolver
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.enabled, true);
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.enabled, true);
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.autoShowDelayMs, 0);
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.confirmActionFeedback, true);
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice.enabled, true);
+  assert.equal(WINDOWS_LIGHT_PAGE_CONFIG.emptyState.showReopenButton, true);
+
+  const wlManifestCfg = INSTALLED_TRG_MANIFESTS.find(
+    (m) => m.pageId === TRG_PAGE_IDS.windowsLight
+  )?.config as
+    | {
+        topBannerPopup?: Record<string, unknown>;
+        mainDialogPopup?: Record<string, unknown>;
+        floatingCardNotice?: Record<string, unknown>;
+        emptyState?: Record<string, unknown>;
+      }
+    | undefined;
+  assert.equal(
+    wlManifestCfg?.topBannerPopup?.enabled,
+    WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.enabled
+  );
+  assert.equal(
+    wlManifestCfg?.mainDialogPopup?.enabled,
+    WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.enabled
+  );
+  assert.equal(
+    wlManifestCfg?.mainDialogPopup?.autoShowDelayMs,
+    WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.autoShowDelayMs
+  );
+  assert.equal(
+    wlManifestCfg?.mainDialogPopup?.confirmActionFeedback,
+    WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.confirmActionFeedback
+  );
+  assert.equal(
+    wlManifestCfg?.floatingCardNotice?.enabled,
+    WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice.enabled
+  );
+  assert.equal(
+    wlManifestCfg?.emptyState?.showReopenButton,
+    WINDOWS_LIGHT_PAGE_CONFIG.emptyState.showReopenButton
+  );
+
+  const wlMixedMerged = resolveWindowsLightPageConfig({
+    topBannerPopup: { enabled: false },
+    mainDialogPopup: {
+      enabled: false,
+      autoShowDelayMs: 2400.7,
+      confirmActionFeedback: false,
+    },
+    floatingCardNotice: { enabled: false },
+    emptyState: { showReopenButton: false },
+  });
+  assert.equal(wlMixedMerged.topBannerPopup.enabled, false);
+  assert.equal(wlMixedMerged.mainDialogPopup.enabled, false);
+  assert.equal(wlMixedMerged.mainDialogPopup.autoShowDelayMs, 2400);
+  assert.equal(wlMixedMerged.mainDialogPopup.confirmActionFeedback, false);
+  assert.equal(wlMixedMerged.floatingCardNotice.enabled, false);
+  assert.equal(wlMixedMerged.emptyState.showReopenButton, false);
+
+  const wlCorruptFallback = resolveWindowsLightPageConfig({
+    topBannerPopup: { enabled: 'no' as never, title: '   ' },
+    mainDialogPopup: {
+      enabled: 1 as never,
+      autoShowDelayMs: 999999,
+      confirmActionFeedback: 'yes' as never,
+    },
+    floatingCardNotice: { enabled: null as never },
+    emptyState: { showReopenButton: 0 as never },
+  });
+  assert.deepEqual(wlCorruptFallback, WINDOWS_LIGHT_PAGE_CONFIG);
 });
+
 

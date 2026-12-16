@@ -2488,4 +2488,128 @@ test('ADMIN-PANEL-HARDENING Phase 02 (ADMIN-BE-07): If-Match optimistic configRe
   }
 });
 
+test('USER-PORTAL-ADMIN-SYNC Phase 01 (SYNC-05, SYNC-08): partial randomizeOnReload:false PATCH triggers server profile transform and windowsLight bottomBarNotice.enabled validates cleanly', async () => {
+  const { createApiEngine } = await import('./src/core/apiEngine');
+  let randomFetchCount = 0;
+  const engine = createApiEngine({
+    fetchRandomUsers: async (count: number) => {
+      randomFetchCount += 1;
+      return {
+        results: Array.from({ length: count }, (_, idx) => ({
+          name: { first: `SyncGirl${idx + 1}`, last: 'USA' },
+          picture: {
+            large: `https://example.com/p${idx + 1}.jpg`,
+            medium: `https://example.com/p${idx + 1}.jpg`,
+            thumbnail: `https://example.com/p${idx + 1}.jpg`,
+          },
+        })),
+      };
+    },
+  });
+
+  // 1) Enable randomizeOnReload: true -> server restores baseline default chats
+  const enableRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profiles: { randomizeOnReload: true } }),
+    })
+  );
+  assert.equal(enableRes.status, 200);
+  const enableJson = (await enableRes.json()) as {
+    config: { profiles: { randomizeOnReload: boolean; defaultMode: string } };
+    profileConfig: { mode: string };
+  };
+  assert.equal(enableJson.config.profiles.randomizeOnReload, true);
+  assert.equal(enableJson.profileConfig.mode, 'default');
+
+  // 2) Partial PATCH setting ONLY randomizeOnReload: false must immediately re-apply auto profiles
+  const beforeFetches = randomFetchCount;
+  const disableRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profiles: { randomizeOnReload: false } }),
+    })
+  );
+  assert.equal(disableRes.status, 200);
+  const disableJson = (await disableRes.json()) as {
+    config: { profiles: { randomizeOnReload: boolean; defaultMode: string } };
+    profileConfig: { mode: string; sourceUsed: string };
+    chats: Array<{ name: string }>;
+  };
+  assert.equal(disableJson.config.profiles.randomizeOnReload, false);
+  assert.equal(disableJson.profileConfig.mode, 'auto');
+  assert.equal(disableJson.profileConfig.sourceUsed, 'randomuser-api');
+  assert.equal(randomFetchCount > beforeFetches, true);
+  assert.equal(disableJson.chats[0]?.name, 'SyncGirl1 USA');
+
+  // 3) SYNC-08: windowsLight bottomBarNotice.enabled accepts boolean and rejects non-boolean
+  const toggleBottomBarRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pages: {
+          'windows-light-page': {
+            bottomBarNotice: { enabled: false },
+          },
+        },
+      }),
+    })
+  );
+  assert.equal(toggleBottomBarRes.status, 200);
+  const toggleBottomBarJson = (await toggleBottomBarRes.json()) as {
+    config: { pages: { 'windows-light-page': { bottomBarNotice: { enabled: boolean } } } };
+  };
+  assert.equal(
+    toggleBottomBarJson.config.pages['windows-light-page'].bottomBarNotice.enabled,
+    false
+  );
+
+  const invalidBottomBarRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pages: {
+          'windows-light-page': {
+            bottomBarNotice: { enabled: 'no' },
+          },
+        },
+      }),
+    })
+  );
+  assert.equal(invalidBottomBarRes.status, 400);
+});
+
+test('USER-PORTAL-ADMIN-SYNC Phase 02 (SYNC-09, ERR-SYNC-04): PATCH /api/admin/config rejects non-existent site.defaultChatId with 400 INVALID_APP_CONFIG and accepts live chat IDs', async () => {
+  const { createApiEngine } = await import('./src/core/apiEngine');
+  const engine = createApiEngine();
+
+  const invalidChatRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site: { defaultChatId: 999 } }),
+    })
+  );
+  assert.equal(invalidChatRes.status, 400);
+  const invalidJson = (await invalidChatRes.json()) as { code: string; error: string };
+  assert.equal(invalidJson.code, 'INVALID_APP_CONFIG');
+  assert.match(invalidJson.error, /defaultChatId \(999\) does not exist/);
+
+  const validChatRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site: { defaultChatId: 2 } }),
+    })
+  );
+  assert.equal(validChatRes.status, 200);
+  const validJson = (await validChatRes.json()) as { config: { site: { defaultChatId: number } } };
+  assert.equal(validJson.config.site.defaultChatId, 2);
+});
+
+
 

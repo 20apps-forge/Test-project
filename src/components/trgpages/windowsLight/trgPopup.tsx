@@ -33,6 +33,7 @@ export interface TopBannerTrgPopupProps {
   tuckedBehindMain?: boolean;
   onClose?: () => void;
   showCloseIcon?: boolean;
+  allowEscapeClose?: boolean;
   config?: WindowsLightPageConfig['topBannerPopup'];
 }
 
@@ -44,8 +45,22 @@ export function TopBannerTrgPopup({
   tuckedBehindMain = false,
   onClose,
   showCloseIcon = true,
+  allowEscapeClose = false,
   config = WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup,
 }: TopBannerTrgPopupProps) {
+  useEffect(() => {
+    if (!isOpen || !allowEscapeClose || !onClose) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [allowEscapeClose, isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (

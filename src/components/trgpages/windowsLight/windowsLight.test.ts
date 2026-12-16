@@ -121,6 +121,7 @@ test('POPUP-SETTINGS-HYBRID Phase 03 (POP-03, ERR-POP-05): windowsLight popup co
     mainDialogDelayMs: 0,
     confirmActionFeedback: true,
     floatingNoticeEnabled: true,
+    bottomBarEnabled: true,
     showReopenButton: true,
   });
 
@@ -138,6 +139,10 @@ test('POPUP-SETTINGS-HYBRID Phase 03 (POP-03, ERR-POP-05): windowsLight popup co
       ...WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice,
       enabled: false,
     },
+    bottomBarNotice: {
+      ...WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice,
+      enabled: false,
+    },
     emptyState: {
       ...WINDOWS_LIGHT_PAGE_CONFIG.emptyState,
       showReopenButton: false,
@@ -149,6 +154,7 @@ test('POPUP-SETTINGS-HYBRID Phase 03 (POP-03, ERR-POP-05): windowsLight popup co
     mainDialogDelayMs: 1850,
     confirmActionFeedback: false,
     floatingNoticeEnabled: false,
+    bottomBarEnabled: false,
     showReopenButton: false,
   });
 
@@ -220,6 +226,14 @@ test('POPUP-SETTINGS-HYBRID Phase 03 (POP-03, ERR-POP-05): windowsLight popup co
   assert.equal(popupSrc.includes('if (allowEscapeClose)'), true);
   assert.equal(popupSrc.includes("event.key === 'Escape'"), true);
   assert.equal(noticeSrc.includes('{showCloseIcon && ('), true);
+  // SYNC-08: bottomBarNotice.enabled and Escape support on TopBannerTrgPopup + FloatingCardNoticeModel
+  assert.equal(pageSrc.includes('isOpen={popupDefaults.bottomBarEnabled}'), true);
+  assert.equal(
+    pageSrc.includes('allowEscapeClose={dismissPolicy.allowEscapeClose && !isMainDialogOpen}'),
+    true
+  );
+  assert.equal(noticeSrc.includes('allowEscapeClose = false'), true);
+  assert.equal(noticeSrc.includes("event.key === 'Escape'"), true);
 });
 
 test('WINDOWS-LIGHT-BG-AUDIO: resolves local globalAsset win.mp3 first, falls back to Cloudinary URL, and wires continuous full-volume playback with zero mute UI', () => {

@@ -217,6 +217,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "closeAriaLabel": "Close floating notice"
       },
       "bottomBarNotice": {
+        "enabled": true,
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "alertNoticeText": "Alert: Immediate Attention Required"
       },
@@ -445,6 +446,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
         "closeAriaLabel": "Close floating notice"
       },
       "bottomBarNotice": {
+        "enabled": true,
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "alertNoticeText": "Alert: Immediate Attention Required"
       },
@@ -568,6 +570,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "closeAriaLabel": "Close floating notice"
     },
     "bottomBarNotice": {
+      "enabled": true,
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
       "alertNoticeText": "Alert: Immediate Attention Required"
     },

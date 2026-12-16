@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Code2, List, Plus, X } from 'lucide-react';
-import type { AdminSchema, GlobalAppConfig } from '../types';
+import type { AdminChat, AdminSchema, GlobalAppConfig } from '../types';
 import { Button, Card, CardHeader, Input, Select, Textarea, Toggle } from './ui';
 
 interface ConfigSectionProps {
@@ -9,6 +9,7 @@ interface ConfigSectionProps {
   cardTitlePrefix: string;
   sectionLabels?: Record<string, string>;
   schema: AdminSchema | null;
+  chats?: AdminChat[];
   onUpdatePath: (pathParts: string[], value: unknown) => void;
   onInvalidJson: (message: string) => void;
   onJsonErrorChange?: (pathStr: string, hasError: boolean) => void;
@@ -149,6 +150,7 @@ interface SettingControlProps {
   pathParts: string[];
   value: unknown;
   schema: AdminSchema | null;
+  chats?: AdminChat[];
   onUpdatePath: (pathParts: string[], value: unknown) => void;
   onInvalidJson: (message: string) => void;
   onJsonErrorChange?: (pathStr: string, hasError: boolean) => void;
@@ -158,6 +160,7 @@ function SettingControl({
   pathParts,
   value,
   schema,
+  chats,
   onUpdatePath,
   onInvalidJson,
   onJsonErrorChange,
@@ -296,6 +299,35 @@ function SettingControl({
         {options.map((opt) => (
           <option key={opt} value={opt}>
             {opt}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+
+  if (pathStr === 'site.defaultChatId' && chats && chats.length > 0) {
+    const currentNum = typeof value === 'number' ? value : Number(value);
+    const hasMatch = Number.isSafeInteger(currentNum) && chats.some((c) => c.id === currentNum);
+    return (
+      <Select
+        compact
+        aria-label={formatConfigLabel(leafKey)}
+        value={Number.isFinite(currentNum) ? String(currentNum) : ''}
+        onChange={(e) => {
+          const nextId = Number(e.target.value);
+          if (Number.isSafeInteger(nextId) && nextId >= 1) {
+            onUpdatePath(pathParts, nextId);
+          }
+        }}
+      >
+        {!hasMatch && Number.isFinite(currentNum) && (
+          <option value={String(currentNum)}>
+            #{currentNum} (Not in live chats)
+          </option>
+        )}
+        {chats.map((chat) => (
+          <option key={chat.id} value={String(chat.id)}>
+            #{chat.id} — {chat.name}
           </option>
         ))}
       </Select>
@@ -585,6 +617,7 @@ export function ConfigSection({
   cardTitlePrefix,
   sectionLabels,
   schema,
+  chats,
   onUpdatePath,
   onInvalidJson,
   onJsonErrorChange,
@@ -644,6 +677,7 @@ export function ConfigSection({
                   pathParts={fullPath}
                   value={val}
                   schema={schema}
+                  chats={chats}
                   onUpdatePath={onUpdatePath}
                   onInvalidJson={onInvalidJson}
                   onJsonErrorChange={onJsonErrorChange}

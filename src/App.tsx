@@ -677,7 +677,7 @@ export default function App() {
             hasAutoRoutedRef.current = true;
             dispatch({
               type: 'SET_TRG_PAGE',
-              trgPageId: resolveTargetByTrigger('manual', appConfig.routing),
+              trgPageId: appConfig.routing.activeTrgPageId,
             });
             dispatch({ type: 'SET_VIEW', view: 'support' });
           }}

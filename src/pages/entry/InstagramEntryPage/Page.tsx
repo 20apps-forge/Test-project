@@ -71,7 +71,7 @@ export function resolveTimedEntryPopupSettings(
     | undefined,
   popupConfig: PopupConfig
 ): { enabled: boolean; autoShowOnEntry: boolean; autoShowDelayMs: number } {
-  const enabled = entryPopup?.enabled ?? popupConfig.enabled;
+  const enabled = popupConfig.enabled && (entryPopup?.enabled ?? true);
   const autoShowOnEntry =
     entryPopup?.autoShowOnEntry ?? popupConfig.autoShowOnEntry;
   const rawDelayMs = entryPopup?.autoShowDelayMs ?? popupConfig.autoShowDelayMs;
@@ -183,7 +183,7 @@ export function InstagramEntryPage({
       onAcceptTimedEntryPopup();
       return;
     }
-    onOpenEntryPopup?.('instagram-support');
+    onOpenEntryPopup?.('manual');
   }, [
     onAcceptTimedEntryPopup,
     onOpenEntryPopup,

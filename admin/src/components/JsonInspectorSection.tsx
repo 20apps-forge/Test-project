@@ -13,11 +13,30 @@ interface JsonInspectorSectionProps {
   onError: (msg: string) => void;
 }
 
-function stripSchemaVersion(obj: unknown): Record<string, unknown> {
+const DEPRECATED_LEGACY_POPUP_KEYS = ['autoShowOnEntry', 'autoShowDelayMs'] as const;
+
+export function findDeprecatedLegacyPopupKeys(obj: unknown): string[] {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+  const popup = (obj as Record<string, unknown>).popup;
+  if (!popup || typeof popup !== 'object' || Array.isArray(popup)) return [];
+  const popupObj = popup as Record<string, unknown>;
+  return DEPRECATED_LEGACY_POPUP_KEYS.filter((key) =>
+    Object.prototype.hasOwnProperty.call(popupObj, key)
+  ).map((key) => `popup.${key}`);
+}
+
+export function stripDisplayOnlyKeys(obj: unknown): Record<string, unknown> {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
     return {};
   }
   const { schemaVersion: _v, ...rest } = obj as Record<string, unknown>;
+  if (rest.popup && typeof rest.popup === 'object' && !Array.isArray(rest.popup)) {
+    const popupCopy = { ...(rest.popup as Record<string, unknown>) };
+    for (const key of DEPRECATED_LEGACY_POPUP_KEYS) {
+      delete popupCopy[key];
+    }
+    rest.popup = popupCopy;
+  }
   return rest;
 }
 
@@ -32,7 +51,7 @@ export function JsonInspectorSection({
   onError,
 }: JsonInspectorSectionProps) {
   const baselineText = useMemo(
-    () => (draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}'),
+    () => (draftConfig ? JSON.stringify(stripDisplayOnlyKeys(draftConfig), null, 2) : '{}'),
     [draftConfig]
   );
   const [localRawText, setLocalRawText] = useState(baselineText);
@@ -55,24 +74,27 @@ export function JsonInspectorSection({
           ok: false as const,
           error: 'Config JSON must be an object.',
           patch: null,
+          deprecatedKeys: [] as string[],
         };
       }
       return {
         ok: true as const,
         error: null,
-        patch: stripSchemaVersion(parsed),
+        patch: stripDisplayOnlyKeys(parsed),
+        deprecatedKeys: findDeprecatedLegacyPopupKeys(parsed),
       };
     } catch (err) {
       return {
         ok: false as const,
         error: `Invalid JSON syntax: ${err instanceof Error ? err.message : 'Syntax error'}`,
         patch: null,
+        deprecatedKeys: [] as string[],
       };
     }
   }, [rawText]);
 
   const compareBaselineObj = useMemo(
-    () => stripSchemaVersion(syncedConfig ?? draftConfig),
+    () => stripDisplayOnlyKeys(syncedConfig ?? draftConfig),
     [syncedConfig, draftConfig]
   );
 
@@ -182,6 +204,20 @@ export function JsonInspectorSection({
           className="border border-[var(--ui-danger)]/40 bg-[var(--ui-danger-soft)] px-2.5 py-1.5 text-xs text-[var(--ui-danger)]"
         >
           {parseResult.error}
+        </div>
+      )}
+
+      {parseResult.ok && parseResult.deprecatedKeys.length > 0 && (
+        <div
+          role="note"
+          data-deprecated-keys-warning="true"
+          className="border border-[var(--ui-warn)]/40 bg-[var(--ui-warn-soft)] px-2.5 py-1.5 text-xs text-[var(--ui-warn)]"
+        >
+          Deprecated legacy key(s) detected:{' '}
+          <code className="font-mono">{parseResult.deprecatedKeys.join(', ')}</code>. Entry popup
+          timing is configured per-page under{' '}
+          <code className="font-mono">pages.&lt;entryPageId&gt;.entryPopup</code>; deprecated keys
+          are omitted when saving.
         </div>
       )}
 

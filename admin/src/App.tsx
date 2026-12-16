@@ -928,6 +928,7 @@ export default function App() {
                   profiles: 'USA Girls Profile Generator',
                 }}
                 schema={schema}
+                chats={chats}
                 onUpdatePath={handleUpdatePath}
                 onInvalidJson={(msg) => setAlert({ type: 'error', message: msg })}
                 onJsonErrorChange={handleJsonErrorChange}
@@ -954,6 +955,14 @@ export default function App() {
                 tasks={tasks}
                 selectedChatId={selectedChatId}
                 syncNonce={syncNonce}
+                randomizeOnReload={Boolean(draftConfig?.profiles?.randomizeOnReload)}
+                profileDefaultMode={
+                  draftConfig?.profiles?.defaultMode === 'default' ||
+                  draftConfig?.profiles?.defaultMode === 'builtin'
+                    ? draftConfig.profiles.defaultMode
+                    : 'auto'
+                }
+                onOpenProfileDefaults={() => setActiveSection('messaging')}
                 onSelectChatId={setSelectedChatId}
                 onDirtyChange={setLiveDataDirty}
                 onValidationError={(msg) => setAlert({ type: 'error', message: msg })}
@@ -1095,6 +1104,8 @@ export default function App() {
             apiBaseUrl={apiBaseUrl}
             viewport={previewViewport}
             previewNonce={previewNonce}
+            activeSection={activeSection}
+            schema={schema}
             onChangeViewport={setPreviewViewport}
             onReload={() => setPreviewNonce(Date.now())}
           />

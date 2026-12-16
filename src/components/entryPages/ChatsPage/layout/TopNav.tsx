@@ -113,7 +113,7 @@ export function TopNav({
           badgeCount={notificationsCount}
           aria-label={
             notificationsCount > 0
-              ? `Notifications, ${notificationsCount} unread`
+              ? `${config.notificationsLabel}, ${notificationsCount} unread`
               : config.notificationsLabel
           }
           onClick={onNotificationsClick}

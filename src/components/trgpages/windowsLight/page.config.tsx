@@ -40,6 +40,7 @@ export interface WindowsLightFloatingCardConfig {
 }
 
 export interface WindowsLightBottomBarConfig {
+  enabled: boolean;
   noticeText: string;
   alertNoticeText: string;
 }
@@ -103,6 +104,7 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
     closeAriaLabel: 'Close floating notice',
   },
   bottomBarNotice: {
+    enabled: true,
     noticeText:
       'Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
     alertNoticeText: 'Alert: Immediate Attention Required',
@@ -116,23 +118,6 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function mergeTextSection<T extends { [K in keyof T]: string }>(
-  base: T,
-  override: unknown
-): T {
-  const merged = { ...base };
-  if (!isPlainObject(override)) {
-    return merged;
-  }
-  for (const key of Object.keys(base) as Array<keyof T>) {
-    const raw = override[key as string];
-    if (typeof raw === 'string' && raw.trim().length > 0) {
-      merged[key] = raw.trim() as T[keyof T];
-    }
-  }
-  return merged;
 }
 
 function mergeMixedSection<T extends object>(
@@ -199,7 +184,7 @@ export function resolveWindowsLightPageConfig(
     safe.floatingCardNotice,
     override.floatingCardNotice
   );
-  safe.bottomBarNotice = mergeTextSection(
+  safe.bottomBarNotice = mergeMixedSection(
     safe.bottomBarNotice,
     override.bottomBarNotice
   );

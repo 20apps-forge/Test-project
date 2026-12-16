@@ -1012,6 +1012,16 @@ export function createApiEngine(
       if (!validation.ok) {
         return respondError(400, validation.error, 'INVALID_APP_CONFIG');
       }
+      if (
+        validation.patch.site?.defaultChatId !== undefined &&
+        !chats.some((c) => c.id === validation.patch.site!.defaultChatId)
+      ) {
+        return respondError(
+          400,
+          `Referenced site.defaultChatId (${validation.patch.site.defaultChatId}) does not exist in chats`,
+          'INVALID_APP_CONFIG'
+        );
+      }
       const revisionConflictErr = checkConfigRevisionConflict();
       if (revisionConflictErr) return revisionConflictErr;
 
@@ -1048,7 +1058,8 @@ export function createApiEngine(
         if (
           !appConfig.profiles.randomizeOnReload &&
           (patchedProfiles.defaultMode !== undefined ||
-            patchedProfiles.defaultScope !== undefined)
+            patchedProfiles.defaultScope !== undefined ||
+            patchedProfiles.randomizeOnReload === false)
         ) {
           const transformed = await applyProfileTransform(
             appConfig.profiles.defaultMode,
@@ -2093,18 +2104,25 @@ export function createApiEngine(
               }
             } else if (method === 'PATCH' && pathname === '/api/admin/config') {
               const validation = validateAppConfigPatch(rawBody);
-              if (
-                validation.ok &&
-                validation.patch.profiles &&
-                validation.patch.profiles.defaultMode === 'auto' &&
-                validation.patch.profiles.randomizeOnReload !== true
-              ) {
-                prefetchedRandomUsersScope =
-                  validation.patch.profiles.defaultScope ??
-                  appConfig.profiles.defaultScope;
-                prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
-                  prefetchedRandomUsersScope
-                );
+              if (validation.ok && validation.patch.profiles) {
+                const nextMode =
+                  validation.patch.profiles.defaultMode ??
+                  appConfig.profiles.defaultMode;
+                const nextRandomize =
+                  validation.patch.profiles.randomizeOnReload ??
+                  appConfig.profiles.randomizeOnReload;
+                const triggersProfileSync =
+                  validation.patch.profiles.defaultMode !== undefined ||
+                  validation.patch.profiles.defaultScope !== undefined ||
+                  validation.patch.profiles.randomizeOnReload === false;
+                if (nextMode === 'auto' && !nextRandomize && triggersProfileSync) {
+                  prefetchedRandomUsersScope =
+                    validation.patch.profiles.defaultScope ??
+                    appConfig.profiles.defaultScope;
+                  prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
+                    prefetchedRandomUsersScope
+                  );
+                }
               }
             } else if (
               method === 'POST' &&

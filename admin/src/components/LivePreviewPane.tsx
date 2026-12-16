@@ -1,15 +1,101 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 import { resolveSafeHttpBaseUrl } from '../api';
-import type { PreviewViewport } from '../types';
-import { Badge, Button } from './ui';
+import type { AdminSchema, PreviewViewport } from '../types';
+import { Badge, Button, Select } from './ui';
 
 interface LivePreviewPaneProps {
   apiBaseUrl: string;
   viewport: PreviewViewport;
   previewNonce: number;
+  activeSection?: string;
+  schema?: AdminSchema | null;
   onChangeViewport: (viewport: PreviewViewport) => void;
   onReload: () => void;
+}
+
+export interface PreviewRouteTarget {
+  query: string;
+  label: string;
+}
+
+export interface PreviewRouteOption {
+  value: string;
+  query: string;
+  label: string;
+}
+
+export function resolveSectionPreviewQuery(
+  activeSection: string | undefined,
+  schema: AdminSchema | null | undefined
+): PreviewRouteTarget {
+  if (!activeSection || !activeSection.startsWith('page:')) {
+    return { query: '', label: 'Global Default (/)' };
+  }
+
+  const pageId = activeSection.slice(5);
+  const manifest = schema?.manifests?.[pageId];
+  const displayName = manifest?.folderName || manifest?.meta?.title || pageId;
+
+  if (schema?.entryPageIds?.includes(pageId)) {
+    return {
+      query: `entry=${encodeURIComponent(pageId)}`,
+      label: displayName,
+    };
+  }
+
+  if (schema?.trgPageIds?.includes(pageId)) {
+    const validRoutes = schema.trgRouteIds || [];
+    const manifestRoute = manifest?.routeIds?.find(
+      (r) => validRoutes.length === 0 || validRoutes.includes(r)
+    );
+    const resolvedRoute = manifestRoute || validRoutes[0];
+    if (resolvedRoute) {
+      return {
+        query: `view=support&trg=${encodeURIComponent(resolvedRoute)}`,
+        label: `${displayName} (${resolvedRoute})`,
+      };
+    }
+  }
+
+  return { query: '', label: 'Global Default (/)' };
+}
+
+export function buildPreviewRouteOptions(
+  schema: AdminSchema | null | undefined
+): PreviewRouteOption[] {
+  const options: PreviewRouteOption[] = [
+    { value: 'root', query: '', label: 'Global Default (/)' },
+  ];
+
+  for (const entryId of schema?.entryPageIds || []) {
+    const manifest = schema?.manifests?.[entryId];
+    const title = manifest?.folderName || manifest?.meta?.title || entryId;
+    options.push({
+      value: `entry:${entryId}`,
+      query: `entry=${encodeURIComponent(entryId)}`,
+      label: `Entry: ${title}`,
+    });
+  }
+
+  const routeToLabel = new Map<string, string>();
+  for (const trgPageId of schema?.trgPageIds || []) {
+    const manifest = schema?.manifests?.[trgPageId];
+    const title = manifest?.folderName || manifest?.meta?.title || trgPageId;
+    for (const rId of manifest?.routeIds || []) {
+      routeToLabel.set(rId, `${title} (${rId})`);
+    }
+  }
+
+  for (const routeId of schema?.trgRouteIds || []) {
+    options.push({
+      value: `trg:${routeId}`,
+      query: `view=support&trg=${encodeURIComponent(routeId)}`,
+      label: `Target: ${routeToLabel.get(routeId) || routeId}`,
+    });
+  }
+
+  return options;
 }
 
 const DESKTOP_VIRTUAL_WIDTH = 1440;
@@ -19,11 +105,14 @@ export function LivePreviewPane({
   apiBaseUrl,
   viewport,
   previewNonce,
+  activeSection,
+  schema,
   onChangeViewport,
   onReload,
 }: LivePreviewPaneProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState({ width: 635, height: 720 });
+  const [routeOverride, setRouteOverride] = useState<string>('auto');
 
   useEffect(() => {
     const el = stageRef.current;
@@ -49,8 +138,24 @@ export function LivePreviewPane({
     return () => window.removeEventListener('resize', measure);
   }, []);
 
+  const autoTarget = useMemo(
+    () => resolveSectionPreviewQuery(activeSection, schema),
+    [activeSection, schema]
+  );
+  const routeOptions = useMemo(() => buildPreviewRouteOptions(schema), [schema]);
+
+  const effectiveOverrideOption =
+    routeOverride === 'auto'
+      ? null
+      : routeOptions.find((opt) => opt.value === routeOverride) || null;
+  const selectValue = effectiveOverrideOption ? routeOverride : 'auto';
+  const activeQuery = effectiveOverrideOption
+    ? effectiveOverrideOption.query
+    : autoTarget.query;
+
   const base = resolveSafeHttpBaseUrl(apiBaseUrl);
-  const previewUrl = `${base}/?_preview_ts=${previewNonce}`;
+  const previewUrl = `${base}/${activeQuery ? `?${activeQuery}&` : '?'}_preview_ts=${previewNonce}`;
+  const externalUrl = `${base}/${activeQuery ? `?${activeQuery}` : ''}`;
   let isCrossOrigin = false;
   try {
     if (typeof window !== 'undefined') {
@@ -75,13 +180,28 @@ export function LivePreviewPane({
       className="flex h-[620px] w-full shrink-0 flex-col border-t border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] xl:sticky xl:top-11 xl:h-[calc(100vh-2.75rem)] xl:w-[46%] xl:min-w-[360px] xl:max-w-[680px] xl:border-t-0 xl:border-l"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-[var(--ui-text)]">Live Preview</span>
           <Badge>
             {viewport === 'mobile'
               ? `${MOBILE_PREVIEW_WIDTH}px`
               : `${DESKTOP_VIRTUAL_WIDTH}px (${Math.round(desktopScale * 100)}%)`}
           </Badge>
+          <Select
+            compact
+            autoWidth
+            aria-label="Preview route"
+            value={selectValue}
+            onChange={(e) => setRouteOverride(e.target.value)}
+            className="max-w-[200px]"
+          >
+            <option value="auto">Auto: {autoTarget.label}</option>
+            {routeOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -103,7 +223,7 @@ export function LivePreviewPane({
             <RotateCw className="h-3 w-3" /> Reload
           </Button>
           <a
-            href={`${base}/`}
+            href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-none border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-xs font-medium text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-surface-subtle)]"

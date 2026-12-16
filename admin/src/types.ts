@@ -16,6 +16,7 @@ export interface PageManifestSummary {
   pageId: string;
   folderName?: string;
   group?: string;
+  routeIds?: string[];
   meta?: PageManifestMeta;
 }
 

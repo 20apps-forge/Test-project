@@ -483,5 +483,57 @@ test('AUTO-TRG-ROUTING-ENTRY-POPUP-FIX: Auto Target Routing runs independently a
   );
 });
 
+test('USER-PORTAL-ADMIN-SYNC Phase 01 (SYNC-01, SYNC-02, SYNC-03): global popup.enabled master gate, TopNav notificationsLabel interpolation, and activeTrgPageId Accept routing', () => {
+  // SYNC-01: global popup.enabled = false must disable timed entry popups even when per-page entryPopup.enabled is true
+  const disabledGlobalPopup = { ...GLOBAL_APP_CONFIG.popup, enabled: false };
+  const enabledGlobalPopup = { ...GLOBAL_APP_CONFIG.popup, enabled: true };
+
+  assert.equal(
+    resolveChatsTimedPopup({ enabled: true, autoShowOnEntry: true, autoShowDelayMs: 500 }, disabledGlobalPopup).enabled,
+    false
+  );
+  assert.equal(
+    resolveInstagramTimedPopup({ enabled: true, autoShowOnEntry: true, autoShowDelayMs: 500 }, disabledGlobalPopup).enabled,
+    false
+  );
+  assert.equal(
+    resolveChatsTimedPopup(undefined, disabledGlobalPopup).enabled,
+    false
+  );
+  // When global popup.enabled is true, per-page enabled still toggles independently
+  assert.equal(
+    resolveChatsTimedPopup({ enabled: false }, enabledGlobalPopup).enabled,
+    false
+  );
+  assert.equal(
+    resolveInstagramTimedPopup({ enabled: true }, enabledGlobalPopup).enabled,
+    true
+  );
+
+  // SYNC-02: ChatsPage TopNav interpolates config.notificationsLabel when unread > 0
+  const topNavSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/entryPages/ChatsPage/layout/TopNav.tsx'),
+    'utf8'
+  );
+  assert.equal(
+    topNavSrc.includes('`${config.notificationsLabel}, ${notificationsCount} unread`'),
+    true,
+    'TopNav.tsx must interpolate config.notificationsLabel when notificationsCount > 0'
+  );
+
+  // SYNC-03: App.tsx timed Entry Popup Accept routes directly to appConfig.routing.activeTrgPageId
+  const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  assert.equal(
+    appSource.includes('trgPageId: appConfig.routing.activeTrgPageId,'),
+    true,
+    'App.tsx onAcceptTimedEntryPopup must route to appConfig.routing.activeTrgPageId'
+  );
+  assert.equal(
+    appSource.includes("resolveTargetByTrigger('manual', appConfig.routing)"),
+    false,
+    'App.tsx onAcceptTimedEntryPopup must not bypass activeTrgPageId via manual trigger'
+  );
+});
+
 
 

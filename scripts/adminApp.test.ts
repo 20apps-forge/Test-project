@@ -111,7 +111,11 @@ test('ADMIN-V2-REACT-CLOUDFLARE-UPDATE: standalone admin/ React + Vite + Tailwin
   assert.ok(liveDataTsx.includes('taskBusy'));
   assert.ok(liveDataTsx.includes('chatsSyncKey'));
   assert.ok(overviewTsx.includes('Offline / Unknown'));
-  assert.ok(jsonInspectorTsx.includes("draftConfig ? JSON.stringify(draftConfig, null, 2) : '{}'"));
+  assert.ok(
+    jsonInspectorTsx.includes(
+      "draftConfig ? JSON.stringify(stripDisplayOnlyKeys(draftConfig), null, 2) : '{}'"
+    )
+  );
 });
 
 test('PRODUCTION-HARDENING-026 Phase 03 (AUDIT26-05..09): site.appName sync, admin lockfile, cross-origin preview, structured page forms, and delete/refresh guards', () => {
@@ -883,4 +887,140 @@ test('ADMIN-PANEL-HARDENING Phase 03 (ADMIN-UI-01..05, ADMIN-BE-02 UI sync): cro
   assert.ok(bundleText.includes('beforeunload'));
   assert.ok(bundleText.includes('Discard Edits'));
 });
+
+test('USER-PORTAL-ADMIN-SYNC Phase 02 (SYNC-04, SYNC-06, SYNC-07, SYNC-09): randomizeOnReload warning, page-aware LivePreviewPane, legacy-free JsonInspector, live chat Select, and rebuilt bundle', async () => {
+  const { resolveSectionPreviewQuery, buildPreviewRouteOptions } = await import(
+    '../admin/src/components/LivePreviewPane'
+  );
+  const { stripDisplayOnlyKeys, findDeprecatedLegacyPopupKeys } = await import(
+    '../admin/src/components/JsonInspectorSection'
+  );
+
+  // SYNC-06 & ERR-SYNC-08: page-aware preview routing & safe fallback
+  const sampleSchema = {
+    manifests: {
+      'facebook-messenger': {
+        pageId: 'facebook-messenger',
+        folderName: 'ChatsPage',
+        group: 'entry',
+        routeIds: ['facebook-messenger'],
+      },
+      'instagram-direct': {
+        pageId: 'instagram-direct',
+        folderName: 'InstagramEntryPage',
+        group: 'entry',
+        routeIds: ['instagram-direct'],
+      },
+      'support-center': {
+        pageId: 'support-center',
+        folderName: 'SupportPage',
+        group: 'trg',
+        routeIds: ['support-help', 'support-privacy', 'support-account'],
+      },
+      'windows-light-page': {
+        pageId: 'windows-light-page',
+        folderName: 'windowsLight',
+        group: 'trg',
+        routeIds: ['windows-light'],
+      },
+    },
+    entryPageIds: ['facebook-messenger', 'instagram-direct'],
+    trgPageIds: ['support-center', 'windows-light-page'],
+    trgRouteIds: ['support-help', 'support-privacy', 'support-account', 'windows-light'],
+    defaultGlobalConfig: {},
+    defaultPagesConfig: {},
+  };
+
+  assert.deepEqual(resolveSectionPreviewQuery('global', sampleSchema), {
+    query: '',
+    label: 'Global Default (/)',
+  });
+  assert.deepEqual(resolveSectionPreviewQuery('page:instagram-direct', sampleSchema), {
+    query: 'entry=instagram-direct',
+    label: 'InstagramEntryPage',
+  });
+  assert.deepEqual(resolveSectionPreviewQuery('page:support-center', sampleSchema), {
+    query: 'view=support&trg=support-help',
+    label: 'SupportPage (support-help)',
+  });
+  assert.deepEqual(resolveSectionPreviewQuery('page:windows-light-page', sampleSchema), {
+    query: 'view=support&trg=windows-light',
+    label: 'windowsLight (windows-light)',
+  });
+  assert.deepEqual(resolveSectionPreviewQuery('page:deleted-page', sampleSchema), {
+    query: '',
+    label: 'Global Default (/)',
+  });
+
+  const routeOpts = buildPreviewRouteOptions(sampleSchema);
+  assert.equal(routeOpts[0]?.value, 'root');
+  assert.ok(routeOpts.some((o) => o.value === 'entry:instagram-direct'));
+  assert.ok(routeOpts.some((o) => o.value === 'trg:windows-light'));
+  assert.ok(routeOpts.some((o) => o.value === 'trg:support-help'));
+
+  // SYNC-07 & ERR-SYNC-07: deprecated legacy popup keys stripped & detected
+  const rawWithLegacy = {
+    schemaVersion: 1,
+    popup: {
+      enabled: true,
+      autoShowOnEntry: true,
+      autoShowDelayMs: 2500,
+      continueLabel: 'Continue',
+    },
+  };
+  assert.deepEqual(findDeprecatedLegacyPopupKeys(rawWithLegacy), [
+    'popup.autoShowOnEntry',
+    'popup.autoShowDelayMs',
+  ]);
+  const cleaned = stripDisplayOnlyKeys(rawWithLegacy);
+  assert.equal('schemaVersion' in cleaned, false);
+  const cleanedPopup = cleaned.popup as Record<string, unknown>;
+  assert.equal('autoShowOnEntry' in cleanedPopup, false);
+  assert.equal('autoShowDelayMs' in cleanedPopup, false);
+  assert.equal(cleanedPopup.enabled, true);
+  assert.equal(cleanedPopup.continueLabel, 'Continue');
+  assert.deepEqual(findDeprecatedLegacyPopupKeys(cleaned), []);
+
+  // Source & rebuilt bundle assertions for SYNC-04, SYNC-06, SYNC-07, SYNC-09
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  const previewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
+    'utf8'
+  );
+  const jsonInspectorTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'JsonInspectorSection.tsx'),
+    'utf8'
+  );
+
+  assert.ok(appTsx.includes('chats={chats}'));
+  assert.ok(appTsx.includes('randomizeOnReload={Boolean(draftConfig?.profiles?.randomizeOnReload)}'));
+  assert.ok(appTsx.includes("onOpenProfileDefaults={() => setActiveSection('messaging')}"));
+  assert.ok(appTsx.includes('activeSection={activeSection}'));
+  assert.ok(liveDataTsx.includes('data-randomize-warning="true"'));
+  assert.ok(liveDataTsx.includes('Open Profile Defaults'));
+  assert.ok(configSectionTsx.includes("pathStr === 'site.defaultChatId' && chats && chats.length > 0"));
+  assert.ok(configSectionTsx.includes('(Not in live chats)'));
+  assert.ok(previewTsx.includes('aria-label="Preview route"'));
+  assert.ok(jsonInspectorTsx.includes('data-deprecated-keys-warning="true"'));
+
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('Open Profile Defaults'));
+  assert.ok(bundleText.includes('Preview route'));
+  assert.ok(bundleText.includes('Deprecated legacy key(s) detected:'));
+  assert.ok(bundleText.includes('Not in live chats'));
+});
+
 

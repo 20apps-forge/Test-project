@@ -56,6 +56,9 @@ interface LiveDataSectionProps {
   onDeleteTask: (taskId: number) => Promise<void>;
   onValidationError?: (message: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  randomizeOnReload?: boolean;
+  profileDefaultMode?: 'default' | 'auto' | 'builtin';
+  onOpenProfileDefaults?: () => void;
 }
 
 export function LiveDataSection({
@@ -75,6 +78,9 @@ export function LiveDataSection({
   onDeleteTask,
   onValidationError,
   onDirtyChange,
+  randomizeOnReload = false,
+  profileDefaultMode = 'auto',
+  onOpenProfileDefaults,
 }: LiveDataSectionProps) {
   const [tab, setTab] = useState<LiveDataTab>('chats');
   const [profileMode, setProfileMode] = useState<'default' | 'auto' | 'builtin'>(
@@ -334,6 +340,31 @@ export function LiveDataSection({
 
       {tab === 'chats' && (
         <div className="flex flex-col gap-3">
+          {randomizeOnReload && profileDefaultMode !== 'default' && (
+            <div
+              role="note"
+              data-randomize-warning="true"
+              className="flex flex-wrap items-center justify-between gap-2 border border-[var(--ui-warn)]/40 bg-[var(--ui-warn-soft)] px-3 py-2 text-xs text-[var(--ui-warn)]"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <Badge tone="warn">randomizeOnReload</Badge>
+                <span>
+                  Reload randomization is active (<code className="font-mono">{profileDefaultMode}</code>). Custom chat names and seeded profiles are overwritten client-side on User Portal reload.
+                </span>
+              </div>
+              {onOpenProfileDefaults && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={onOpenProfileDefaults}
+                >
+                  Open Profile Defaults
+                </Button>
+              )}
+            </div>
+          )}
+
           <Card className="p-2.5">
             <form
               onSubmit={handleProfilesSubmit}

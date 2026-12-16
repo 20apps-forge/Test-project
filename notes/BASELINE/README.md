@@ -29,9 +29,10 @@ Stores immutable reference snapshots of verified project baselines:
 - `56_POST_CLOUDFLARE_D1_HEALTH_AND_MEMORY_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T11:37:00-08:00`, `130/130` tests PASS; superseded by `57_*`).
 - `57_POST_ADMIN_SIDEBAR_DROPDOWN_PRE_CONFIG_REORG_BASELINE_FREEZE.md`: Prior continuation & pre-`CONFIG-SEPARATION-UX-UPDATE` baseline (`2026-12-15T12:25:00-08:00`, `131/131` tests PASS; superseded by `58_*`).
 - `58_POST_CONFIG_SEPARATION_UX_BASELINE_FREEZE.md`: Prior continuation baseline (`2026-12-15T13:10:00-08:00`, `134/134` tests PASS; superseded by `59_*`).
-- `59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-15`) — 100% live-verified freeze post-`POPUP-SETTINGS-HYBRID-UPDATE` (`4/4` phases complete, `658` pre-freeze files, `138/138` tests PASS across `16` files, `0` TS lint errors, `cf:build:all` PASS).
+- `59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md` – `63_USER_PORTAL_ADMIN_CONFIG_SYNC_BASELINE_FREEZE.md`: Prior verified continuation & pre-update historical freezes (`POPUP-SETTINGS-HYBRID-UPDATE`, `MANAGE-AND-PLATFORM-HARDENING-UPDATE`, `ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE`, and `USER-PORTAL-AND-ADMIN-CONFIG-SYNC-UPDATE`; see `MANIFEST.md` for full chronological inventory; all superseded by `64_*`).
+- `64_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`: **Active Authoritative Continuation Baseline** (`2026-12-16`) — 100% live-verified full-project freeze (`718` clean workspace files, `37` core SHA-256 anchors, `157/157` tests PASS across `16` suites, `0` TS errors, `106/106` Schema/Admin/Public config leaf parity with `0` drift, `cf:build:all` clean, `0` pending tracks/phases).
 
 ## When To Use This Folder
-- Read `59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md` **first** before starting any future updates, audits, or bugfixes.
+- Read `64_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md` **first** before starting any future updates, audits, or bugfixes.
 - Reference `00_BASELINE_FREEZE.md` only when checking historical HTML-import visual parity (`1440x900` Messenger view).
 - Do **not** overwrite existing freeze snapshots when adding new features; log new changes in the active track's `003-PHASE-COMPLETION-LOG.md` and create a new numbered baseline freeze when locking a new milestone.

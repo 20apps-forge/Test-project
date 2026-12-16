@@ -29,6 +29,7 @@ export interface WindowsLightPopupDefaults {
   mainDialogDelayMs: number;
   confirmActionFeedback: boolean;
   floatingNoticeEnabled: boolean;
+  bottomBarEnabled: boolean;
   showReopenButton: boolean;
 }
 
@@ -56,6 +57,10 @@ export function resolveWindowsLightPopupDefaults(
     typeof pageConfig.floatingCardNotice?.enabled === 'boolean'
       ? pageConfig.floatingCardNotice.enabled
       : WINDOWS_LIGHT_PAGE_CONFIG.floatingCardNotice.enabled;
+  const bottomBarEnabled =
+    typeof pageConfig.bottomBarNotice?.enabled === 'boolean'
+      ? pageConfig.bottomBarNotice.enabled
+      : WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice.enabled;
   const showReopenButton =
     typeof pageConfig.emptyState?.showReopenButton === 'boolean'
       ? pageConfig.emptyState.showReopenButton
@@ -67,6 +72,7 @@ export function resolveWindowsLightPopupDefaults(
     mainDialogDelayMs,
     confirmActionFeedback,
     floatingNoticeEnabled,
+    bottomBarEnabled,
     showReopenButton,
   };
 }
@@ -359,6 +365,7 @@ export function WindowsLightPage({
               isOpen={isTopBannerOpen}
               tuckedBehindMain={isMainDialogOpen}
               showCloseIcon={dismissPolicy.showCloseIcon}
+              allowEscapeClose={dismissPolicy.allowEscapeClose && !isMainDialogOpen}
               config={pageConfig.topBannerPopup}
               onClose={() => setIsTopBannerOpen(false)}
             />
@@ -408,6 +415,11 @@ export function WindowsLightPage({
         <FloatingCardNoticeModel
           isOpen={isFloatingNoticeOpen}
           showCloseIcon={dismissPolicy.showCloseIcon}
+          allowEscapeClose={
+            dismissPolicy.allowEscapeClose &&
+            !isMainDialogOpen &&
+            !isTopBannerOpen
+          }
           config={pageConfig.floatingCardNotice}
           onClose={() => setIsFloatingNoticeOpen(false)}
         />
@@ -415,7 +427,7 @@ export function WindowsLightPage({
 
       {/* NoticeModel #2: Fixed Bottom Status Bar (read-only status text, zero navigation buttons) */}
       <BottomBarNoticeModel
-        isOpen={true}
+        isOpen={popupDefaults.bottomBarEnabled}
         config={pageConfig.bottomBarNotice}
       />
     </main>

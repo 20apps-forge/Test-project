@@ -14,6 +14,8 @@ import {
   getEntryPageMeta,
   resolveEntryComponent,
   resolveEntryPageId,
+  shouldScheduleAutoTargetRouting,
+  shouldSuppressEntryAutoPopup,
 } from './entryRouting';
 import { buildEntryPopupConfig } from './entryPopup';
 import {
@@ -336,4 +338,147 @@ test('POPUP-SETTINGS-HYBRID Phase 02 (POP-01, POP-02, ERR-POP-03..04): EntryPopu
   assert.equal(igPopupSrc.includes("event.key === 'Escape'"), true);
   assert.equal(igPopupSrc.includes('{config.ignoreLabel}'), true);
 });
+
+test('GLOBAL-POPUP-DISMISS-LOCK: EntryPopup and Entry Pages honor lockPopup, showIgnoreButton, and allowEscapeClose', () => {
+  const lockedConfig = buildEntryPopupConfig({
+    entryPageId: 'facebook-messenger',
+    sourceTrigger: 'manual',
+    popupConfig: {
+      ...GLOBAL_APP_CONFIG.popup,
+      lockPopup: true,
+      closeOnBackdropClick: true,
+      showCloseIcon: true,
+      showIgnoreButton: true,
+      allowEscapeClose: true,
+    },
+  });
+  assert.equal(lockedConfig.lockPopup, true);
+  assert.equal(lockedConfig.closeOnBackdropClick, false);
+  assert.equal(lockedConfig.showCloseIcon, false);
+  assert.equal(lockedConfig.showIgnoreButton, false);
+  assert.equal(lockedConfig.allowEscapeClose, false);
+
+  const granularConfig = buildEntryPopupConfig({
+    entryPageId: 'instagram-direct',
+    sourceTrigger: 'instagram-support',
+    popupConfig: {
+      ...GLOBAL_APP_CONFIG.popup,
+      lockPopup: false,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    },
+  });
+  assert.equal(granularConfig.lockPopup, false);
+  assert.equal(granularConfig.showIgnoreButton, false);
+  assert.equal(granularConfig.allowEscapeClose, false);
+
+  for (const relPath of [
+    'src/runner/entryPopup.tsx',
+    'src/components/entryPages/ChatsPage/entryPopup.tsx',
+    'src/components/entryPages/InstagramEntryPage/entryPopup.tsx',
+  ]) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    assert.equal(src.includes('showIgnoreButton'), true, `${relPath} must wire showIgnoreButton`);
+    assert.equal(src.includes('allowEscapeClose'), true, `${relPath} must wire allowEscapeClose`);
+  }
+
+  for (const relPath of [
+    'src/pages/entry/ChatsPage/Page.tsx',
+    'src/pages/entry/InstagramEntryPage/Page.tsx',
+  ]) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    assert.equal(src.includes('resolvePopupDismissPolicy(popupConfig)'), true);
+    assert.equal(src.includes('showIgnoreButton={dismissPolicy.showIgnoreButton}'), true);
+    assert.equal(src.includes('allowEscapeClose={dismissPolicy.allowEscapeClose}'), true);
+  }
+});
+
+test('AUTO-TRG-ROUTING-ENTRY-POPUP-FIX: Auto Target Routing runs independently and never hides Entry Page popups', () => {
+  // Before config hydration completes, suppress premature default-delay popup
+  assert.equal(
+    shouldSuppressEntryAutoPopup({ hasHydratedConfig: false, autoTrgRouting: false }),
+    true
+  );
+  assert.equal(
+    shouldSuppressEntryAutoPopup({ hasHydratedConfig: false, autoTrgRouting: true }),
+    true
+  );
+
+  // After config hydration completes, Entry Page popups MUST stay enabled even when Auto Target Routing is ON
+  assert.equal(
+    shouldSuppressEntryAutoPopup({ hasHydratedConfig: true, autoTrgRouting: false }),
+    false
+  );
+  assert.equal(
+    shouldSuppressEntryAutoPopup({ hasHydratedConfig: true, autoTrgRouting: true }),
+    false
+  );
+
+  // Auto Target Routing timer arms only after hydration, on entry ('chats') view, when enabled and not yet routed
+  assert.equal(
+    shouldScheduleAutoTargetRouting({
+      hasHydratedConfig: false,
+      autoTrgRouting: true,
+      activeView: 'chats',
+      hasAutoRouted: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldScheduleAutoTargetRouting({
+      hasHydratedConfig: true,
+      autoTrgRouting: true,
+      activeView: 'chats',
+      hasAutoRouted: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldScheduleAutoTargetRouting({
+      hasHydratedConfig: true,
+      autoTrgRouting: false,
+      activeView: 'chats',
+      hasAutoRouted: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldScheduleAutoTargetRouting({
+      hasHydratedConfig: true,
+      autoTrgRouting: true,
+      activeView: 'support',
+      hasAutoRouted: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldScheduleAutoTargetRouting({
+      hasHydratedConfig: true,
+      autoTrgRouting: true,
+      activeView: 'chats',
+      hasAutoRouted: true,
+    }),
+    false
+  );
+
+  // Regression guard: src/App.tsx must never pass disableAutoPopup={appConfig.routing.autoTrgRouting}
+  const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  assert.equal(
+    appSource.includes('disableAutoPopup={appConfig.routing.autoTrgRouting}'),
+    false,
+    'App.tsx must not suppress Entry Page popups when autoTrgRouting is enabled'
+  );
+  assert.equal(
+    appSource.includes('shouldSuppressEntryAutoPopup('),
+    true,
+    'App.tsx must use shouldSuppressEntryAutoPopup'
+  );
+  assert.equal(
+    appSource.includes('shouldScheduleAutoTargetRouting('),
+    true,
+    'App.tsx must use shouldScheduleAutoTargetRouting'
+  );
+});
+
+
 

@@ -45,6 +45,8 @@ import {
   EntryPageRenderer,
   EntryPopup,
   getEntryPageMeta,
+  shouldScheduleAutoTargetRouting,
+  shouldSuppressEntryAutoPopup,
 } from './runner';
 import { TrgPageRenderer } from './trgCore/TrgPageRenderer';
 import { resolveTargetByTrigger } from './trgCore/trgRouting';
@@ -477,14 +479,20 @@ export default function App() {
 
   useEffect(() => {
     if (
-      !appConfig.routing.autoTrgRouting ||
-      state.activeView !== 'chats' ||
-      hasAutoRoutedRef.current
+      !shouldScheduleAutoTargetRouting({
+        hasHydratedConfig,
+        autoTrgRouting: appConfig.routing.autoTrgRouting,
+        activeView: state.activeView,
+        hasAutoRouted: hasAutoRoutedRef.current,
+      })
     ) {
       return;
     }
 
-    const delayMs = Math.max(0, appConfig.routing.autoTrgRoutingDelayMs);
+    const rawDelayMs = appConfig.routing.autoTrgRoutingDelayMs;
+    const delayMs = Number.isFinite(rawDelayMs)
+      ? Math.max(0, Math.trunc(rawDelayMs))
+      : 0;
     const timerId = window.setTimeout(() => {
       if (hasAutoRoutedRef.current) return;
       hasAutoRoutedRef.current = true;
@@ -500,6 +508,7 @@ export default function App() {
       window.clearTimeout(timerId);
     };
   }, [
+    hasHydratedConfig,
     appConfig.routing.autoTrgRouting,
     appConfig.routing.autoTrgRoutingDelayMs,
     appConfig.routing.activeTrgPageId,
@@ -622,7 +631,10 @@ export default function App() {
           inChatSearchQuery={state.inChatSearchQuery}
           errorBanner={state.errorBanner}
           popupConfig={appConfig.popup}
-          disableAutoPopup={appConfig.routing.autoTrgRouting}
+          disableAutoPopup={shouldSuppressEntryAutoPopup({
+            hasHydratedConfig,
+            autoTrgRouting: appConfig.routing.autoTrgRouting,
+          })}
           pagesConfig={appConfig.pages}
           onSelectChat={handleSelectChat}
           onBackToList={() =>

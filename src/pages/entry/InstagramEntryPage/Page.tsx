@@ -3,7 +3,11 @@ import {
   ArrowLeft,
   LifeBuoy,
 } from 'lucide-react';
-import { GLOBAL_APP_CONFIG, PopupConfig } from '../../../App.Config';
+import {
+  GLOBAL_APP_CONFIG,
+  PopupConfig,
+  resolvePopupDismissPolicy,
+} from '../../../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../../../data/mockChats';
 import { InstagramEntryPopup } from '../../../components/entryPages/InstagramEntryPage/entryPopup';
 import {
@@ -185,6 +189,8 @@ export function InstagramEntryPage({
     onOpenEntryPopup,
     popupConfig.showOncePerSession,
   ]);
+
+  const dismissPolicy = resolvePopupDismissPolicy(popupConfig);
 
   return (
     <div className="flex flex-1 overflow-hidden bg-white">
@@ -431,8 +437,10 @@ export function InstagramEntryPage({
       <InstagramEntryPopup
         isOpen={isTimedPopupOpen}
         config={pageConfig.entryPopup}
-        closeOnBackdropClick={popupConfig.closeOnBackdropClick}
+        closeOnBackdropClick={dismissPolicy.closeOnBackdropClick}
         backdropBlur={popupConfig.backdropBlur}
+        showIgnoreButton={dismissPolicy.showIgnoreButton}
+        allowEscapeClose={dismissPolicy.allowEscapeClose}
         onAccept={handleAcceptTimedPopup}
         onIgnore={handleIgnoreTimedPopup}
       />

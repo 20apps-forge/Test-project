@@ -535,9 +535,12 @@ test('POPUP-SETTINGS-HYBRID Phase 04 (POP-04, ERR-POP-06): Admin V2 exposes all 
   // Shared popup UX controls exposed in globalTargetObj.popup and scoped PATCH save
   for (const field of [
     'cancelLabel',
+    'lockPopup',
     'closeOnBackdropClick',
     'backdropBlur',
     'showCloseIcon',
+    'showIgnoreButton',
+    'allowEscapeClose',
     'showOncePerSession',
   ]) {
     assert.ok(
@@ -562,7 +565,10 @@ test('POPUP-SETTINGS-HYBRID Phase 04 (POP-04, ERR-POP-06): Admin V2 exposes all 
     .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
     .join('\n');
   assert.ok(bundleText.includes('Shared Popup & Redirect Runner'));
+  assert.ok(bundleText.includes('lockPopup'));
   assert.ok(bundleText.includes('closeOnBackdropClick'));
+  assert.ok(bundleText.includes('showIgnoreButton'));
+  assert.ok(bundleText.includes('allowEscapeClose'));
   assert.ok(bundleText.includes('showOncePerSession'));
   assert.ok(bundleText.includes('showCloseIcon'));
   assert.ok(bundleText.includes('backdropBlur'));

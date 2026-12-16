@@ -99,6 +99,8 @@ export interface MainDialogTrgPopupProps {
   overlapBanner?: boolean;
   actionFeedback: string | null;
   showCloseIcon?: boolean;
+  showIgnoreButton?: boolean;
+  allowEscapeClose?: boolean;
   onDeny: () => void;
   onAllow: () => void;
   onClose: () => void;
@@ -112,6 +114,8 @@ export function MainDialogTrgPopup({
   isOpen,
   actionFeedback,
   showCloseIcon = true,
+  showIgnoreButton = true,
+  allowEscapeClose = true,
   onDeny,
   onAllow,
   onClose,
@@ -127,12 +131,14 @@ export function MainDialogTrgPopup({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        onClose();
+        if (allowEscapeClose) {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, onClose]);
+  }, [isOpen, allowEscapeClose, onClose]);
 
   if (!isOpen) return null;
 
@@ -261,13 +267,15 @@ export function MainDialogTrgPopup({
         </div>
 
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          <button
-            type="button"
-            onClick={onDeny}
-            className="h-[32px] px-3.5 sm:px-4 rounded-[4px] bg-[#e4e6eb] hover:bg-[#d8dadf] text-[#202124] text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5f6368]/30"
-          >
-            {config.denyLabel}
-          </button>
+          {showIgnoreButton && (
+            <button
+              type="button"
+              onClick={onDeny}
+              className="h-[32px] px-3.5 sm:px-4 rounded-[4px] bg-[#e4e6eb] hover:bg-[#d8dadf] text-[#202124] text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5f6368]/30"
+            >
+              {config.denyLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={onAllow}

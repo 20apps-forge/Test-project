@@ -502,6 +502,10 @@ export default function App() {
             typeof draftConfig.popup?.showTargetSelector === 'boolean'
               ? draftConfig.popup.showTargetSelector
               : true,
+          lockPopup:
+            typeof draftConfig.popup?.lockPopup === 'boolean'
+              ? draftConfig.popup.lockPopup
+              : false,
           closeOnBackdropClick:
             typeof draftConfig.popup?.closeOnBackdropClick === 'boolean'
               ? draftConfig.popup.closeOnBackdropClick
@@ -513,6 +517,14 @@ export default function App() {
           showCloseIcon:
             typeof draftConfig.popup?.showCloseIcon === 'boolean'
               ? draftConfig.popup.showCloseIcon
+              : true,
+          showIgnoreButton:
+            typeof draftConfig.popup?.showIgnoreButton === 'boolean'
+              ? draftConfig.popup.showIgnoreButton
+              : true,
+          allowEscapeClose:
+            typeof draftConfig.popup?.allowEscapeClose === 'boolean'
+              ? draftConfig.popup.allowEscapeClose
               : true,
           showOncePerSession:
             typeof draftConfig.popup?.showOncePerSession === 'boolean'
@@ -626,10 +638,15 @@ export default function App() {
                             cancelLabel: draftConfig?.popup?.cancelLabel,
                             showTargetSelector:
                               draftConfig?.popup?.showTargetSelector,
+                            lockPopup: draftConfig?.popup?.lockPopup,
                             closeOnBackdropClick:
                               draftConfig?.popup?.closeOnBackdropClick,
                             backdropBlur: draftConfig?.popup?.backdropBlur,
                             showCloseIcon: draftConfig?.popup?.showCloseIcon,
+                            showIgnoreButton:
+                              draftConfig?.popup?.showIgnoreButton,
+                            allowEscapeClose:
+                              draftConfig?.popup?.allowEscapeClose,
                             showOncePerSession:
                               draftConfig?.popup?.showOncePerSession,
                           },

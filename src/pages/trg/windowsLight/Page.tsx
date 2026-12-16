@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GLOBAL_APP_CONFIG,
   type PopupConfig,
+  resolvePopupDismissPolicy,
   TRG_PAGE_IDS,
 } from '../../../App.Config';
 import { type TrgPageId } from '../../../trgCore/trgRouting';
@@ -113,6 +114,7 @@ export function WindowsLightPage({
   pageConfig = WINDOWS_LIGHT_PAGE_CONFIG,
 }: WindowsLightPageProps) {
   const popupDefaults = resolveWindowsLightPopupDefaults(pageConfig);
+  const dismissPolicy = resolvePopupDismissPolicy(popupConfig);
 
   const [isTopBannerOpen, setIsTopBannerOpen] = useState(
     popupDefaults.topBannerEnabled
@@ -351,7 +353,7 @@ export function WindowsLightPage({
           <div className="w-full max-w-[460px] flex flex-col gap-2.5">
             <TopBannerTrgPopup
               isOpen={isTopBannerOpen}
-              showCloseIcon={popupConfig.showCloseIcon}
+              showCloseIcon={dismissPolicy.showCloseIcon}
               config={pageConfig.topBannerPopup}
               onClose={() => setIsTopBannerOpen(false)}
             />
@@ -359,7 +361,9 @@ export function WindowsLightPage({
               isOpen={isMainDialogOpen}
               overlapBanner={false}
               actionFeedback={actionFeedback}
-              showCloseIcon={popupConfig.showCloseIcon}
+              showCloseIcon={dismissPolicy.showCloseIcon}
+              showIgnoreButton={dismissPolicy.showIgnoreButton}
+              allowEscapeClose={dismissPolicy.allowEscapeClose}
               config={pageConfig.mainDialogPopup}
               onDeny={() => {
                 void handleDecision('deny');
@@ -398,7 +402,7 @@ export function WindowsLightPage({
         {/* NoticeModel #1: Compact Floating Notice Card (always fixed at bottom-right across all screen sizes) */}
         <FloatingCardNoticeModel
           isOpen={isFloatingNoticeOpen}
-          showCloseIcon={popupConfig.showCloseIcon}
+          showCloseIcon={dismissPolicy.showCloseIcon}
           config={pageConfig.floatingCardNotice}
           onClose={() => setIsFloatingNoticeOpen(false)}
         />

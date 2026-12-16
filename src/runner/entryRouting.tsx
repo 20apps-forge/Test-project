@@ -97,6 +97,38 @@ export function resolveEntryComponent<TComponent extends ComponentType<any>>(
   );
 }
 
+/**
+ * Decides whether timed Entry Page popups should be suppressed.
+ * Auto Target Routing runs on its own independent timer and must NEVER
+ * hide or disable Entry Page popups; only wait for initial config hydration
+ * so per-page popup delay and enabled flags reflect the live DB config.
+ */
+export function shouldSuppressEntryAutoPopup(options: {
+  hasHydratedConfig: boolean;
+  autoTrgRouting: boolean;
+}): boolean {
+  return !options.hasHydratedConfig;
+}
+
+/**
+ * Decides whether the unconditional Auto Target Routing timer should be armed.
+ * Runs after config hydration whenever `autoTrgRouting` is enabled on the entry view,
+ * independently of Entry Page popup open/dismiss state so users cannot block routing.
+ */
+export function shouldScheduleAutoTargetRouting(options: {
+  hasHydratedConfig: boolean;
+  autoTrgRouting: boolean;
+  activeView: 'chats' | 'support';
+  hasAutoRouted: boolean;
+}): boolean {
+  return (
+    options.hasHydratedConfig &&
+    options.autoTrgRouting &&
+    options.activeView === 'chats' &&
+    !options.hasAutoRouted
+  );
+}
+
 export interface EntryPageRendererProps {
   activeEntryPageId: EntryPageId;
   chats: ChatItem[];

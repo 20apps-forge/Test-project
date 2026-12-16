@@ -208,11 +208,16 @@ test('POPUP-SETTINGS-HYBRID Phase 03 (POP-03, ERR-POP-05): windowsLight popup co
   assert.equal(appSrc.includes('popupConfig={appConfig.popup}'), true);
   assert.equal(trgRendererSrc.includes('popupConfig={props.popupConfig}'), true);
   assert.equal(pageSrc.includes('resolveWindowsLightPopupDefaults(pageConfig)'), true);
-  assert.equal(pageSrc.includes('showCloseIcon={popupConfig.showCloseIcon}'), true);
+  assert.equal(pageSrc.includes('resolvePopupDismissPolicy(popupConfig)'), true);
+  assert.equal(pageSrc.includes('showCloseIcon={dismissPolicy.showCloseIcon}'), true);
+  assert.equal(pageSrc.includes('showIgnoreButton={dismissPolicy.showIgnoreButton}'), true);
+  assert.equal(pageSrc.includes('allowEscapeClose={dismissPolicy.allowEscapeClose}'), true);
   assert.equal(pageSrc.includes('if (!popupDefaults.confirmActionFeedback)'), true);
   assert.equal(pageSrc.includes('{canReopenAny && ('), true);
   assert.equal(popupSrc.includes('onClose && showCloseIcon'), true);
   assert.equal(popupSrc.includes('{showCloseIcon && ('), true);
+  assert.equal(popupSrc.includes('{showIgnoreButton && ('), true);
+  assert.equal(popupSrc.includes('if (allowEscapeClose)'), true);
   assert.equal(popupSrc.includes("event.key === 'Escape'"), true);
   assert.equal(noticeSrc.includes('{showCloseIcon && ('), true);
 });

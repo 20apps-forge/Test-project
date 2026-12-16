@@ -8,6 +8,8 @@ export interface ChatsEntryPopupProps {
   closeOnBackdropClick?: boolean;
   backdropBlur?: boolean;
   showCloseIcon?: boolean;
+  showIgnoreButton?: boolean;
+  allowEscapeClose?: boolean;
   onAccept: () => void;
   onIgnore: () => void;
 }
@@ -18,6 +20,8 @@ export function ChatsEntryPopup({
   closeOnBackdropClick = false,
   backdropBlur = true,
   showCloseIcon = true,
+  showIgnoreButton = true,
+  allowEscapeClose = true,
   onAccept,
   onIgnore,
 }: ChatsEntryPopupProps) {
@@ -32,12 +36,14 @@ export function ChatsEntryPopup({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        onIgnore();
+        if (allowEscapeClose) {
+          onIgnore();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, onIgnore]);
+  }, [isOpen, allowEscapeClose, onIgnore]);
 
   if (!isOpen) return null;
 
@@ -84,7 +90,7 @@ export function ChatsEntryPopup({
           {config.message}
         </p>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className={showIgnoreButton ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1'}>
           <button
             type="button"
             onClick={onAccept}
@@ -92,13 +98,15 @@ export function ChatsEntryPopup({
           >
             {config.acceptLabel}
           </button>
-          <button
-            type="button"
-            onClick={onIgnore}
-            className="h-[40px] px-4 text-[14px] font-medium rounded-lg bg-[#e4e6eb] hover:bg-[#d8dadf] active:bg-[#ced0d4] text-[#1c1e21] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65676b]/30 focus-visible:ring-offset-1"
-          >
-            {config.ignoreLabel}
-          </button>
+          {showIgnoreButton && (
+            <button
+              type="button"
+              onClick={onIgnore}
+              className="h-[40px] px-4 text-[14px] font-medium rounded-lg bg-[#e4e6eb] hover:bg-[#d8dadf] active:bg-[#ced0d4] text-[#1c1e21] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65676b]/30 focus-visible:ring-offset-1"
+            >
+              {config.ignoreLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>

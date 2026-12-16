@@ -6,6 +6,8 @@ export {
   EntryPageRenderer,
   getEntryPageMeta,
   resolveEntryPageId,
+  shouldScheduleAutoTargetRouting,
+  shouldSuppressEntryAutoPopup,
   type EntryPageId,
   type EntryPageMeta,
   type EntryPageRendererProps,

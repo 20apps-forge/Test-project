@@ -6,6 +6,7 @@ import {
   GLOBAL_APP_CONFIG,
   PROVIDER_ENTRY_PAGE_IDS,
   resolveGlobalAppConfig,
+  resolvePopupDismissPolicy,
   TRG_PAGE_IDS,
   TRG_ROUTE_IDS,
   validateAppConfigPatch,
@@ -645,4 +646,86 @@ test('POPUP-SETTINGS-HYBRID Phase 01 (POP-01, POP-03, ERR-POP-01..02): global po
     false
   );
 });
+
+test('GLOBAL-POPUP-DISMISS-LOCK: lockPopup, showIgnoreButton, allowEscapeClose validate, resolve, and override dismiss actions', () => {
+  // 1. Defaults preserve backward-compatible dismissibility
+  assert.equal(GLOBAL_APP_CONFIG.popup.lockPopup, false);
+  assert.equal(GLOBAL_APP_CONFIG.popup.showIgnoreButton, true);
+  assert.equal(GLOBAL_APP_CONFIG.popup.allowEscapeClose, true);
+
+  assert.deepEqual(resolvePopupDismissPolicy(GLOBAL_APP_CONFIG.popup), {
+    lockPopup: false,
+    closeOnBackdropClick: false,
+    showCloseIcon: true,
+    showIgnoreButton: true,
+    allowEscapeClose: true,
+  });
+
+  // 2. Master lockPopup: true forces all dismiss/ignore actions OFF even if individual flags are true
+  assert.deepEqual(
+    resolvePopupDismissPolicy({
+      lockPopup: true,
+      closeOnBackdropClick: true,
+      showCloseIcon: true,
+      showIgnoreButton: true,
+      allowEscapeClose: true,
+    }),
+    {
+      lockPopup: true,
+      closeOnBackdropClick: false,
+      showCloseIcon: false,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    }
+  );
+
+  // 3. Granular controls work independently when lockPopup is false
+  assert.deepEqual(
+    resolvePopupDismissPolicy({
+      lockPopup: false,
+      closeOnBackdropClick: false,
+      showCloseIcon: false,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    }),
+    {
+      lockPopup: false,
+      closeOnBackdropClick: false,
+      showCloseIcon: false,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    }
+  );
+
+  // 4. Patch validation + merge + invalid type rejection
+  const valid = validateAppConfigPatch({
+    popup: {
+      lockPopup: true,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    },
+  });
+  assert.equal(valid.ok, true);
+  const merged = resolveGlobalAppConfig(
+    valid.ok ? valid.patch : undefined,
+    GLOBAL_APP_CONFIG
+  );
+  assert.equal(merged.popup.lockPopup, true);
+  assert.equal(merged.popup.showIgnoreButton, false);
+  assert.equal(merged.popup.allowEscapeClose, false);
+
+  assert.equal(
+    validateAppConfigPatch({ popup: { lockPopup: 'yes' } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({ popup: { showIgnoreButton: 0 } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({ popup: { allowEscapeClose: 'false' } }).ok,
+    false
+  );
+});
+
 

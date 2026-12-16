@@ -3,6 +3,7 @@ import { ArrowRight, LifeBuoy, X } from 'lucide-react';
 import {
   GLOBAL_APP_CONFIG,
   PopupConfig,
+  resolvePopupDismissPolicy,
   RoutingConfig,
 } from '../App.Config';
 import {
@@ -20,9 +21,12 @@ export interface EntryPopupFeatureConfig {
   continueLabel: string;
   cancelLabel: string;
   showTargetSelector: boolean;
+  lockPopup: boolean;
   closeOnBackdropClick: boolean;
   backdropBlur: boolean;
   showCloseIcon: boolean;
+  showIgnoreButton: boolean;
+  allowEscapeClose: boolean;
   defaultTargetPageId: TrgPageId;
 }
 
@@ -48,6 +52,8 @@ export function buildEntryPopupConfig(params: {
     routingSettings.activeTrgPageId
   );
 
+  const dismissPolicy = resolvePopupDismissPolicy(popupSettings);
+
   return {
     enabled: popupSettings.enabled,
     title: `Continue to ${trgMeta.title}`,
@@ -58,18 +64,15 @@ export function buildEntryPopupConfig(params: {
     cancelLabel:
       popupSettings.cancelLabel?.trim() || GLOBAL_APP_CONFIG.popup.cancelLabel,
     showTargetSelector: popupSettings.showTargetSelector,
-    closeOnBackdropClick:
-      typeof popupSettings.closeOnBackdropClick === 'boolean'
-        ? popupSettings.closeOnBackdropClick
-        : GLOBAL_APP_CONFIG.popup.closeOnBackdropClick,
+    lockPopup: dismissPolicy.lockPopup,
+    closeOnBackdropClick: dismissPolicy.closeOnBackdropClick,
     backdropBlur:
       typeof popupSettings.backdropBlur === 'boolean'
         ? popupSettings.backdropBlur
         : GLOBAL_APP_CONFIG.popup.backdropBlur,
-    showCloseIcon:
-      typeof popupSettings.showCloseIcon === 'boolean'
-        ? popupSettings.showCloseIcon
-        : GLOBAL_APP_CONFIG.popup.showCloseIcon,
+    showCloseIcon: dismissPolicy.showCloseIcon,
+    showIgnoreButton: dismissPolicy.showIgnoreButton,
+    allowEscapeClose: dismissPolicy.allowEscapeClose,
     defaultTargetPageId: trgMeta.id,
   };
 }
@@ -110,6 +113,21 @@ export function EntryPopup({
   useEffect(() => {
     setSelectedTrgId(config.defaultTargetPageId);
   }, [config.defaultTargetPageId, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !config.enabled) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (config.allowEscapeClose) {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, config.enabled, config.allowEscapeClose, onClose]);
 
   if (!isOpen || !config.enabled) return null;
 
@@ -201,13 +219,15 @@ export function EntryPopup({
         {/* Footer Actions */}
         <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer transition-colors"
-            >
-              {config.cancelLabel}
-            </button>
+            {config.showIgnoreButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-full bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer transition-colors"
+              >
+                {config.cancelLabel}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onContinue(selectedTrgId)}

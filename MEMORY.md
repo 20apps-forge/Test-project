@@ -1,7 +1,7 @@
 # MEMORY.md — Persistent Project Memory & Architecture Reference
 
 > **Purpose:** Authoritative real-time memory file capturing the repository's verified tech stack, modular architecture, persistence topology, active features, workflows, and verification gates so full context is preserved across sessions without re-auditing from scratch.
-> **Last Synchronized:** `2026-12-15` (`ADMIN-V2-SESSION-PERSISTENCE-UPDATE` Completed post-`Baseline 59`, `140/140` tests passing across `16` suites)
+> **Last Synchronized:** `2026-12-15` (`AUTO-TRG-ROUTING-ENTRY-POPUP-FIX` Completed post-`Baseline 59`, `143/143` tests passing across `16` suites)
 
 ---
 
@@ -100,7 +100,7 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
 3. **Cloudflare Pages Deployment (`wrangler.template.toml`):** Root `/wrangler.toml`, `/admin/wrangler.toml`, and `/manage/wrangler.toml` are intentionally gitignored so Cloudflare Pre-build never wipes Dashboard/Setup-Wizard env vars. Note: User's `CLOUDFLARE_API_TOKEN` for auto-provisioning requires Account-level `D1:Edit`, `Workers R2 Storage:Edit`, and `Cloudflare Pages:Edit`.
 4. **Mandatory Verification Gate (`AGENTS.md`):**
    - `npm run pages:sync` — regenerate manifests (`2 entry + 2 trg`)
-   - `npm test` — `tsx --test` across `src/`, `server.test.ts`, `functions/`, `scripts/{manageApp,adminApp}.test.ts` (**`140/140` tests passing**)
+   - `npm test` — `tsx --test` across `src/`, `server.test.ts`, `functions/`, `scripts/{manageApp,adminApp}.test.ts` (**`143/143` tests passing**)
    - `npm run lint` — `lint:app` (`tsc --noEmit`), `lint:functions`, `lint:admin`
    - `npm run build` / `npm run cf:build` — Vite SPA build + Wrangler Pages Functions Worker build (`0` `node:`/`react` runtime imports, `0` `/manage/` leaks)
 
@@ -140,3 +140,7 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
   - Downloaded `https://res.cloudinary.com/qunqg4us/video/upload/v1797375296/win.mp3` (`34,992` B) into `src/globalAsset/trgpages/windowsLight/audio/win.mp3`, registered `audio.bgMusic` in `GLOBAL_ASSET_REGISTRY` & `src/pages/trg/windowsLight/page.manifest.json`, added `src/components/trgpages/windowsLight/audioResolver.ts` (local-first + direct Cloudinary fallback), wired continuous full-volume (`volume = 1`, `loop = true`) hidden `<audio>` with user-action unlock, one-shot `onError` fallback, unmount cleanup, and zero mute UI in `src/pages/trg/windowsLight/Page.tsx`, and verified **`139/139` tests PASS**, `0` TS errors, `cf:build` clean, and live headless Chromium audio playback (`HTTP 200`, `readyState=4`, `paused=false`, `0` console errors/warnings).
 - **2026-12-15 (`ADMIN-V2-SESSION-PERSISTENCE-UPDATE`):**
   - Added `sessionStorage`-backed Admin V2 session persistence (`admin-v2-session`) in `admin/src/api.ts`, clean auto-restore UI in `admin/src/components/AuthGate.tsx`, and race-safe mount restore + `Disconnect`/`401`/`403` cleanup in `admin/src/App.tsx`; rebuilt `admin/dist/*`, added session tests in `scripts/adminApp.test.ts`, and verified **`140/140` tests PASS**, `0` TS errors, `cf:build:all` clean, and live headless Chromium reload + `Disconnect` persistence (`0` console errors/warnings).
+- **2026-12-15 (`GLOBAL-POPUP-DISMISS-LOCK-UPDATE`):**
+  - Added `lockPopup` (1-click master lock), `showIgnoreButton`, and `allowEscapeClose` to `PopupConfig` + `resolvePopupDismissPolicy()` in `src/App.Config.ts`; wired across `EntryPopup`, Entry Pages (`ChatsPage`, `InstagramEntryPage`), `windowsLight`, and Admin V2 (`Global App Config -> Shared Popup & Redirect Runner`); rebuilt `admin/dist/*`, verified **`142/142` tests PASS**, `0` TS errors, `cf:build:all` clean, and live headless Chromium locked-popup verification (`0` console errors/warnings).
+- **2026-12-15 (`AUTO-TRG-ROUTING-ENTRY-POPUP-FIX`):**
+  - Added `shouldSuppressEntryAutoPopup()` and `shouldScheduleAutoTargetRouting()` in `src/runner/entryRouting.tsx` (re-exported via `src/runner/index.ts`), removed `disableAutoPopup={appConfig.routing.autoTrgRouting}` in `src/App.tsx`, and gated both timers on `hasHydratedConfig` so enabling `Auto Target Routing` never hides or breaks Entry Page popups while still unconditionally routing to `activeTrgPageId` after `autoTrgRoutingDelayMs`; added unit tests in `src/runner/entryRouting.test.ts` (**`143/143` tests PASS**, `0` TS errors, `cf:build` clean, and live headless Chromium verification of Admin V2 per-page `Auto Show Delay (ms)` + Global `Auto Target Routing` with `0` console errors/warnings).

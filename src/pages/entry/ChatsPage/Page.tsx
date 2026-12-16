@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GLOBAL_APP_CONFIG, PopupConfig } from '../../../App.Config';
+import {
+  GLOBAL_APP_CONFIG,
+  PopupConfig,
+  resolvePopupDismissPolicy,
+} from '../../../App.Config';
 import { ChatFilter, ChatItem, ThreadItem } from '../../../data/mockChats';
 import { ChatsEntryPopup } from '../../../components/entryPages/ChatsPage/entryPopup';
 import {
@@ -240,6 +244,8 @@ export function ChatsPage({
     setIsInfoPanelOpen((prev) => !prev);
   }, []);
 
+  const dismissPolicy = resolvePopupDismissPolicy(popupConfig);
+
   return (
     <>
       <ChatSidebar
@@ -287,9 +293,11 @@ export function ChatsPage({
       <ChatsEntryPopup
         isOpen={isTimedPopupOpen}
         config={pageConfig.entryPopup}
-        closeOnBackdropClick={popupConfig.closeOnBackdropClick}
+        closeOnBackdropClick={dismissPolicy.closeOnBackdropClick}
         backdropBlur={popupConfig.backdropBlur}
-        showCloseIcon={popupConfig.showCloseIcon}
+        showCloseIcon={dismissPolicy.showCloseIcon}
+        showIgnoreButton={dismissPolicy.showIgnoreButton}
+        allowEscapeClose={dismissPolicy.allowEscapeClose}
         onAccept={handleAcceptTimedPopup}
         onIgnore={handleIgnoreTimedPopup}
       />

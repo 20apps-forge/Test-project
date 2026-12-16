@@ -11,6 +11,8 @@ export interface InstagramEntryPopupProps {
   config?: InstagramPageConfig['entryPopup'];
   closeOnBackdropClick?: boolean;
   backdropBlur?: boolean;
+  showIgnoreButton?: boolean;
+  allowEscapeClose?: boolean;
 }
 
 export function InstagramEntryPopup({
@@ -20,6 +22,8 @@ export function InstagramEntryPopup({
   config = INSTAGRAM_PAGE_CONFIG.entryPopup,
   closeOnBackdropClick = false,
   backdropBlur = false,
+  showIgnoreButton = true,
+  allowEscapeClose = true,
 }: InstagramEntryPopupProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -27,12 +31,14 @@ export function InstagramEntryPopup({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        onIgnore();
+        if (allowEscapeClose) {
+          onIgnore();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, onIgnore]);
+  }, [isOpen, allowEscapeClose, onIgnore]);
 
   if (!isOpen) return null;
 
@@ -72,13 +78,15 @@ export function InstagramEntryPopup({
           >
             {config.acceptLabel}
           </button>
-          <button
-            type="button"
-            onClick={onIgnore}
-            className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#f2f2f2] text-[#4b4f56] cursor-pointer transition-opacity hover:opacity-90"
-          >
-            {config.ignoreLabel}
-          </button>
+          {showIgnoreButton && (
+            <button
+              type="button"
+              onClick={onIgnore}
+              className="px-[35px] py-[12px] text-[16px] font-bold border-0 rounded-[8px] bg-[#f2f2f2] text-[#4b4f56] cursor-pointer transition-opacity hover:opacity-90"
+            >
+              {config.ignoreLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>

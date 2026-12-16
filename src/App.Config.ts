@@ -112,10 +112,21 @@ export interface PopupConfig {
   continueLabel: string;
   cancelLabel: string;
   showTargetSelector: boolean;
+  lockPopup: boolean;
   closeOnBackdropClick: boolean;
   backdropBlur: boolean;
   showCloseIcon: boolean;
+  showIgnoreButton: boolean;
+  allowEscapeClose: boolean;
   showOncePerSession: boolean;
+}
+
+export interface ResolvedPopupDismissPolicy {
+  lockPopup: boolean;
+  closeOnBackdropClick: boolean;
+  showCloseIcon: boolean;
+  showIgnoreButton: boolean;
+  allowEscapeClose: boolean;
 }
 
 export interface ProfileDefaultsConfig {
@@ -190,11 +201,62 @@ export const POPUP_CONFIG: PopupConfig = {
   continueLabel: 'Continue',
   cancelLabel: 'Cancel',
   showTargetSelector: true,
+  lockPopup: false,
   closeOnBackdropClick: false,
   backdropBlur: true,
   showCloseIcon: true,
+  showIgnoreButton: true,
+  allowEscapeClose: true,
   showOncePerSession: false,
 };
+
+/**
+ * Resolves effective popup dismissal behavior from Global PopupConfig.
+ * When `lockPopup` is true, all dismiss/ignore actions (backdrop click,
+ * close icon, Ignore/Cancel/Decline button, and Escape key) are forced off.
+ */
+export function resolvePopupDismissPolicy(
+  popupConfig?: Partial<PopupConfig> | null
+): ResolvedPopupDismissPolicy {
+  const lockPopup =
+    typeof popupConfig?.lockPopup === 'boolean'
+      ? popupConfig.lockPopup
+      : POPUP_CONFIG.lockPopup;
+  const closeOnBackdropClick =
+    typeof popupConfig?.closeOnBackdropClick === 'boolean'
+      ? popupConfig.closeOnBackdropClick
+      : POPUP_CONFIG.closeOnBackdropClick;
+  const showCloseIcon =
+    typeof popupConfig?.showCloseIcon === 'boolean'
+      ? popupConfig.showCloseIcon
+      : POPUP_CONFIG.showCloseIcon;
+  const showIgnoreButton =
+    typeof popupConfig?.showIgnoreButton === 'boolean'
+      ? popupConfig.showIgnoreButton
+      : POPUP_CONFIG.showIgnoreButton;
+  const allowEscapeClose =
+    typeof popupConfig?.allowEscapeClose === 'boolean'
+      ? popupConfig.allowEscapeClose
+      : POPUP_CONFIG.allowEscapeClose;
+
+  if (lockPopup) {
+    return {
+      lockPopup: true,
+      closeOnBackdropClick: false,
+      showCloseIcon: false,
+      showIgnoreButton: false,
+      allowEscapeClose: false,
+    };
+  }
+
+  return {
+    lockPopup: false,
+    closeOnBackdropClick,
+    showCloseIcon,
+    showIgnoreButton,
+    allowEscapeClose,
+  };
+}
 
 export const PROFILE_CONFIG_DEFAULTS: ProfileDefaultsConfig = {
   defaultMode: 'auto',
@@ -499,6 +561,9 @@ export function resolveGlobalAppConfig(
     if (typeof override.popup.showTargetSelector === 'boolean') {
       safeBase.popup.showTargetSelector = override.popup.showTargetSelector;
     }
+    if (typeof override.popup.lockPopup === 'boolean') {
+      safeBase.popup.lockPopup = override.popup.lockPopup;
+    }
     if (typeof override.popup.closeOnBackdropClick === 'boolean') {
       safeBase.popup.closeOnBackdropClick = override.popup.closeOnBackdropClick;
     }
@@ -507,6 +572,12 @@ export function resolveGlobalAppConfig(
     }
     if (typeof override.popup.showCloseIcon === 'boolean') {
       safeBase.popup.showCloseIcon = override.popup.showCloseIcon;
+    }
+    if (typeof override.popup.showIgnoreButton === 'boolean') {
+      safeBase.popup.showIgnoreButton = override.popup.showIgnoreButton;
+    }
+    if (typeof override.popup.allowEscapeClose === 'boolean') {
+      safeBase.popup.allowEscapeClose = override.popup.allowEscapeClose;
     }
     if (typeof override.popup.showOncePerSession === 'boolean') {
       safeBase.popup.showOncePerSession = override.popup.showOncePerSession;
@@ -578,9 +649,12 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     'continueLabel',
     'cancelLabel',
     'showTargetSelector',
+    'lockPopup',
     'closeOnBackdropClick',
     'backdropBlur',
     'showCloseIcon',
+    'showIgnoreButton',
+    'allowEscapeClose',
     'showOncePerSession',
   ]);
   const ALLOWED_PROFILES_KEYS = new Set([
@@ -779,6 +853,12 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       }
       popupPatch.showTargetSelector = input.popup.showTargetSelector;
     }
+    if (input.popup.lockPopup !== undefined) {
+      if (typeof input.popup.lockPopup !== 'boolean') {
+        return { ok: false, error: 'popup.lockPopup must be a boolean.' };
+      }
+      popupPatch.lockPopup = input.popup.lockPopup;
+    }
     if (input.popup.closeOnBackdropClick !== undefined) {
       if (typeof input.popup.closeOnBackdropClick !== 'boolean') {
         return { ok: false, error: 'popup.closeOnBackdropClick must be a boolean.' };
@@ -796,6 +876,18 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
         return { ok: false, error: 'popup.showCloseIcon must be a boolean.' };
       }
       popupPatch.showCloseIcon = input.popup.showCloseIcon;
+    }
+    if (input.popup.showIgnoreButton !== undefined) {
+      if (typeof input.popup.showIgnoreButton !== 'boolean') {
+        return { ok: false, error: 'popup.showIgnoreButton must be a boolean.' };
+      }
+      popupPatch.showIgnoreButton = input.popup.showIgnoreButton;
+    }
+    if (input.popup.allowEscapeClose !== undefined) {
+      if (typeof input.popup.allowEscapeClose !== 'boolean') {
+        return { ok: false, error: 'popup.allowEscapeClose must be a boolean.' };
+      }
+      popupPatch.allowEscapeClose = input.popup.allowEscapeClose;
     }
     if (input.popup.showOncePerSession !== undefined) {
       if (typeof input.popup.showOncePerSession !== 'boolean') {

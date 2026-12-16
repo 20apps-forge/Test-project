@@ -44,6 +44,7 @@
       "headline": "Lorem Ipsum Review Completed",
       "subHeading": "System Status: Action Required",
       "subHeadline": "Demo Preferences Updated",
+      "subHeadlineSecondary": "System preferences are synchronized and secured",
       "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
       "footerBrand": "DemoDesk",
       "denyLabel": "Decline",
@@ -60,6 +61,7 @@
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+      "alertNoticeText": "Alert: Immediate Attention Required",
       "backLabel": "Back"
     },
     "emptyState": {

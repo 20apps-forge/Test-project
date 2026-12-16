@@ -201,6 +201,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "headline": "Lorem Ipsum Review Completed",
         "subHeading": "System Status: Action Required",
         "subHeadline": "Demo Preferences Updated",
+        "subHeadlineSecondary": "System preferences are synchronized and secured",
         "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
         "footerBrand": "DemoDesk",
         "denyLabel": "Decline",
@@ -217,6 +218,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "alertNoticeText": "Alert: Immediate Attention Required",
         "backLabel": "Back"
       },
       "emptyState": {
@@ -428,6 +430,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
         "headline": "Lorem Ipsum Review Completed",
         "subHeading": "System Status: Action Required",
         "subHeadline": "Demo Preferences Updated",
+        "subHeadlineSecondary": "System preferences are synchronized and secured",
         "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
         "footerBrand": "DemoDesk",
         "denyLabel": "Decline",
@@ -444,6 +447,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "alertNoticeText": "Alert: Immediate Attention Required",
         "backLabel": "Back"
       },
       "emptyState": {
@@ -550,6 +554,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "headline": "Lorem Ipsum Review Completed",
       "subHeading": "System Status: Action Required",
       "subHeadline": "Demo Preferences Updated",
+      "subHeadlineSecondary": "System preferences are synchronized and secured",
       "bodyText": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.",
       "footerBrand": "DemoDesk",
       "denyLabel": "Decline",
@@ -566,6 +571,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+      "alertNoticeText": "Alert: Immediate Attention Required",
       "backLabel": "Back"
     },
     "emptyState": {

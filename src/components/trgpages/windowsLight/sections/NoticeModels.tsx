@@ -49,14 +49,14 @@ export function FloatingCardNoticeModel({
     <aside
       aria-label="Floating mockup notice card"
       data-notice-model-id="floating-card-notice"
-      className="fixed bottom-[46px] right-3 sm:bottom-[50px] sm:right-4 w-[196px] sm:w-[228px] max-w-[calc(100vw-1.5rem)] bg-white border border-[#dadce0] rounded-[4px] px-3.5 py-2.5 z-30 flex flex-col items-center text-center gap-1.5"
+      className="fixed bottom-[46px] right-3 sm:bottom-[50px] sm:right-4 md:bottom-[64px] lg:bottom-[68px] w-[196px] sm:w-[216px] lg:w-[228px] xl:w-[244px] max-w-[calc(100vw-1.5rem)] bg-white border border-[#cbd5e1] rounded-[10px] shadow-[0_0_24px_rgba(15,23,42,0.22),0_12px_28px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/10 px-3.5 py-2 lg:px-3.5 lg:py-2.5 z-30 flex flex-col items-center text-center gap-1"
     >
       {showCloseIcon && (
         <button
           type="button"
           onClick={onClose}
           aria-label={config.closeAriaLabel}
-          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[6px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#f0f2f5] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
         >
           <img
             src={WINDOWS_LIGHT_PHOTOS.closeIcon}
@@ -70,7 +70,7 @@ export function FloatingCardNoticeModel({
       )}
 
       <div className="flex flex-col items-center min-w-0">
-        <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#202124]">
+        <div className="flex items-center gap-1.5 text-[13px] lg:text-[13.5px] xl:text-[14px] font-medium text-[#0f172a]">
           <img
             src={WINDOWS_LIGHT_PHOTOS.logo}
             alt=""
@@ -81,7 +81,7 @@ export function FloatingCardNoticeModel({
           />
           <span className="truncate">{config.brandName}</span>
         </div>
-        <p className="text-[11.5px] text-[#5f6368] leading-snug">
+        <p className="text-[11.5px] lg:text-[12px] xl:text-[12.5px] text-[#334155] leading-snug">
           {config.subtitle}
         </p>
       </div>
@@ -111,11 +111,19 @@ export function BottomBarNoticeModel({
       role="status"
       aria-label="Bottom mockup status bar"
       data-notice-model-id="bottom-bar-notice"
-      className="fixed bottom-0 left-0 right-0 bg-[#111315]/95 border-t border-white/10 text-white px-3.5 py-2 sm:px-4 text-[12px] font-normal z-40 flex items-center justify-between gap-2.5"
+      className="fixed bottom-0 left-0 right-0 min-h-[42px] sm:min-h-[44px] md:min-h-[50px] lg:min-h-[54px] bg-[#111315]/95 border-t border-white/10 text-white px-4 py-2.5 sm:px-5 sm:py-3 md:px-6 md:py-3.5 text-[13.5px] sm:text-[14.5px] md:text-[15px] lg:text-[16px] font-medium z-40 flex items-center justify-between gap-4"
     >
-      <span className="truncate text-white/90">
+      <span className="truncate text-white/95">
         {config.noticeText}
       </span>
+      {config.alertNoticeText && (
+        <span
+          data-bottom-bar-alert="true"
+          className="ml-auto shrink-0 max-w-[55%] truncate text-right font-bold text-[#ef4444] animate-notice-blink"
+        >
+          {config.alertNoticeText}
+        </span>
+      )}
     </div>
   );
 }

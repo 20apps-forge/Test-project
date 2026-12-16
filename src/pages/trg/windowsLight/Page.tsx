@@ -347,19 +347,24 @@ export function WindowsLightPage({
         className="fixed inset-0 w-full h-full object-cover object-top md:object-fill pointer-events-none select-none z-0"
       />
 
-      {/* Translucent Overlay + Compact Stacked 2-TrgPopup Wrapper */}
-      <div className="relative z-10 min-h-full w-full backdrop-blur-[4px] bg-[rgba(15,23,42,0.35)] flex flex-col items-center justify-center gap-2.5 px-3.5 pt-4 pb-16 sm:px-5">
+      {/* Subtle Overlay + Compact Stacked 2-TrgPopup Wrapper */}
+      <div className="relative z-10 min-h-full w-full bg-[rgba(15,23,42,0.08)] flex flex-col items-center justify-center gap-2.5 px-3.5 pt-4 pb-16 sm:px-5">
         {hasAnyPopupOpen ? (
-          <div className="w-full max-w-[460px] flex flex-col gap-2.5">
+          <div
+            className={`w-full max-w-[540px] sm:max-w-[580px] lg:max-w-[620px] xl:max-w-[660px] 2xl:max-w-[710px] flex flex-col ${
+              isTopBannerOpen && isMainDialogOpen ? 'gap-0' : 'gap-2'
+            }`}
+          >
             <TopBannerTrgPopup
               isOpen={isTopBannerOpen}
+              tuckedBehindMain={isMainDialogOpen}
               showCloseIcon={dismissPolicy.showCloseIcon}
               config={pageConfig.topBannerPopup}
               onClose={() => setIsTopBannerOpen(false)}
             />
             <MainDialogTrgPopup
               isOpen={isMainDialogOpen}
-              overlapBanner={false}
+              overlapBanner={isTopBannerOpen}
               actionFeedback={actionFeedback}
               showCloseIcon={dismissPolicy.showCloseIcon}
               showIgnoreButton={dismissPolicy.showIgnoreButton}
@@ -375,7 +380,7 @@ export function WindowsLightPage({
             />
           </div>
         ) : (
-          <div className="w-full max-w-[360px] bg-white border border-[#dadce0] rounded-[4px] px-4 py-3 flex items-center justify-between gap-3">
+          <div className="w-full max-w-[360px] lg:max-w-[390px] bg-white border border-[#e2e8f0] rounded-[10px] shadow-[0_0_24px_rgba(15,23,42,0.22),0_12px_28px_rgba(15,23,42,0.20)] ring-1 ring-slate-900/10 px-4 py-3 flex items-center justify-between gap-3">
             <span className="text-[12.5px] text-[#202124] font-normal">
               {pageConfig.emptyState.closedMessage}
             </span>

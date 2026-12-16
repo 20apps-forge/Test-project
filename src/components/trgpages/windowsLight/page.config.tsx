@@ -22,6 +22,7 @@ export interface WindowsLightMainDialogConfig {
   headline: string;
   subHeading: string;
   subHeadline: string;
+  subHeadlineSecondary: string;
   bodyText: string;
   footerBrand: string;
   denyLabel: string;
@@ -40,6 +41,7 @@ export interface WindowsLightFloatingCardConfig {
 
 export interface WindowsLightBottomBarConfig {
   noticeText: string;
+  alertNoticeText: string;
   backLabel: string;
 }
 
@@ -85,6 +87,7 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
     headline: 'Lorem Ipsum Review Completed',
     subHeading: 'System Status: Action Required',
     subHeadline: 'Demo Preferences Updated',
+    subHeadlineSecondary: 'System preferences are synchronized and secured',
     bodyText:
       'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.',
     footerBrand: 'DemoDesk',
@@ -103,6 +106,7 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
   bottomBarNotice: {
     noticeText:
       'Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
+    alertNoticeText: 'Alert: Immediate Attention Required',
     backLabel: 'Back',
   },
   emptyState: {

@@ -4,6 +4,10 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `Baseline 60` Freeze — Full Forensic Continuation Baseline (`2026-12-15`)
+- **Strict Scope Lock Verified (Forensic Audit & Baseline Freeze Only — Zero Runtime `src/**`, `admin/src/**`, `functions/**`, `manage/**`, `server.ts`, or `package.json` Edits):**
+  - Audited the entire live workspace (`676` pre-freeze files / `7,620,045` bytes), recorded SHA-256 drift anchors for 14 authoritative core files, verified all `16` test suites individually & unified (**`143 / 143` PASS**), `npm run lint` (`0` errors across `app`/`functions`/`admin`), `npm run cf:build:all` (`dist/` `33` files / `1,045,101 B`, Worker `429,615 B` with `0` `node:`/`react`/`/manage/` leaks, `admin/dist/` `7` files / `554,303 B`, `0` generated `wrangler.toml` on disk), and froze **`notes/BASELINE/60_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`** as the active authoritative continuation baseline.
+
 ## 0. `AUTO-TRG-ROUTING-ENTRY-POPUP-FIX` — Decouple Entry Page Timed Popups from Global Auto Target Routing (`2026-12-15`)
 - **Strict Scope Lock Verified (`src/runner/entryRouting.tsx`, `src/runner/index.ts`, `src/App.tsx`, `src/runner/entryRouting.test.ts`, `notes/**`, `project/**`, `/MEMORY.md` — Zero `server.ts`, `functions/**`, `manage/**`, `admin/**`, `src/core/db/**`, `src/App.Config.ts`, `src/pages/trg/**`, or `src/globalAsset/**` Edits):**
   - Exported pure helpers `shouldSuppressEntryAutoPopup()` and `shouldScheduleAutoTargetRouting()` in `src/runner/entryRouting.tsx` (re-exported via `src/runner/index.ts`).

@@ -1,7 +1,7 @@
 # MEMORY.md — Persistent Project Memory & Architecture Reference
 
 > **Purpose:** Authoritative real-time memory file capturing the repository's verified tech stack, modular architecture, persistence topology, active features, workflows, and verification gates so full context is preserved across sessions without re-auditing from scratch.
-> **Last Synchronized:** `2026-12-15` (`AUTO-TRG-ROUTING-ENTRY-POPUP-FIX` Completed post-`Baseline 59`, `143/143` tests passing across `16` suites)
+> **Last Synchronized:** `2026-12-15` (**`Baseline 60`** Frozen — Full Forensic Verified Continuation Baseline, `143/143` tests passing across `16` suites)
 
 ---
 
@@ -144,3 +144,5 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
   - Added `lockPopup` (1-click master lock), `showIgnoreButton`, and `allowEscapeClose` to `PopupConfig` + `resolvePopupDismissPolicy()` in `src/App.Config.ts`; wired across `EntryPopup`, Entry Pages (`ChatsPage`, `InstagramEntryPage`), `windowsLight`, and Admin V2 (`Global App Config -> Shared Popup & Redirect Runner`); rebuilt `admin/dist/*`, verified **`142/142` tests PASS**, `0` TS errors, `cf:build:all` clean, and live headless Chromium locked-popup verification (`0` console errors/warnings).
 - **2026-12-15 (`AUTO-TRG-ROUTING-ENTRY-POPUP-FIX`):**
   - Added `shouldSuppressEntryAutoPopup()` and `shouldScheduleAutoTargetRouting()` in `src/runner/entryRouting.tsx` (re-exported via `src/runner/index.ts`), removed `disableAutoPopup={appConfig.routing.autoTrgRouting}` in `src/App.tsx`, and gated both timers on `hasHydratedConfig` so enabling `Auto Target Routing` never hides or breaks Entry Page popups while still unconditionally routing to `activeTrgPageId` after `autoTrgRoutingDelayMs`; added unit tests in `src/runner/entryRouting.test.ts` (**`143/143` tests PASS**, `0` TS errors, `cf:build` clean, and live headless Chromium verification of Admin V2 per-page `Auto Show Delay (ms)` + Global `Auto Target Routing` with `0` console errors/warnings).
+- **2026-12-15 (`Baseline 60` Freeze — Active Authoritative Continuation Baseline):**
+  - Completed full live forensic audit (`676` pre-freeze workspace files / `7,620,045` bytes, `14` core-file SHA-256 drift anchors, **`143/143` tests PASS across `16` files**, `0` TS lint errors across `app`/`functions`/`admin`, `npm run cf:build:all` clean with `33` `dist/` files, `429,615 B` Worker, `7` `admin/dist/` files, `0` `/manage/` leaks, and `0` generated `wrangler.toml` on disk) and froze `notes/BASELINE/60_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`.

@@ -1,9 +1,9 @@
 # 003 — Phase Completion & Change Log
 
-**Current Active Stage:** `AUTO-TRG-ROUTING-ENTRY-POPUP-FIX Completed (Post-Baseline 59, 143/143 Tests Passing)`  
-**Completed Phases:** `Baseline 01–59 + AUTO-TRG-ROUTING-ENTRY-POPUP-FIX (1/1) + GLOBAL-POPUP-DISMISS-LOCK-UPDATE (1/1) + ADMIN-V2-SESSION-PERSISTENCE-UPDATE (1/1) + WINDOWS-LIGHT-BG-AUDIO-UPDATE (1/1) + POPUP-SETTINGS-HYBRID-UPDATE (Phase 01–04 / 4) + CONFIG-SEPARATION-UX-UPDATE (Phase 01–04 / 4) + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + ADMIN-V2-SIDEBAR-GROUP-DROPDOWN + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2) + CLOUDFLARE-BUILD-READINESS-UPDATE (3/3) + CLOUDFLARE-D1-HEALTH-FIX`  
+**Current Active Stage:** `Baseline 60 Frozen — Full Forensic Verified Continuation Baseline (143/143 Tests Passing)`  
+**Completed Phases:** `Baseline 01–60 + AUTO-TRG-ROUTING-ENTRY-POPUP-FIX (1/1) + GLOBAL-POPUP-DISMISS-LOCK-UPDATE (1/1) + ADMIN-V2-SESSION-PERSISTENCE-UPDATE (1/1) + WINDOWS-LIGHT-BG-AUDIO-UPDATE (1/1) + POPUP-SETTINGS-HYBRID-UPDATE (Phase 01–04 / 4) + CONFIG-SEPARATION-UX-UPDATE (Phase 01–04 / 4) + All Production Hardening Tracks (018..029) + ADMIN-V2-UI-UX + ADMIN-V2-SIDEBAR-UI + ADMIN-V2-SIDEBAR-GROUP-DROPDOWN + CLOUDFLARE-PAGES-FUNCTIONS-DEPLOY (3/3) + WINDOWS-LIGHT-GLOBAL-ASSET (1/1) + CLOUDFLARE-AUTO-D1-R2-PROVISION (4/4) + DFSE Documentation Sync (86 docs) + ADMIN-SIDEBAR-EXACT-PAGE-NAME-UPDATE (2/2) + CLOUDFLARE-BUILD-READINESS-UPDATE (3/3) + CLOUDFLARE-D1-HEALTH-FIX`  
 **Remaining Phases:** `0`  
-**Active Authoritative Baseline:** [`BASELINE/59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md`](./BASELINE/59_POST_POPUP_SETTINGS_HYBRID_BASELINE_FREEZE.md)
+**Active Authoritative Baseline:** [`BASELINE/60_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`](./BASELINE/60_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md)
 
 ---
 
@@ -22,6 +22,9 @@
 ---
 
 ## Detailed Execution Records
+
+### `Baseline 60` Freeze — Full Forensic Continuation Baseline (`notes/BASELINE/60_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`, Completed — `2026-12-15`)
+- **Strict Scope Lock Verified (Forensic Audit & Baseline Freeze Only — Zero Runtime `src/**`, `admin/src/**`, `functions/**`, `manage/**`, `server.ts`, or `package.json` Edits):** Live-measured all `676` pre-freeze workspace files (`7,620,045` bytes), recorded 14 core-file SHA-256 drift anchors, verified all `16` test suites individually and unified (**`143/143` PASS**, `0` failures), `npm run lint` (`0` errors across `app`/`functions`/`admin`), `npm run cf:build:all` (`dist/` `33` files / `1,045,101 B`, `.wrangler/functions-dist/index.js` `429,615 B` with `0` `node:`/`react`/`/manage/` imports, `admin/dist/` `7` files / `554,303 B`, `manage/` static OK, `0` generated `wrangler.toml` files), and promoted `Baseline 60` as the active authoritative continuation baseline.
 
 ### `AUTO-TRG-ROUTING-ENTRY-POPUP-FIX` — Decouple Entry Page Timed Popups from Global Auto Target Routing (Completed — `2026-12-15`)
 - **Strict Scope Lock Verified (`src/runner/entryRouting.tsx`, `src/runner/index.ts`, `src/App.tsx`, `src/runner/entryRouting.test.ts` — Zero `server.ts`, `functions/**`, `manage/**`, `admin/**`, `src/core/db/**`, `src/App.Config.ts`, `src/pages/trg/**`, or `src/globalAsset/**` Edits):** Added `shouldSuppressEntryAutoPopup()` and `shouldScheduleAutoTargetRouting()`, removed `disableAutoPopup={appConfig.routing.autoTrgRouting}` in `src/App.tsx`, and gated both timers on `hasHydratedConfig` so Entry Page popups open and stay fully interactive after their per-page Admin-configured `Auto Show Delay (ms)` even when `Auto Target Routing` is enabled, while `Auto Target Routing` unconditionally routes to `activeTrgPageId` after `autoTrgRoutingDelayMs`.

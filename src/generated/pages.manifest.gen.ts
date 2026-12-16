@@ -103,7 +103,8 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
         "brandTitle": "Instagram",
         "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
         "acceptLabel": "Accept",
-        "ignoreLabel": "Ignore"
+        "ignoreLabel": "Ignore",
+        "closeAriaLabel": "Close notice"
       },
       "inbox": {
         "title": "Direct Messages",
@@ -145,8 +146,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
     "config": {
       "pageId": "support-center",
       "header": {
-        "sectionPrefix": "Support Center",
-        "backToEntryLabel": "Back to Entry"
+        "sectionPrefix": "Support Center"
       },
       "overview": {
         "topicsHeading": "Recommended Help Topics"
@@ -218,8 +218,7 @@ export const PAGE_MANIFESTS: Record<string, PageManifestJson> = {
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-        "alertNoticeText": "Alert: Immediate Attention Required",
-        "backLabel": "Back"
+        "alertNoticeText": "Alert: Immediate Attention Required"
       },
       "emptyState": {
         "showReopenButton": true,
@@ -329,7 +328,8 @@ export const INSTALLED_ENTRY_MANIFESTS: readonly PageManifestJson[] = [
         "brandTitle": "Instagram",
         "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
         "acceptLabel": "Accept",
-        "ignoreLabel": "Ignore"
+        "ignoreLabel": "Ignore",
+        "closeAriaLabel": "Close notice"
       },
       "inbox": {
         "title": "Direct Messages",
@@ -374,8 +374,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
     "config": {
       "pageId": "support-center",
       "header": {
-        "sectionPrefix": "Support Center",
-        "backToEntryLabel": "Back to Entry"
+        "sectionPrefix": "Support Center"
       },
       "overview": {
         "topicsHeading": "Recommended Help Topics"
@@ -447,8 +446,7 @@ export const INSTALLED_TRG_MANIFESTS: readonly PageManifestJson[] = [
       },
       "bottomBarNotice": {
         "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-        "alertNoticeText": "Alert: Immediate Attention Required",
-        "backLabel": "Back"
+        "alertNoticeText": "Alert: Immediate Attention Required"
       },
       "emptyState": {
         "showReopenButton": true,
@@ -511,7 +509,8 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
       "brandTitle": "Instagram",
       "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
       "acceptLabel": "Accept",
-      "ignoreLabel": "Ignore"
+      "ignoreLabel": "Ignore",
+      "closeAriaLabel": "Close notice"
     },
     "inbox": {
       "title": "Direct Messages",
@@ -530,8 +529,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
   "support-center": {
     "pageId": "support-center",
     "header": {
-      "sectionPrefix": "Support Center",
-      "backToEntryLabel": "Back to Entry"
+      "sectionPrefix": "Support Center"
     },
     "overview": {
       "topicsHeading": "Recommended Help Topics"
@@ -571,8 +569,7 @@ export const DEFAULT_PAGES_CONFIG: Record<string, Record<string, unknown>> = {
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-      "alertNoticeText": "Alert: Immediate Attention Required",
-      "backLabel": "Back"
+      "alertNoticeText": "Alert: Immediate Attention Required"
     },
     "emptyState": {
       "showReopenButton": true,

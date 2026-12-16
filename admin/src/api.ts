@@ -206,36 +206,47 @@ export async function apiFetch<T>(
   }
 }
 
+export interface AdminConfigMutationResult {
+  config: GlobalAppConfig;
+  chats?: AdminChat[];
+  profileConfig?: ProfileConfig;
+  configRevision?: string;
+  unchanged?: boolean;
+  history?: ConfigHistoryEntry[];
+}
+
 export async function connectAndSync(
   apiBaseUrl: string,
   authToken: string
 ): Promise<SyncedAdminSnapshot> {
-  const [health, schema, configRes, historyRes, chatsRes, tasksRes] =
+  const [health, schema, adminConfigRes, historyRes, tasksRes] =
     await Promise.all([
       apiFetch<AdminHealth>(apiBaseUrl, authToken, '/api/admin/health'),
       apiFetch<AdminSchema>(apiBaseUrl, authToken, '/api/admin/schema'),
-      apiFetch<{ config: GlobalAppConfig }>(apiBaseUrl, authToken, '/api/config'),
+      apiFetch<{
+        config: GlobalAppConfig;
+        chats?: AdminChat[];
+        threadsByChatId?: Record<string, AdminThreadItem[]>;
+        profileConfig?: ProfileConfig;
+        configRevision?: string;
+      }>(apiBaseUrl, authToken, '/api/admin/config'),
       apiFetch<{ history?: ConfigHistoryEntry[] }>(
         apiBaseUrl,
         authToken,
         '/api/admin/config/history'
       ),
-      apiFetch<{
-        chats?: AdminChat[];
-        threadsByChatId?: Record<string, AdminThreadItem[]>;
-        profileConfig?: ProfileConfig;
-      }>(apiBaseUrl, authToken, '/api/chats'),
       apiFetch<{ tasks?: AdminTask[] }>(apiBaseUrl, authToken, '/api/admin/tasks'),
     ]);
 
   return {
     health,
     schema,
-    config: configRes.config,
+    config: adminConfigRes.config,
+    configRevision: adminConfigRes.configRevision,
     configHistory: Array.isArray(historyRes.history) ? historyRes.history : [],
-    chats: Array.isArray(chatsRes.chats) ? chatsRes.chats : [],
-    threadsByChatId: chatsRes.threadsByChatId || {},
-    profileConfig: chatsRes.profileConfig || null,
+    chats: Array.isArray(adminConfigRes.chats) ? adminConfigRes.chats : [],
+    threadsByChatId: adminConfigRes.threadsByChatId || {},
+    profileConfig: adminConfigRes.profileConfig || null,
     tasks: Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [],
   };
 }
@@ -243,30 +254,35 @@ export async function connectAndSync(
 export async function fetchConfigHistory(
   apiBaseUrl: string,
   authToken: string
-): Promise<ConfigHistoryEntry[] | null> {
-  try {
-    const res = await apiFetch<{ history?: ConfigHistoryEntry[] }>(
-      apiBaseUrl,
-      authToken,
-      '/api/admin/config/history'
+): Promise<ConfigHistoryEntry[]> {
+  const res = await apiFetch<{ history?: ConfigHistoryEntry[] }>(
+    apiBaseUrl,
+    authToken,
+    '/api/admin/config/history'
+  );
+  if (!Array.isArray(res.history)) {
+    throw new AdminApiError(
+      '[INVALID_RESPONSE] Invalid config history payload received.',
+      502,
+      'INVALID_RESPONSE'
     );
-    return Array.isArray(res.history) ? res.history : null;
-  } catch {
-    return null;
   }
+  return res.history;
 }
 
 export function saveConfigPatch(
   apiBaseUrl: string,
   authToken: string,
-  patch: Record<string, unknown>
-): Promise<{ config: GlobalAppConfig }> {
-  return apiFetch<{ config: GlobalAppConfig }>(
+  patch: Record<string, unknown>,
+  expectedRevision?: string
+): Promise<AdminConfigMutationResult> {
+  return apiFetch<AdminConfigMutationResult>(
     apiBaseUrl,
     authToken,
     '/api/admin/config',
     {
       method: 'PATCH',
+      headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined,
       body: JSON.stringify(patch),
     }
   );
@@ -274,27 +290,33 @@ export function saveConfigPatch(
 
 export function resetConfigToDefaults(
   apiBaseUrl: string,
-  authToken: string
-): Promise<{ config: GlobalAppConfig }> {
-  return apiFetch<{ config: GlobalAppConfig }>(
+  authToken: string,
+  expectedRevision?: string
+): Promise<AdminConfigMutationResult> {
+  return apiFetch<AdminConfigMutationResult>(
     apiBaseUrl,
     authToken,
     '/api/admin/config/reset',
-    { method: 'POST' }
+    {
+      method: 'POST',
+      headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined,
+    }
   );
 }
 
 export function rollbackConfigSnapshot(
   apiBaseUrl: string,
   authToken: string,
-  id: string
-): Promise<{ config: GlobalAppConfig; history?: ConfigHistoryEntry[] }> {
-  return apiFetch<{ config: GlobalAppConfig; history?: ConfigHistoryEntry[] }>(
+  id: string,
+  expectedRevision?: string
+): Promise<AdminConfigMutationResult> {
+  return apiFetch<AdminConfigMutationResult>(
     apiBaseUrl,
     authToken,
     '/api/admin/config/rollback',
     {
       method: 'POST',
+      headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined,
       body: JSON.stringify({ id }),
     }
   );

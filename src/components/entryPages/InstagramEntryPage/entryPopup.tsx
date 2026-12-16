@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { X } from 'lucide-react';
 import {
   INSTAGRAM_PAGE_CONFIG,
   type InstagramPageConfig,
@@ -11,6 +12,7 @@ export interface InstagramEntryPopupProps {
   config?: InstagramPageConfig['entryPopup'];
   closeOnBackdropClick?: boolean;
   backdropBlur?: boolean;
+  showCloseIcon?: boolean;
   showIgnoreButton?: boolean;
   allowEscapeClose?: boolean;
 }
@@ -22,6 +24,7 @@ export function InstagramEntryPopup({
   config = INSTAGRAM_PAGE_CONFIG.entryPopup,
   closeOnBackdropClick = false,
   backdropBlur = false,
+  showCloseIcon = true,
   showIgnoreButton = true,
   allowEscapeClose = true,
 }: InstagramEntryPopupProps) {
@@ -56,7 +59,17 @@ export function InstagramEntryPopup({
         backdropBlur ? 'backdrop-blur-[2px] ' : ''
       }p-4`}
     >
-      <div className="bg-white w-full max-w-[520px] px-6 py-8 sm:px-[30px] sm:py-[40px] rounded-[16px] shadow-[0_8px_30px_rgba(0,0,0,0.3)] text-center box-border">
+      <div className="relative bg-white w-full max-w-[520px] px-6 py-8 sm:px-[30px] sm:py-[40px] rounded-[16px] shadow-[0_8px_30px_rgba(0,0,0,0.3)] text-center box-border">
+        {showCloseIcon && (
+          <button
+            type="button"
+            onClick={onIgnore}
+            aria-label={config.closeAriaLabel || 'Close notice'}
+            className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#65676b] hover:bg-[#f2f2f2] hover:text-[#1c1e21] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7da5ff]/40"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
         <div className="inline-block px-[20px] py-[8px] bg-white border border-[#f0f2f5] rounded-[8px] mb-[25px] shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
           <h2
             id="instagram-entry-popup-logo"

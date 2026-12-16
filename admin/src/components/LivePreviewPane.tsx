@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 import { resolveSafeHttpBaseUrl } from '../api';
 import type { PreviewViewport } from '../types';
@@ -11,6 +12,9 @@ interface LivePreviewPaneProps {
   onReload: () => void;
 }
 
+const DESKTOP_VIRTUAL_WIDTH = 1440;
+const MOBILE_PREVIEW_WIDTH = 390;
+
 export function LivePreviewPane({
   apiBaseUrl,
   viewport,
@@ -18,6 +22,33 @@ export function LivePreviewPane({
   onChangeViewport,
   onReload,
 }: LivePreviewPaneProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 635, height: 720 });
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const nextWidth = Math.max(240, el.clientWidth - 24);
+      const nextHeight = Math.max(420, el.clientHeight - 24);
+      setStageSize((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
   const base = resolveSafeHttpBaseUrl(apiBaseUrl);
   const previewUrl = `${base}/?_preview_ts=${previewNonce}`;
   let isCrossOrigin = false;
@@ -29,6 +60,14 @@ export function LivePreviewPane({
     isCrossOrigin = false;
   }
 
+  const desktopScale = Math.min(1, stageSize.width / DESKTOP_VIRTUAL_WIDTH);
+  const desktopScaledWidth = Math.round(DESKTOP_VIRTUAL_WIDTH * desktopScale);
+  const desktopVirtualHeight = Math.max(
+    720,
+    Math.round(stageSize.height / Math.max(0.2, desktopScale))
+  );
+  const desktopScaledHeight = Math.round(desktopVirtualHeight * desktopScale);
+
   return (
     <aside
       id="preview-pane"
@@ -38,7 +77,11 @@ export function LivePreviewPane({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-[var(--ui-text)]">Live Preview</span>
-          <Badge>{viewport === 'mobile' ? '390px' : '1440px'}</Badge>
+          <Badge>
+            {viewport === 'mobile'
+              ? `${MOBILE_PREVIEW_WIDTH}px`
+              : `${DESKTOP_VIRTUAL_WIDTH}px (${Math.round(desktopScale * 100)}%)`}
+          </Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -83,19 +126,37 @@ export function LivePreviewPane({
         </div>
       )}
 
-      <div className="flex flex-1 items-start justify-center overflow-auto p-3">
-        <div
-          className={`h-full min-h-[520px] overflow-hidden border border-[var(--ui-border)] bg-white transition-all ${
-            viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full max-w-[1440px]'
-          }`}
-        >
-          <iframe
-            src={previewUrl}
-            title="Public App Live Preview"
-            className="block h-full min-h-[520px] w-full border-0"
-          />
-        </div>
+      <div ref={stageRef} className="flex flex-1 items-start justify-center overflow-auto p-3">
+        {viewport === 'mobile' ? (
+          <div className="h-full min-h-[520px] w-[390px] max-w-full overflow-hidden border border-[var(--ui-border)] bg-white">
+            <iframe
+              src={previewUrl}
+              title="Public App Live Preview"
+              className="block h-full min-h-[520px] w-full border-0"
+            />
+          </div>
+        ) : (
+          <div
+            style={{
+              width: `${desktopScaledWidth}px`,
+              height: `${desktopScaledHeight}px`,
+            }}
+            className="shrink-0 overflow-hidden border border-[var(--ui-border)] bg-white"
+          >
+            <iframe
+              src={previewUrl}
+              title="Public App Live Preview"
+              style={{
+                width: `${DESKTOP_VIRTUAL_WIDTH}px`,
+                height: `${desktopVirtualHeight}px`,
+                transform: `scale(${desktopScale})`,
+              }}
+              className="block origin-top-left border-0"
+            />
+          </div>
+        )}
       </div>
     </aside>
   );
 }
+

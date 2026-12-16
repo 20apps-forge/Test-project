@@ -8,21 +8,21 @@
 2. A **default export** (`export default MyTrgPage;`) — required by `scripts/sync-pages.ts` -> `src/generated/pages.ui.gen.ts`.
 
 ## 2. Standard Target Props (`TrgPageRenderer`)
-Target pages rendered via `TrgPageRenderer` (`src/trgCore/TrgPageRenderer.tsx`) receive:
+Target pages rendered via `TrgPageRenderer` (`src/trgCore/TrgPageRenderer.tsx` lines `78-86`) receive:
 ```ts
 export interface TrgPageCommonProps {
   activeTrgPageId: TrgPageId;
   activeChat: ChatItem | null;
   entryProviderLabel: string;
+  popupConfig?: PopupConfig;
+  pageConfig?: Record<string, unknown>;
   onSelectTrgPage: (id: TrgPageId) => void;
   onBackToEntry: () => void;
-  secondaryTargetLabel?: string;
-  onSelectSecondaryTarget?: () => void;
-  pageConfig?: Record<string, unknown>;
 }
 ```
-- Optional decision callback (used by `windowsLight`, passed as `onDecision={props.onWindowsLightDecision}` in `TrgPageRenderer.tsx` L49):
-  `onDecision?: (decision: 'allow' | 'deny') => void;`
+- Equivalent TypeScript derivation from [`TrgPageRenderer.tsx`](../../src/trgCore/TrgPageRenderer.tsx):
+  `Omit<TrgPageRendererProps, 'fallbackTrgPageId' | 'pagesConfig' | 'errorBanner' | 'onDismissError'> & { pageConfig?: Record<string, unknown> }`
+- **Renderer-only props (`TrgPageRendererProps`, `lines 9-20`):** `fallbackTrgPageId`, `pagesConfig` (resolved by `TrgPageRenderer` into `pageConfig={props.pagesConfig?.[trgConfig.componentPageId]}`), `errorBanner`, and `onDismissError` are consumed by `TrgPageRenderer` itself and not forwarded to `Page.tsx`.
 
 ## 3. Multi-Route Mapping (`routeIds`)
 - A single `trg` page package (`pageId: "support-center"`) can serve multiple `routeIds` (e.g. `["support-help", "support-privacy", "support-account"]`).

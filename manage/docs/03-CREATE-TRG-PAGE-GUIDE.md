@@ -41,14 +41,19 @@ Follow every step below in order to create a bug-free `trg` (target) page.
 - Accept `TrgPageCommonProps` ([`trg-page.props.schema.md`](../schema/trg-page.props.schema.md)).
 - **CRITICAL:** Include **export default** so `scripts/sync-pages.ts` can import it cleanly:
 ```tsx
-import { TrgPageCommonProps } from '../../../trgCore/TrgPageRenderer';
+import type { TrgPageRendererProps } from '../../../trgCore/TrgPageRenderer';
+
+type BillingHelpPageProps = Omit<
+  TrgPageRendererProps,
+  'fallbackTrgPageId' | 'pagesConfig' | 'errorBanner' | 'onDismissError'
+> & { pageConfig?: Record<string, unknown> };
 
 export function BillingHelpPage({
   activeTrgPageId,
   entryProviderLabel,
   onBackToEntry,
   onSelectTrgPage,
-}: TrgPageCommonProps) {
+}: BillingHelpPageProps) {
   return (
     <main className="flex-1 overflow-y-auto bg-fb-bg p-6">
       <div className="max-w-3xl mx-auto bg-white rounded-xl p-6 shadow-sm">

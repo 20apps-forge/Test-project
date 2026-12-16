@@ -104,6 +104,7 @@ export interface SyncedAdminSnapshot {
   health: AdminHealth;
   schema: AdminSchema;
   config: GlobalAppConfig;
+  configRevision?: string;
   configHistory: ConfigHistoryEntry[];
   chats: AdminChat[];
   threadsByChatId: Record<string, AdminThreadItem[]>;

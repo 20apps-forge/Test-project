@@ -439,6 +439,7 @@ export function InstagramEntryPage({
         config={pageConfig.entryPopup}
         closeOnBackdropClick={dismissPolicy.closeOnBackdropClick}
         backdropBlur={popupConfig.backdropBlur}
+        showCloseIcon={dismissPolicy.showCloseIcon}
         showIgnoreButton={dismissPolicy.showIgnoreButton}
         allowEscapeClose={dismissPolicy.allowEscapeClose}
         onAccept={handleAcceptTimedPopup}

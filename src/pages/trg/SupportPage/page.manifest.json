@@ -19,8 +19,7 @@
   "config": {
     "pageId": "support-center",
     "header": {
-      "sectionPrefix": "Support Center",
-      "backToEntryLabel": "Back to Entry"
+      "sectionPrefix": "Support Center"
     },
     "overview": {
       "topicsHeading": "Recommended Help Topics"

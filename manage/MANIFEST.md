@@ -7,10 +7,10 @@
 | File | `README.md` | Overview of `/manage/` dev UI, `schema/`, and `docs/`. |
 | File | `MANIFEST.md` | This directory inventory. |
 | File | `index.html` | Dev-only `/manage/` UI shell. |
-| File | `app.js` | Dev-only manifest inspector, flat config editor (array/number/boolean/string safe), and ZIP import/export controller. |
-| File | `zip.js` | Browser-side uncompressed ZIP archive reader/writer for page packages. |
+| File | `app.js` | Dev-only manifest inspector, flat config editor (`null`-locked, array/number/boolean/string safe), and ZIP import/export controller. |
+| File | `zip.js` | Browser-side uncompressed ZIP archive reader/writer for page packages (with ZIP32 bounds & CRC-32 checks). |
 | File | `styles.css` | Stylesheet for `/manage/` UI. |
-| File | `wrangler.toml` | Cloudflare Pages config (`pages_build_output_dir = "."`) for direct or standalone-repo deployment. |
+| File | `wrangler.template.toml` | Cloudflare Pages config template (`pages_build_output_dir = "."`) for direct or standalone-repo deployment (`wrangler.toml` is gitignored). |
 | File | `_headers` | Cloudflare Pages security & cache headers. |
 | File | `package.json` | Standalone `npm run build` / `npm run deploy` scripts for separate-repo Cloudflare Pages builds. |
 | File | `CLOUDFLARE-DEPLOY.md` | Step-by-step guide to deploy `manage/` on Cloudflare Pages (monorepo or standalone repo). |

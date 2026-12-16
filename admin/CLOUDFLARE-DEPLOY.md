@@ -35,8 +35,8 @@ npm run cf:deploy
    - Set `CORS_ALLOWED_ORIGIN` to your deployed Admin Pages origin(s) — comma-separated allowlists are supported (e.g., `https://messenger-clone-admin.pages.dev,http://localhost:3001`) — so browser requests from `admin/` to `/api/admin/*` succeed with dynamic `Vary: Origin`.
    - To enable cross-origin **Live Public Preview** (`LivePreviewPane`) iframe embedding on either Node.js Express OR Cloudflare Pages, set `ADMIN_FRAME_ANCESTORS` to space/comma-separated `http:`/`https:` Admin origins (e.g., `ADMIN_FRAME_ANCESTORS="https://messenger-clone-admin.pages.dev"`). During `vite build`, `vite.config.ts` automatically replaces `X-Frame-Options: SAMEORIGIN` in `dist/_headers` with `Content-Security-Policy: frame-ancestors 'self' <origins>`.
 2. On the **`admin/` Cloudflare Pages project** (optional non-secret build variable, documented in `admin/.env.example`):
-   - Set `VITE_API_BASE_URL=https://messenger-clone.pages.dev` to pre-fill the Public API URL field on the login gate when `localStorage` is empty.
-   - Never put `API_AUTH_TOKEN` in `VITE_*` variables inside `admin/`. Enter it directly in the Admin V2 login gate (stored in memory only).
+   - Set `VITE_API_BASE_URL=https://messenger-clone.pages.dev` to pre-fill the Public API URL field on the login gate when `sessionStorage` and `localStorage` have no saved URL.
+   - Never put `API_AUTH_TOKEN` in `VITE_*` variables inside `admin/`. Enter it directly in the Admin V2 login gate (stored only in active-tab browser `sessionStorage` under `'admin-v2-session'`, never persisted to `localStorage` or bundled in `VITE_*`).
 
 ## Local Development & Optional Production `/admin/` Mount
 - Run standalone dev server on port `3001`:

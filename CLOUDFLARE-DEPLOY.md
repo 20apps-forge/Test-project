@@ -29,7 +29,7 @@
 ## 2. প্রজেক্ট ১: Public Website + Edge Functions (`messenger-clone`) — Auto D1 & R2 সহ
 
 ### ধাপ ২.১ — Cloudflare API Token তৈরি (Auto D1 & R2 তৈরি করার জন্য)
-আপনি যদি চান প্রথমবার বিল্ড হওয়ার সময় প্রজেক্ট নিজে থেকেই **Cloudflare D1 Database (`messenger-db`)** এবং **Cloudflare R2 Storage (`messenger-storage`)** তৈরি করে নিক এবং পরবর্তী রিবিল্ডগুলোতে সেটিই বারবার রিইউজ করুক:
+আপনি যদি চান প্রথমবার বিল্ড হওয়ার সময় প্রজেক্ট নিজে থেকেই **Cloudflare D1 Database (`messenger-db`)** এবং **Cloudflare R2 Storage (`messenger-clone-r2`)** তৈরি করে নিক এবং পরবর্তী রিবিল্ডগুলোতে সেটিই বারবার রিইউজ করুক:
 1. Cloudflare ড্যাশবোর্ডে যান: **My Profile → API Tokens → Create Token → Create Custom Token**।
 2. নিচের ৩টি পারমিশন দিন:
    - `Account` → `D1` → **`Edit`**
@@ -55,10 +55,11 @@
 CLOUDFLARE_API_TOKEN=আপনার_ক্লাউডফ্লেয়ার_এপিআই_টোকেন
 CLOUDFLARE_ACCOUNT_ID=আপনার_ক্লাউডফ্লেয়ার_অ্যাকাউন্ট_আইডি
 
-# ২) ঐচ্ছিক কাস্টম নাম (না দিলে ডিফল্ট নামগুলো ব্যবহৃত হবে):
+# ২) ঐচ্ছিক কাস্টম নাম ও বিল্ড গার্ড (না দিলে ডিফল্ট মান ব্যবহৃত হবে):
 CF_PAGES_PROJECT_NAME=messenger-clone
 CF_D1_DATABASE_NAME=messenger-db
-CF_R2_BUCKET_NAME=messenger-storage
+CF_R2_BUCKET_NAME=messenger-clone-r2
+CF_AUTO_PROVISION_STRICT=false
 
 # ৩) Admin API সিকিউরিটি টোকেন (/api/admin/* প্রোটেক্ট করার জন্য বাধ্যতামূলক):
 API_AUTH_TOKEN=যেকোনো_একটি_শক্তিশালী_গোপন_টোকেন_দিন
@@ -73,8 +74,8 @@ ADMIN_FRAME_ANCESTORS=https://messenger-clone-admin.pages.dev,https://page-manag
 > **অটো-প্রভিশনিং এবং Setup-Wizard ENV প্রোটেকশন কীভাবে কাজ করে (`scripts/cf-auto-provision.ts` + `wrangler.template.toml`):**
 > - **Setup-Wizard ENV ১০০% সুরক্ষিত:** রিপোজিটরির রুটে স্থায়ী `wrangler.toml` ট্র্যাক না করে `wrangler.template.toml` রাখা হয়েছে (এবং `/wrangler.toml` gitignored)। ফলে আপনি Cloudflare Pages-এ প্রজেক্ট তৈরির সময় (Connect to Git স্ক্রিনে) যে Environment Variables সেট করবেন, বিল্ডের শুরুতে Cloudflare সেটি আর কখনোই মুছে ফেলবে না (`Build environment variables: (none found)` সমস্যাটি আর কখনোই হবে না)।
 > - **প্রজেক্টের নাম অটো-ডিটেক্ট (`CF_PAGES_URL`):** আপনি প্রজেক্টের নাম `public-bsd` বা অন্য যাই দিন না কেন, বিল্ডের সময় `CF_PAGES_URL` থেকে স্ক্রিপ্টটি স্বয়ংক্রিয়ভাবে প্রজেক্টের নাম শনাক্ত করে নেয়।
-> - **১ম বিল্ডে (First Build):** `npm run build` চলার সময় `prebuild` হুক স্বয়ংক্রিয়ভাবে `npm run pages:sync && npm run cf:provision` চালায়। এটি Cloudflare API দিয়ে `messenger-db` (D1) ও `messenger-clone-r2` (R2) তৈরি করে, `migrations/0001_initial.sql`-এর ৭টি টেবিল রান করে, Pages প্রজেক্টে `DB` ও `APP_R2` বাইন্ডিং যুক্ত করে, `CLOUDFLARE_API_TOKEN` ও `API_AUTH_TOKEN`-কে এনক্রিপ্টেড **Secret (`secret_text`)** হিসেবে সেভ করে এবং বিল্ডের ভেতরে ডাইনামিক `wrangler.toml` জেনারেট করে ডিপ্লয় সম্পন্ন করে।
-> - **২য় ও পরবর্তী সকল রিবিল্ডে (Rebuilds):** আগে থেকেই ড্যাশবোর্ডে সেভ থাকা ভ্যারিয়েবল ও D1/R2 স্বয়ংক্রিয়ভাবে রিইউজ হয় — নতুন কোনো ডাটাবেজ বা বাকেট তৈরি করে না।
+> - **১ম বিল্ডে (First Build):** `npm run build` চলার সময় `prebuild` হুক স্বয়ংক্রিয়ভাবে `npm run pages:sync && npm run cf:provision` চালায়। এটি Cloudflare API দিয়ে `messenger-db` (D1) ও `messenger-clone-r2` (R2) তৈরি করে, `migrations/0001_initial.sql`-এর ৭টি টেবিল রান করে, সক্রিয় ব্রাঞ্চ (`CF_PAGES_BRANCH` -> `production` বা `preview`) অনুযায়ী Pages প্রজেক্টে `DB` ও `APP_R2` বাইন্ডিং যুক্ত করে, `CLOUDFLARE_API_TOKEN` ও `API_AUTH_TOKEN`-কে এনক্রিপ্টেড **Secret (`secret_text`)** হিসেবে সেভ করে এবং বিল্ডের ভেতরে ডাইনামিক `wrangler.toml` জেনারেট করে ডিপ্লয় সম্পন্ন করে।
+> - **২য় ও পরবর্তী সকল রিবিল্ডে (Rebuilds):** আগে থেকেই ড্যাশবোর্ডে সেভ থাকা ভ্যারিয়েবল, অপর এনভায়রনমেন্টের `secret_text`, ও D1/R2 স্বয়ংক্রিয়ভাবে রিইউজ ও সুরক্ষিত থাকে — নতুন কোনো ডাটাবেজ বা বাকেট তৈরি করে না। প্রোভিশনিং API এররে বিল্ড থামাতে চাইলে `CF_AUTO_PROVISION_STRICT=true` সেট করুন।
 
 ---
 
@@ -125,7 +126,7 @@ Page Manager (`manage/`) একটি স্ট্যাটিক ইন-ব্�
 npm install
 cd admin && npm install && cd ..
 
-# ২. পেজ রেজিস্ট্রি সিঙ্ক, টাইপস্ক্রিপ্ট লিন্ট ও ১২৮টি অটোমেটেড টেস্ট রান
+# ২. পেজ রেজিস্ট্রি সিঙ্ক, টাইপস্ক্রিপ্ট লিন্ট ও ১৪৮টি অটোমেটেড টেস্ট রান
 npm run pages:sync
 npm run lint
 npm test

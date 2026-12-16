@@ -161,7 +161,8 @@ export function resolveCorsHeaders(
     return {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+      'Access-Control-Allow-Headers':
+        'Content-Type, Authorization, X-Api-Key, If-Match',
     };
   }
 
@@ -183,7 +184,8 @@ export function resolveCorsHeaders(
   return {
     'Access-Control-Allow-Origin': matchedOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Api-Key',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, X-Api-Key, If-Match',
     Vary: 'Origin',
   };
 }
@@ -572,15 +574,36 @@ export function createApiEngine(
     return threadsByChatId;
   }
 
-  let hasAppliedInitialConfiguredProfiles =
-    options.initialAppConfig?.profiles?.defaultMode === undefined ||
-    appConfig.profiles.randomizeOnReload;
+  let hasAppliedInitialConfiguredProfiles = false;
   let hasPersistedProfileConfig = false;
+
+  interface PrefetchedRandomUsersResult {
+    fetched: boolean;
+    payload?: unknown;
+    failed?: boolean;
+  }
+
+  async function prefetchAutoProfilesOutsideLock(
+    scope: ProfileScope
+  ): Promise<PrefetchedRandomUsersResult> {
+    const neededCount = chats.filter((chat) =>
+      shouldTransformChat(chat, scope)
+    ).length;
+    try {
+      const payload = await fetchRandomUsers(
+        neededCount > 0 ? neededCount : CHAT_LIST.length
+      );
+      return { fetched: true, payload };
+    } catch {
+      return { fetched: true, failed: true };
+    }
+  }
 
   async function applyProfileTransform(
     mode: ProfileMode,
     scope: ProfileScope,
-    explicitSeed?: number
+    explicitSeed?: number,
+    prefetched?: PrefetchedRandomUsersResult
   ): Promise<{ nextChats: ChatItem[]; nextProfileConfig: ProfileConfig }> {
     let resolvedSeed =
       typeof explicitSeed === 'number' && Number.isFinite(explicitSeed)
@@ -626,7 +649,15 @@ export function createApiEngine(
     let identities = null;
     let sourceUsed: ProfileConfig['sourceUsed'] = 'builtin-fallback';
     try {
-      const payload = await fetchRandomUsers(neededCount);
+      let payload: unknown = undefined;
+      if (prefetched?.fetched) {
+        if (prefetched.failed) {
+          throw new Error('Prefetched randomuser.me lookup failed');
+        }
+        payload = prefetched.payload;
+      } else {
+        payload = await fetchRandomUsers(neededCount);
+      }
       const parsed = parseRandomUserResults(payload, undefined, resolvedSeed);
       if (parsed.length > 0) {
         identities = mergeIdentitiesWithBuiltinFallback(
@@ -655,6 +686,40 @@ export function createApiEngine(
         updatedAt,
       },
     };
+  }
+
+  async function syncProfilesAfterConfigRestore(
+    prevConfigSnapshot: GlobalAppConfig,
+    nextConfigSnapshot: GlobalAppConfig,
+    prefetched?: PrefetchedRandomUsersResult
+  ): Promise<void> {
+    const profilesChanged =
+      prevConfigSnapshot.profiles.defaultMode !==
+        nextConfigSnapshot.profiles.defaultMode ||
+      prevConfigSnapshot.profiles.defaultScope !==
+        nextConfigSnapshot.profiles.defaultScope ||
+      prevConfigSnapshot.profiles.randomizeOnReload !==
+        nextConfigSnapshot.profiles.randomizeOnReload;
+    if (!profilesChanged) {
+      return;
+    }
+    hasAppliedInitialConfiguredProfiles = true;
+    if (
+      nextConfigSnapshot.profiles.randomizeOnReload ||
+      nextConfigSnapshot.profiles.defaultMode === 'default'
+    ) {
+      chats = restoreDefaultChatProfiles(chats, CHAT_LIST);
+      profileConfig = createDefaultProfileConfig();
+      return;
+    }
+    const transformed = await applyProfileTransform(
+      nextConfigSnapshot.profiles.defaultMode,
+      nextConfigSnapshot.profiles.defaultScope,
+      undefined,
+      prefetched
+    );
+    chats = transformed.nextChats;
+    profileConfig = transformed.nextProfileConfig;
   }
 
   async function syncFromPersistence(
@@ -799,7 +864,12 @@ export function createApiEngine(
     method: string,
     pathname: string,
     isMutatingRequest: boolean,
-    corsHeaders: Record<string, string>
+    corsHeaders: Record<string, string>,
+    routeContext?: {
+      preloadedBody?: ParsedJsonResult;
+      prefetchedRandomUsers?: PrefetchedRandomUsersResult;
+      prefetchedInitialRandomUsers?: PrefetchedRandomUsersResult;
+    }
   ): Promise<Response> {
     const respondJson = (
       body: unknown,
@@ -825,7 +895,9 @@ export function createApiEngine(
       hasAppliedInitialConfiguredProfiles = true;
       const transformed = await applyProfileTransform(
         appConfig.profiles.defaultMode,
-        appConfig.profiles.defaultScope
+        appConfig.profiles.defaultScope,
+        undefined,
+        routeContext?.prefetchedInitialRandomUsers
       );
       chats = transformed.nextChats;
       profileConfig = transformed.nextProfileConfig;
@@ -887,8 +959,50 @@ export function createApiEngine(
       }
     }
 
+    const getCurrentConfigRevision = (): string =>
+      computeFnv1aHex(JSON.stringify(appConfig));
+
+    const checkConfigRevisionConflict = (): Response | null => {
+      const rawIfMatch = request.headers.get('if-match')?.trim() ?? '';
+      if (!rawIfMatch || rawIfMatch === '*') {
+        return null;
+      }
+      const unweakened = rawIfMatch.replace(/^W\//i, '').trim();
+      const expectedRevision =
+        unweakened.startsWith('"') &&
+        unweakened.endsWith('"') &&
+        unweakened.length >= 2
+          ? unweakened.slice(1, -1).trim()
+          : unweakened;
+      const currentRevision = getCurrentConfigRevision();
+      if (expectedRevision !== currentRevision) {
+        return respondError(
+          409,
+          'Configuration was modified by another session. Refresh to load the latest config before saving.',
+          'CONFIG_REVISION_CONFLICT'
+        );
+      }
+      return null;
+    };
+
+    if (method === 'GET' && pathname === '/api/admin/config') {
+      return respondCachedJson(
+        {
+          config: appConfig,
+          chats,
+          threadsByChatId: buildThreadsRecord(),
+          profileConfig,
+          configRevision: getCurrentConfigRevision(),
+        },
+        'admin-cfg',
+        true
+      );
+    }
+
     if (method === 'PATCH' && pathname === '/api/admin/config') {
-      const bodyRes = await readJsonBody(request, corsHeaders);
+      const bodyRes =
+        routeContext?.preloadedBody ??
+        (await readJsonBody(request, corsHeaders));
       if (!bodyRes.ok) return bodyRes.response;
       const payload =
         '__nonObjectPayload' in bodyRes.value
@@ -898,14 +1012,37 @@ export function createApiEngine(
       if (!validation.ok) {
         return respondError(400, validation.error, 'INVALID_APP_CONFIG');
       }
+      const revisionConflictErr = checkConfigRevisionConflict();
+      if (revisionConflictErr) return revisionConflictErr;
+
       const prevConfig = appConfig;
+      const nextConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+      const patchedProfiles = validation.patch.profiles;
+      const configUnchanged =
+        JSON.stringify(nextConfig) === JSON.stringify(prevConfig);
+      const profilesAlreadySynced =
+        !patchedProfiles ||
+        ((nextConfig.profiles.randomizeOnReload ||
+          nextConfig.profiles.defaultMode === 'default')
+          ? profileConfig.mode === 'default'
+          : profileConfig.mode === nextConfig.profiles.defaultMode &&
+            profileConfig.scope === nextConfig.profiles.defaultScope);
+      if (configUnchanged && profilesAlreadySynced) {
+        return respondJson({
+          config: appConfig,
+          chats,
+          profileConfig,
+          configRevision: getCurrentConfigRevision(),
+          unchanged: true,
+        });
+      }
+
       const prevHistory = configHistory;
       const prevChats = chats;
       const prevProfileConfig = profileConfig;
       pushConfigHistory(prevConfig);
-      appConfig = resolveGlobalAppConfig(validation.patch, appConfig);
+      appConfig = nextConfig;
 
-      const patchedProfiles = validation.patch.profiles;
       if (patchedProfiles) {
         hasAppliedInitialConfiguredProfiles = true;
         if (
@@ -915,7 +1052,9 @@ export function createApiEngine(
         ) {
           const transformed = await applyProfileTransform(
             appConfig.profiles.defaultMode,
-            appConfig.profiles.defaultScope
+            appConfig.profiles.defaultScope,
+            undefined,
+            routeContext?.prefetchedRandomUsers
           );
           chats = transformed.nextChats;
           profileConfig = transformed.nextProfileConfig;
@@ -933,7 +1072,12 @@ export function createApiEngine(
         profileConfig = prevProfileConfig;
         return persistErr;
       }
-      return respondJson({ config: appConfig, chats, profileConfig });
+      return respondJson({
+        config: appConfig,
+        chats,
+        profileConfig,
+        configRevision: getCurrentConfigRevision(),
+      });
     }
 
     if (method === 'GET' && pathname === '/api/admin/config/history') {
@@ -941,7 +1085,9 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/admin/config/rollback') {
-      const bodyRes = await readJsonBody(request, corsHeaders);
+      const bodyRes =
+        routeContext?.preloadedBody ??
+        (await readJsonBody(request, corsHeaders));
       if (!bodyRes.ok) return bodyRes.response;
       if ('__nonObjectPayload' in bodyRes.value) {
         return respondError(
@@ -959,18 +1105,33 @@ export function createApiEngine(
       if (!targetEntry) {
         return respondError(404, 'Config history snapshot not found', 'HISTORY_ENTRY_NOT_FOUND');
       }
+      const revisionConflictErr = checkConfigRevisionConflict();
+      if (revisionConflictErr) return revisionConflictErr;
+
       const prevConfig = appConfig;
       const prevHistory = configHistory;
+      const prevChats = chats;
+      const prevProfileConfig = profileConfig;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig(targetEntry.config, GLOBAL_APP_CONFIG);
+      await syncProfilesAfterConfigRestore(
+        prevConfig,
+        appConfig,
+        routeContext?.prefetchedRandomUsers
+      );
       const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
+        chats = prevChats;
+        profileConfig = prevProfileConfig;
         return persistErr;
       }
       return respondJson({
         config: appConfig,
+        chats,
+        profileConfig,
+        configRevision: getCurrentConfigRevision(),
         restoredFromId: targetEntry.id,
         history: configHistory,
       });
@@ -988,17 +1149,34 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/admin/config/reset') {
+      const revisionConflictErr = checkConfigRevisionConflict();
+      if (revisionConflictErr) return revisionConflictErr;
+
       const prevConfig = appConfig;
       const prevHistory = configHistory;
+      const prevChats = chats;
+      const prevProfileConfig = profileConfig;
       pushConfigHistory(prevConfig);
       appConfig = resolveGlobalAppConfig({}, GLOBAL_APP_CONFIG);
+      await syncProfilesAfterConfigRestore(
+        prevConfig,
+        appConfig,
+        routeContext?.prefetchedRandomUsers
+      );
       const persistErr = await persistState(corsHeaders);
       if (persistErr) {
         appConfig = prevConfig;
         configHistory = prevHistory;
+        chats = prevChats;
+        profileConfig = prevProfileConfig;
         return persistErr;
       }
-      return respondJson({ config: appConfig });
+      return respondJson({
+        config: appConfig,
+        chats,
+        profileConfig,
+        configRevision: getCurrentConfigRevision(),
+      });
     }
 
     const adminChatMatch = pathname.match(/^\/api\/admin\/chats\/([^/]+)$/);
@@ -1084,7 +1262,15 @@ export function createApiEngine(
       }
 
       const prevChatState = { ...chat };
-      if (nextName !== undefined) chat.name = nextName;
+      if (nextName !== undefined) {
+        chat.name = nextName;
+        if (
+          chat.isMissedCall ||
+          /^You missed a call from .+\.$/.test(chat.lastMsg)
+        ) {
+          chat.lastMsg = `You missed a call from ${nextName}.`;
+        }
+      }
       if (nextUnread !== undefined) chat.isUnread = nextUnread;
       if (nextMuted !== undefined) chat.isMuted = nextMuted;
       if (nextBlueDot !== undefined) chat.hasBlueDot = nextBlueDot;
@@ -1172,7 +1358,9 @@ export function createApiEngine(
     }
 
     if (method === 'POST' && pathname === '/api/admin/chats/profiles') {
-      const bodyRes = await readJsonBody(request, corsHeaders);
+      const bodyRes =
+        routeContext?.preloadedBody ??
+        (await readJsonBody(request, corsHeaders));
       if (!bodyRes.ok) return bodyRes.response;
       if ('__nonObjectPayload' in bodyRes.value) {
         return respondError(
@@ -1219,8 +1407,17 @@ export function createApiEngine(
       }
       const scope = rawScope as ProfileScope;
 
-      const hasExplicitSeed =
-        typeof body.seed === 'number' && Number.isFinite(body.seed);
+      if (
+        body.seed !== undefined &&
+        (typeof body.seed !== 'number' || !Number.isSafeInteger(body.seed))
+      ) {
+        return respondError(
+          400,
+          'Invalid seed. Expected a safe integer.',
+          'INVALID_SEED'
+        );
+      }
+      const hasExplicitSeed = typeof body.seed === 'number';
       const prevChats = chats;
       const prevProfileConfig = profileConfig;
       hasAppliedInitialConfiguredProfiles = true;
@@ -1228,7 +1425,8 @@ export function createApiEngine(
       const transformed = await applyProfileTransform(
         mode,
         scope,
-        hasExplicitSeed ? (body.seed as number) : undefined
+        hasExplicitSeed ? (body.seed as number) : undefined,
+        routeContext?.prefetchedRandomUsers
       );
       chats = transformed.nextChats;
       profileConfig = transformed.nextProfileConfig;
@@ -1854,8 +2052,114 @@ export function createApiEngine(
             'RATE_LIMITED'
           );
         }
+        let preloadedBody: ParsedJsonResult | undefined;
+        let prefetchedRandomUsers: PrefetchedRandomUsersResult | undefined;
+        let prefetchedRandomUsersScope: ProfileScope | undefined;
+        let prefetchedInitialRandomUsers:
+          | PrefetchedRandomUsersResult
+          | undefined;
+        if (
+          (method === 'POST' &&
+            (pathname === '/api/admin/chats/profiles' ||
+              pathname === '/api/admin/config/rollback')) ||
+          (method === 'PATCH' && pathname === '/api/admin/config')
+        ) {
+          preloadedBody = await readJsonBody(request, corsHeaders);
+          if (!preloadedBody.ok) {
+            return preloadedBody.response;
+          }
+          if (!('__nonObjectPayload' in preloadedBody.value)) {
+            const rawBody = preloadedBody.value;
+            if (method === 'POST' && pathname === '/api/admin/chats/profiles') {
+              const hasValidKeys = Object.keys(rawBody).every((k) =>
+                k === 'mode' || k === 'scope' || k === 'seed'
+              );
+              const rawScope = rawBody.scope ?? profileConfig.scope;
+              const validSeed =
+                rawBody.seed === undefined ||
+                (typeof rawBody.seed === 'number' &&
+                  Number.isSafeInteger(rawBody.seed));
+              if (
+                hasValidKeys &&
+                rawBody.mode === 'auto' &&
+                typeof rawScope === 'string' &&
+                VALID_PROFILE_SCOPES.has(rawScope as ProfileScope) &&
+                validSeed
+              ) {
+                prefetchedRandomUsersScope = rawScope as ProfileScope;
+                prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
+                  prefetchedRandomUsersScope
+                );
+              }
+            } else if (method === 'PATCH' && pathname === '/api/admin/config') {
+              const validation = validateAppConfigPatch(rawBody);
+              if (
+                validation.ok &&
+                validation.patch.profiles &&
+                validation.patch.profiles.defaultMode === 'auto' &&
+                validation.patch.profiles.randomizeOnReload !== true
+              ) {
+                prefetchedRandomUsersScope =
+                  validation.patch.profiles.defaultScope ??
+                  appConfig.profiles.defaultScope;
+                prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
+                  prefetchedRandomUsersScope
+                );
+              }
+            } else if (
+              method === 'POST' &&
+              pathname === '/api/admin/config/rollback' &&
+              typeof rawBody.id === 'string'
+            ) {
+              const targetEntry = configHistory.find(
+                (entry) => entry.id === rawBody.id?.toString().trim()
+              );
+              if (
+                targetEntry &&
+                targetEntry.config.profiles.defaultMode === 'auto' &&
+                !targetEntry.config.profiles.randomizeOnReload
+              ) {
+                prefetchedRandomUsersScope =
+                  targetEntry.config.profiles.defaultScope;
+                prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
+                  prefetchedRandomUsersScope
+                );
+              }
+            }
+          }
+        } else if (
+          method === 'POST' &&
+          pathname === '/api/admin/config/reset' &&
+          GLOBAL_APP_CONFIG.profiles.defaultMode === 'auto' &&
+          !GLOBAL_APP_CONFIG.profiles.randomizeOnReload
+        ) {
+          prefetchedRandomUsersScope = GLOBAL_APP_CONFIG.profiles.defaultScope;
+          prefetchedRandomUsers = await prefetchAutoProfilesOutsideLock(
+            prefetchedRandomUsersScope
+          );
+        }
+
+        if (
+          (!persistence || hasHydratedFromPersistence) &&
+          !hasAppliedInitialConfiguredProfiles &&
+          !hasPersistedProfileConfig &&
+          !appConfig.profiles.randomizeOnReload &&
+          appConfig.profiles.defaultMode === 'auto'
+        ) {
+          prefetchedInitialRandomUsers =
+            prefetchedRandomUsers &&
+            prefetchedRandomUsersScope === appConfig.profiles.defaultScope
+              ? prefetchedRandomUsers
+              : await prefetchAutoProfilesOutsideLock(
+                  appConfig.profiles.defaultScope
+                );
+        }
         return await withMutationLock(() =>
-          executeBusinessRoute(request, method, pathname, true, corsHeaders)
+          executeBusinessRoute(request, method, pathname, true, corsHeaders, {
+            preloadedBody,
+            prefetchedRandomUsers,
+            prefetchedInitialRandomUsers,
+          })
         );
       }
       if (

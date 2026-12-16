@@ -335,6 +335,8 @@ test('POPUP-SETTINGS-HYBRID Phase 02 (POP-01, POP-02, ERR-POP-03..04): EntryPopu
   );
   assert.equal(igPopupSrc.includes('closeOnBackdropClick'), true);
   assert.equal(igPopupSrc.includes('backdropBlur'), true);
+  assert.equal(igPopupSrc.includes('showCloseIcon'), true);
+  assert.equal(igPopupSrc.includes('closeAriaLabel'), true);
   assert.equal(igPopupSrc.includes("event.key === 'Escape'"), true);
   assert.equal(igPopupSrc.includes('{config.ignoreLabel}'), true);
 });
@@ -388,6 +390,7 @@ test('GLOBAL-POPUP-DISMISS-LOCK: EntryPopup and Entry Pages honor lockPopup, sho
   ]) {
     const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
     assert.equal(src.includes('resolvePopupDismissPolicy(popupConfig)'), true);
+    assert.equal(src.includes('showCloseIcon={dismissPolicy.showCloseIcon}'), true);
     assert.equal(src.includes('showIgnoreButton={dismissPolicy.showIgnoreButton}'), true);
     assert.equal(src.includes('allowEscapeClose={dismissPolicy.allowEscapeClose}'), true);
   }

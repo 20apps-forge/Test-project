@@ -279,6 +279,10 @@ export function mountProductionStaticAssets(
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(adminDistDir, 'index.html'));
     });
+  } else {
+    app.use('/admin', (_req, res) => {
+      res.status(404).type('text/plain').send('Admin UI is disabled');
+    });
   }
 
   const distDir = path.resolve(rootDir, 'dist');

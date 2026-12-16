@@ -875,7 +875,7 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
       /Updated Title/,
     );
 
-    // 4. loadLiveDevRuntimeStatus handles health payload without undefined runtime field
+    // 4. loadLiveDevRuntimeStatus handles real /api/health payload (without storageMode) and optional storageMode
     const sbLive = createManageSandbox();
     sbLive.ctx.fetch = async (url: string) => {
       if (url === '/api/health') {
@@ -884,8 +884,7 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
           json: async () => ({
             ok: true,
             service: 'messenger-clone-api',
-            storageMode: 'sqlite',
-            storageHealthy: true,
+            timestamp: '2026-12-16T00:00:00.000Z',
           }),
         };
       }
@@ -900,7 +899,8 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     await loadLive();
     const badge = sbLive.elements.get('liveRuntimeMeta')?.textContent ?? '';
     assert.equal(badge.includes('undefined'), false);
-    assert.match(badge, /messenger-clone-api · sqlite · 2 pages/);
+    assert.equal(badge.includes('memory'), false);
+    assert.match(badge, /messenger-clone-api · api-online · 2 pages/);
   });
 
   it('excludes .dev.vars, .env* secrets (preserving .env.example), coverage/, build/, .DS_Store, and sets standalone · cloudflare-pages status on root deploy (CLOUDFLARE-DEPLOY Phase 02 CF-03 & CF-06)', async () => {
@@ -1017,6 +1017,209 @@ describe('manage/app.js — Phase 02 Manifest Parity & Safety Hardening', () => 
     assert.match(manageHtml, /<meta\s+name="description"/);
     assert.match(manageHtml, /<link\s+rel="icon"\s+type="image\/svg\+xml"/);
     assert.match(manageHtml, /\.dev\.vars/);
+  });
+
+  it('fixes doDeletePage stale modifiedFiles/added->removed/compat barrel & Flat Editor null/blur race (MANAGE-HARDENING Phase 01 MNG-02, MNG-03)', () => {
+    const sb = createManageSandbox();
+    const keepEntry = buildValidManifest({
+      pageId: 'keep-entry',
+      folderName: 'KeepEntry',
+      routeIds: ['keep-entry'],
+      config: { pageId: 'keep-entry', brandTitle: 'Keep', nullableField: null, ctaLabel: 'Go' },
+    });
+    const addedTemp = buildValidManifest({
+      pageId: 'temp-entry',
+      folderName: 'TempEntry',
+      routeIds: ['temp-entry'],
+    });
+    const keepTrg = buildValidManifest({
+      pageId: 'keep-trg',
+      group: 'trg',
+      folderName: 'KeepTrg',
+      routeIds: ['keep-trg'],
+    });
+
+    sb.ctx.__keep = keepEntry;
+    sb.ctx.__temp = addedTemp;
+    sb.ctx.__trg = keepTrg;
+
+    sb.run(`
+      session.files.set('src/pages/entry/KeepEntry/page.manifest.json', JSON.stringify(__keep));
+      session.files.set('src/pages/entry/KeepEntry/Page.tsx', 'export default function KeepEntry() { return null; }');
+      session.files.set('src/pages/entry/TempEntry/page.manifest.json', JSON.stringify(__temp));
+      session.files.set('src/pages/entry/TempEntry/Page.tsx', 'export default function TempEntry() { return null; }');
+      session.files.set('src/entryPages/TempEntry.tsx', "export { default } from '../pages/entry/TempEntry/Page';");
+      session.files.set('src/pages/trg/KeepTrg/page.manifest.json', JSON.stringify(__trg));
+      session.files.set('src/pages/trg/KeepTrg/Page.tsx', 'export default function KeepTrg() { return null; }');
+      session.added = [__temp];
+      session.modifiedFiles.add('src/pages/entry/TempEntry/page.manifest.json');
+      parseManifestsFromSessionFiles();
+    `);
+
+    // MNG-03: null flat config field stays type 'null', schema-locked, and preserved on commit
+    sb.run(`window.openPageDetail('keep-entry');`);
+    const rows = sb.run<Array<{ key: string; value: unknown; type: string; locked: boolean }>>(
+      'detailFlatRows',
+    );
+    const nullRow = rows.find((r) => r.key === 'nullableField');
+    assert.ok(nullRow, 'null config field must be present in detailFlatRows');
+    assert.equal(nullRow.type, 'null');
+    assert.equal(nullRow.value, null);
+    assert.equal(nullRow.locked, true);
+
+    // MNG-03: editFlatRow blur updates only its own cell and does NOT rebuild #pageDetailBody HTML
+    const bodyBeforeEdit = sb.elements.get('pageDetailBody')?.innerHTML ?? '';
+    assert.match(bodyBeforeEdit, /badge-null/);
+    sb.run(`window.editFlatRow(1);`);
+    const flatInput = sb.elements.get('flat-input-1');
+    assert.ok(flatInput, 'flat-input-1 must mount in detail-val-1');
+    flatInput.value = 'Keep Updated';
+    const blurHandlers = flatInput.listeners['blur'] || [];
+    assert.ok(blurHandlers.length > 0);
+    blurHandlers[0]({});
+    assert.equal(
+      sb.elements.get('pageDetailBody')?.innerHTML,
+      bodyBeforeEdit,
+      'blur commit must preserve sibling DOM nodes instead of rebuilding #pageDetailBody',
+    );
+    assert.equal(sb.elements.get('detail-val-1')?.textContent, 'Keep Updated');
+    sb.run(`window.commitPageDetail();`);
+    assert.equal(sb.run<unknown>('session.manifests.find(m => m.pageId === "keep-entry").config.nullableField'), null);
+    assert.equal(sb.run<string>('session.manifests.find(m => m.pageId === "keep-entry").config.brandTitle'), 'Keep Updated');
+
+    // MNG-02: deleting a session-added page removes modifiedFiles, compat barrel, and does NOT push to session.removed
+    sb.run(`
+      window.confirmDeletePage('temp-entry');
+      window.doDeletePage();
+    `);
+    assert.equal(sb.run<number>('session.added.length'), 0);
+    assert.equal(sb.run<number>('session.removed.length'), 0);
+    assert.equal(sb.run<boolean>("session.modifiedFiles.has('src/pages/entry/TempEntry/page.manifest.json')"), false);
+    assert.equal(sb.run<boolean>("session.files.has('src/entryPages/TempEntry.tsx')"), false);
+  });
+
+  it('hardens installPageEntries, ZIP exclusions, codegen sync parity, pre-import config badges, ZIP32 limits, and button nav (MANAGE-HARDENING Phase 02 MNG-04..MNG-09)', async () => {
+    const sb = createManageSandbox();
+    const shouldExclude = sb.ctx.shouldExcludePath as (p: string) => boolean;
+    const installPageEntries = sb.ctx.installPageEntries as (m: Map<string, unknown>) => Promise<void>;
+    const zip = sb.ctx.PageManagerZip as { writeZip: (entries: Array<[string, unknown]>) => Blob };
+
+    // MNG-07: On fresh boot (session.files.size === 0), configTableBody shows 'not loaded' (never false 'synced') and includes expanded core files
+    const preImportHtml = sb.elements.get('configTableBody')?.innerHTML ?? '';
+    assert.match(preImportHtml, />not loaded<\/span>/);
+    assert.equal(preImportHtml.includes('badge-success">synced'), false);
+    assert.match(preImportHtml, /src\/globalAsset\/index\.ts/);
+    assert.match(preImportHtml, /migrations\/0001_initial\.sql/);
+    assert.match(preImportHtml, /wrangler\.template\.toml/);
+
+    // MNG-05: Expanded ZIP exclusions cover nested node_modules, {manage,admin}/.wrangler, .aistudio, public/assets/aistudio, and SQLite DB files
+    for (const excluded of [
+      'admin/.wrangler/state/d1.sqlite',
+      'manage/.wrangler/tmp.log',
+      'packages/sub/node_modules/pkg/index.js',
+      '.aistudio/artifacts/shot.png',
+      'public/assets/aistudio/ref.png',
+      'local.sqlite',
+      'tmp/cache.db',
+      'tmp/cache.db-wal',
+      'tmp/cache.db-shm',
+    ]) {
+      assert.equal(shouldExclude(excluded), true, `Expected "${excluded}" to be excluded`);
+    }
+
+    // MNG-04: installPageEntries rejects Page.tsx without default export or with node:* imports
+    const pkgBaseManifest = buildValidManifest({
+      pageId: 'pkg-check',
+      folderName: 'PkgCheck',
+      routeIds: ['pkg-check'],
+    });
+
+    sb.toasts.length = 0;
+    await installPageEntries(
+      new Map<string, unknown>([
+        ['PkgCheck/page.manifest.json', JSON.stringify(pkgBaseManifest)],
+        ['PkgCheck/Page.tsx', 'export function PkgCheck() { return null; }'],
+      ]),
+    );
+    assert.equal(sb.run<number>('session.manifests.length'), 0);
+    assert.equal(sb.toasts.some((t) => t.type === 'error' && t.html.includes('default export')), true);
+
+    sb.toasts.length = 0;
+    await installPageEntries(
+      new Map<string, unknown>([
+        ['PkgCheck/page.manifest.json', JSON.stringify(pkgBaseManifest)],
+        ['PkgCheck/Page.tsx', "import fs from 'node:fs';\nexport default function PkgCheck() { return String(!!fs); }"],
+      ]),
+    );
+    assert.equal(sb.run<number>('session.manifests.length'), 0);
+    assert.equal(sb.toasts.some((t) => t.type === 'error' && t.html.includes('node:*')), true);
+
+    // MNG-04: Valid package filters excluded files (.env, .DS_Store) and removes stale files under targetPrefix
+    sb.run("session.files.set('src/pages/entry/PkgCheck/stale-orphan.ts', 'stale');");
+    sb.toasts.length = 0;
+    await installPageEntries(
+      new Map<string, unknown>([
+        ['PkgCheck/page.manifest.json', JSON.stringify(pkgBaseManifest)],
+        ['PkgCheck/Page.tsx', 'export default function PkgCheck() { return null; }'],
+        ['PkgCheck/.env', 'SECRET=1'],
+        ['PkgCheck/.DS_Store', 'bin'],
+      ]),
+    );
+    assert.equal(sb.run<number>('session.manifests.length'), 1);
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/PkgCheck/stale-orphan.ts')"), false);
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/PkgCheck/.env')"), false);
+    assert.equal(sb.run<boolean>("session.files.has('src/pages/entry/PkgCheck/.DS_Store')"), false);
+
+    // MNG-06: Codegen banner and PAGE_MANIFESTS-first export ordering match scripts/sync-pages.ts
+    const manifestGen = sb.run<string>("session.files.get('src/generated/pages.manifest.gen.ts')");
+    const uiGen = sb.run<string>("session.files.get('src/generated/pages.ui.gen.ts')");
+    assert.match(manifestGen, /100% Web Standard Pure JSON \(zero node: imports, zero React\/JSX\/DOM\)\./);
+    assert.ok(
+      manifestGen.indexOf('export const PAGE_MANIFESTS') < manifestGen.indexOf('export const INSTALLED_ENTRY_MANIFESTS'),
+      'PAGE_MANIFESTS must precede INSTALLED_ENTRY_MANIFESTS to match scripts/sync-pages.ts',
+    );
+    assert.match(uiGen, /DO NOT EDIT MANUALLY\.\n\nimport type \{ ComponentType \} from 'react';/);
+
+    // MNG-08: writeZip rejects archives exceeding 65535 ZIP32 entry limit
+    assert.throws(
+      () => zip.writeZip(new Array(65536) as Array<[string, unknown]>),
+      /exceeds ZIP32 maximum entry count/,
+    );
+
+    // MNG-09: manage/index.html sidebar items are accessible <button type="button"> elements
+    const manageHtml = fs.readFileSync(path.resolve(process.cwd(), 'manage/index.html'), 'utf8');
+    assert.equal(/<div[^>]*class="[^"]*nav-item/.test(manageHtml), false);
+    const navButtons = manageHtml.match(/<button\s+type="button"\s+class="nav-item/g) ?? [];
+    assert.equal(navButtons.length, 6);
+  });
+
+  it('keeps manage/schema props, JSON schema $id, and manage/MANIFEST.md aligned with source contracts (MANAGE-HARDENING Phase 03 MDOC-01..MDOC-04)', () => {
+    const readManage = (rel: string) =>
+      fs.readFileSync(path.resolve(process.cwd(), 'manage', rel), 'utf8');
+
+    // MDOC-01: trg-page.props.schema.md includes popupConfig and drops removed props
+    const trgSchemaMd = readManage('schema/trg-page.props.schema.md');
+    assert.match(trgSchemaMd, /popupConfig\?:\s*PopupConfig;/);
+    assert.equal(/secondaryTargetLabel|onSelectSecondaryTarget|onWindowsLightDecision|\bonDecision\b/.test(trgSchemaMd), false);
+
+    // MDOC-02: entry-page.props.schema.md distinguishes EntryPageComponentProps (with pageConfig) from EntryPageRendererProps
+    const entrySchemaMd = readManage('schema/entry-page.props.schema.md');
+    assert.match(entrySchemaMd, /export interface EntryPageComponentProps/);
+    assert.match(entrySchemaMd, /pageConfig\?:\s*Record<string, unknown>;/);
+    assert.match(entrySchemaMd, /EntryPageRendererProps/);
+
+    // MDOC-03: manage/MANIFEST.md points to wrangler.template.toml (not nonexistent wrangler.toml entry)
+    const manageManifestMd = readManage('MANIFEST.md');
+    assert.match(manageManifestMd, /\|\s*File\s*\|\s*`wrangler\.template\.toml`/);
+    assert.equal(/\|\s*File\s*\|\s*`wrangler\.toml`/.test(manageManifestMd), false);
+
+    // MDOC-04: Schema $id URLs are clean non-external-preview IDs and parse as valid JSON
+    const pageManifestSchema = JSON.parse(readManage('schema/page.manifest.schema.json')) as { $id: string };
+    const zipPackageSchema = JSON.parse(readManage('schema/zip-package.schema.json')) as { $id: string };
+    assert.equal(pageManifestSchema.$id.includes('dev.vib.tools'), false);
+    assert.equal(zipPackageSchema.$id.includes('dev.vib.tools'), false);
+    assert.match(pageManifestSchema.$id, /manage\/schema\/page\.manifest\.schema\.json$/);
+    assert.match(zipPackageSchema.$id, /manage\/schema\/zip-package\.schema\.json$/);
   });
 });
 

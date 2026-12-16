@@ -465,7 +465,7 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
           },
           'support-center': {
             header: {
-              backToEntryLabel: 'Return to Messenger',
+              sectionPrefix: 'Help Center Beta',
             },
           },
           'windows-light-page': {
@@ -482,7 +482,7 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
       config: {
         pages: {
           'facebook-messenger': { entryPopup: { brandTitle: string; acceptLabel: string; ignoreLabel: string } };
-          'support-center': { header: { backToEntryLabel: string } };
+          'support-center': { header: { sectionPrefix: string } };
           'windows-light-page': { mainDialogPopup: { confirmLabel: string } };
         };
       };
@@ -491,8 +491,8 @@ test('GET and PATCH /api/config support per-page config overrides, persistence, 
     assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.acceptLabel, 'Agree');
     assert.equal(getJson.config.pages['facebook-messenger'].entryPopup.ignoreLabel, 'Ignore');
     assert.equal(
-      getJson.config.pages['support-center'].header.backToEntryLabel,
-      'Return to Messenger'
+      getJson.config.pages['support-center'].header.sectionPrefix,
+      'Help Center Beta'
     );
     assert.equal(
       getJson.config.pages['windows-light-page'].mainDialogPopup.confirmLabel,
@@ -954,7 +954,10 @@ test('Phase 04 dev-only /manage/ isolation is gated to non-production and exclud
     'utf-8'
   );
   assert.ok(serverSource.includes("app.use(\n        '/manage'"));
-  assert.ok(serverSource.indexOf("'/manage'") < serverSource.indexOf('} else {'));
+  assert.ok(
+    serverSource.indexOf("'/manage'") > serverSource.indexOf('if (!isProd) {') &&
+      serverSource.indexOf("'/manage'") < serverSource.lastIndexOf('} else {')
+  );
   assert.ok(viteSource.includes("name: 'serve-dev-manage-tool'"));
   assert.ok(viteSource.includes("apply: 'serve'"));
   assert.ok(viteSource.includes("path.resolve(distDir, 'manage')"));
@@ -1926,8 +1929,8 @@ test('Phase 03 (BUG-05, BUG-10, BUG-13): streaming 100KB body abort, chat ETag/3
 
     await withTemporaryServer(false, async (url) => {
       const res = await fetch(`${url}/admin/`);
-      assert.equal(res.status, 200);
-      assert.equal(await res.text(), '<h1>Public App</h1>');
+      assert.equal(res.status, 404);
+      assert.equal(await res.text(), 'Admin UI is disabled');
     });
 
     await withTemporaryServer(true, async (url) => {
@@ -1952,3 +1955,537 @@ test('Phase 03 (BUG-05, BUG-10, BUG-13): streaming 100KB body abort, chat ETag/3
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test('MANAGE-AND-PLATFORM-HARDENING Phase 05 (INFRA-03): configured non-default profiles apply on cold start without initialAppConfig while preserving persisted profileConfig', async () => {
+  const { createApiEngine } = await import('./src/core/apiEngine');
+  const { GLOBAL_APP_CONFIG, resolveGlobalAppConfig } = await import('./src/App.Config');
+  const { CHAT_LIST } = await import('./src/data/mockChats');
+
+  // 1) Seeded persistence with profiles.defaultMode='builtin', defaultScope='all', randomizeOnReload=false
+  //    and NO persisted profileConfig (simulating server cold start after config save without initialAppConfig).
+  const noProfileSnapshot = {
+    appConfig: resolveGlobalAppConfig(
+      {
+        profiles: {
+          defaultMode: 'builtin',
+          defaultScope: 'all',
+          randomizeOnReload: false,
+        },
+      },
+      GLOBAL_APP_CONFIG
+    ),
+    configHistory: [],
+    chats: [],
+    messagesByChatId: {},
+    tasks: [],
+  };
+
+  const coldEngine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'sqlite',
+    persistence: {
+      load: async () => noProfileSnapshot as never,
+      save: async () => {},
+    },
+  });
+
+  const coldRes = await coldEngine.handleRequest(
+    new Request('http://localhost/api/chats')
+  );
+  assert.equal(coldRes.status, 200);
+  const coldJson = (await coldRes.json()) as {
+    chats: Array<{ id: number; name: string }>;
+    profileConfig: { mode: string; scope: string; sourceUsed: string };
+  };
+  assert.equal(coldJson.profileConfig.mode, 'builtin');
+  assert.equal(coldJson.profileConfig.scope, 'all');
+  assert.equal(coldJson.profileConfig.sourceUsed, 'builtin-local');
+  assert.notEqual(
+    coldJson.chats.find((c) => c.id === 4)?.name,
+    'Ahmed Mahmoud HAmmad'
+  );
+  assert.notEqual(
+    coldJson.chats.find((c) => c.id === 5)?.name,
+    'عيلة 7 نجوم 🥰🥰😂'
+  );
+
+  // 2) Seeded persistence that ALREADY has persisted profileConfig='default' must NOT be overwritten on cold start
+  const persistedDefaultSnapshot = {
+    appConfig: noProfileSnapshot.appConfig,
+    configHistory: [],
+    chats: CHAT_LIST.map((c) => ({ ...c })),
+    messagesByChatId: {},
+    tasks: [],
+    profileConfig: {
+      mode: 'default' as const,
+      scope: 'direct' as const,
+      sourceUsed: 'baseline-default' as const,
+      seed: 0,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  };
+
+  const warmEngine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'sqlite',
+    persistence: {
+      load: async () => persistedDefaultSnapshot,
+      save: async () => {},
+    },
+  });
+
+  const warmRes = await warmEngine.handleRequest(
+    new Request('http://localhost/api/chats')
+  );
+  assert.equal(warmRes.status, 200);
+  const warmJson = (await warmRes.json()) as {
+    chats: Array<{ id: number; name: string }>;
+    profileConfig: { mode: string; sourceUsed: string };
+  };
+  assert.equal(warmJson.profileConfig.mode, 'default');
+  assert.equal(warmJson.profileConfig.sourceUsed, 'baseline-default');
+  assert.equal(
+    warmJson.chats.find((c) => c.id === 4)?.name,
+    'Ahmed Mahmoud HAmmad'
+  );
+});
+
+test('ADMIN-PANEL-HARDENING Phase 01 (ADMIN-BE-01..05): GET /api/admin/config, reset/rollback profile sync, no-op PATCH history dedupe, seed/rename guards, and lock-free randomuser prefetch', async () => {
+  const { createApiEngine } = await import('./src/core/apiEngine');
+
+  // 1) ADMIN-BE-01, ADMIN-BE-02, ADMIN-BE-03, ADMIN-BE-04 on authenticated persistence
+  let persistSaveCount = 0;
+  let storedSnapshot: Record<string, unknown> | null = null;
+  const engine = createApiEngine({
+    runtimeLabel: 'express-node',
+    storageLabel: 'custom',
+    apiAuthToken: 'phase01-secret',
+    requireAdminAuth: true,
+    fetchRandomUsers: async () => ({
+      results: [
+        {
+          name: { first: 'Clara', last: 'Reed' },
+          picture: { medium: 'https://randomuser.me/api/portraits/med/women/31.jpg' },
+        },
+      ],
+    }),
+    persistence: {
+      load: async () => (storedSnapshot ? (storedSnapshot as never) : null),
+      save: async (snapshot) => {
+        persistSaveCount += 1;
+        storedSnapshot = snapshot as unknown as Record<string, unknown>;
+      },
+    },
+  });
+
+  const unauthCfg = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config')
+  );
+  assert.equal(unauthCfg.status, 401);
+
+  const authHeaders = {
+    Authorization: 'Bearer phase01-secret',
+    'Content-Type': 'application/json',
+  };
+
+  // ADMIN-BE-01: GET /api/admin/config returns private no-store payload + ETag/304
+  const adminCfgRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', { headers: authHeaders })
+  );
+  assert.equal(adminCfgRes.status, 200);
+  assert.equal(adminCfgRes.headers.get('cache-control'), 'private, no-store');
+  assert.equal(
+    adminCfgRes.headers.get('vary'),
+    'Origin, Authorization, X-Api-Key'
+  );
+  const etag = adminCfgRes.headers.get('etag');
+  assert.ok(etag && etag.startsWith('"admin-cfg-'));
+  const adminCfgJson = (await adminCfgRes.json()) as {
+    config: { site: { appName: string }; profiles: { defaultMode: string } };
+    chats: Array<{ id: number; name: string }>;
+    threadsByChatId: Record<string, unknown[]>;
+    profileConfig: { mode: string };
+  };
+  assert.equal(adminCfgJson.chats.length, 9);
+  assert.ok(adminCfgJson.threadsByChatId['4']?.length);
+  assert.equal(adminCfgJson.profileConfig.mode, 'auto');
+  assert.equal(adminCfgJson.chats.find((c) => c.id === 1)?.name, 'Clara Reed');
+
+  const adminCfg304 = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      headers: { ...authHeaders, 'If-None-Match': etag },
+    })
+  );
+  assert.equal(adminCfg304.status, 304);
+
+  // ADMIN-BE-03: No-op PATCH does NOT append history or write persistence
+  const savesBeforeNoop = persistSaveCount;
+  const noopRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({}),
+    })
+  );
+  assert.equal(noopRes.status, 200);
+  const noopJson = (await noopRes.json()) as { unchanged?: boolean };
+  assert.equal(noopJson.unchanged, true);
+  assert.equal(persistSaveCount, savesBeforeNoop);
+
+  const histEmpty = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/history', {
+      headers: authHeaders,
+    })
+  );
+  assert.equal(
+    ((await histEmpty.json()) as { history: unknown[] }).history.length,
+    0
+  );
+
+  // ADMIN-BE-02: PATCH profiles -> default, then RESET restores auto ('Clara Reed'), then ROLLBACK restores default ('Ahmed Mahmoud HAmmad')
+  const defaultPatchRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({
+        profiles: {
+          defaultMode: 'default',
+          defaultScope: 'all',
+          randomizeOnReload: false,
+        },
+      }),
+    })
+  );
+  assert.equal(defaultPatchRes.status, 200);
+  const defaultJson = (await defaultPatchRes.json()) as {
+    chats: Array<{ id: number; name: string }>;
+    profileConfig: { mode: string };
+  };
+  assert.equal(defaultJson.profileConfig.mode, 'default');
+  assert.equal(
+    defaultJson.chats.find((c) => c.id === 4)?.name,
+    'Ahmed Mahmoud HAmmad'
+  );
+
+  // Repeat identical PATCH -> unchanged: true, zero extra history entry
+  const histBeforeRepeat = (await (
+    await engine.handleRequest(
+      new Request('http://localhost/api/admin/config/history', {
+        headers: authHeaders,
+      })
+    )
+  ).json()) as { history: Array<{ id: string }> };
+  const repeatPatchRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({
+        profiles: {
+          defaultMode: 'default',
+          defaultScope: 'all',
+          randomizeOnReload: false,
+        },
+      }),
+    })
+  );
+  assert.equal(((await repeatPatchRes.json()) as { unchanged?: boolean }).unchanged, true);
+  const histAfterRepeat = (await (
+    await engine.handleRequest(
+      new Request('http://localhost/api/admin/config/history', {
+        headers: authHeaders,
+      })
+    )
+  ).json()) as { history: Array<{ id: string }> };
+  assert.equal(histAfterRepeat.history.length, histBeforeRepeat.history.length);
+
+  // RESET restores GLOBAL_APP_CONFIG profiles ('auto') & transforms chats
+  const resetRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/reset', {
+      method: 'POST',
+      headers: authHeaders,
+    })
+  );
+  assert.equal(resetRes.status, 200);
+  const resetJson = (await resetRes.json()) as {
+    config: { profiles: { defaultMode: string } };
+    chats: Array<{ id: number; name: string }>;
+    profileConfig: { mode: string };
+  };
+  assert.equal(resetJson.config.profiles.defaultMode, 'auto');
+  assert.equal(resetJson.profileConfig.mode, 'auto');
+  assert.equal(resetJson.chats.find((c) => c.id === 1)?.name, 'Clara Reed');
+
+  // ROLLBACK back to the snapshot captured just before RESET (which had defaultMode='default')
+  const histForRollback = (await (
+    await engine.handleRequest(
+      new Request('http://localhost/api/admin/config/history', {
+        headers: authHeaders,
+      })
+    )
+  ).json()) as { history: Array<{ id: string }> };
+  const rollbackRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/rollback', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ id: histForRollback.history[0]?.id }),
+    })
+  );
+  assert.equal(rollbackRes.status, 200);
+  const rollbackJson = (await rollbackRes.json()) as {
+    config: { profiles: { defaultMode: string } };
+    chats: Array<{ id: number; name: string }>;
+    profileConfig: { mode: string };
+  };
+  assert.equal(rollbackJson.config.profiles.defaultMode, 'default');
+  assert.equal(rollbackJson.profileConfig.mode, 'default');
+  assert.equal(
+    rollbackJson.chats.find((c) => c.id === 4)?.name,
+    'Ahmed Mahmoud HAmmad'
+  );
+
+  // ADMIN-BE-04: Reject non-integer seed & sync missed-call lastMsg on chat rename
+  const badSeedRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/chats/profiles', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 'abc' }),
+    })
+  );
+  assert.equal(badSeedRes.status, 400);
+  assert.equal(((await badSeedRes.json()) as { code: string }).code, 'INVALID_SEED');
+
+  const floatSeedRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/chats/profiles', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ mode: 'builtin', scope: 'direct', seed: 12.5 }),
+    })
+  );
+  assert.equal(floatSeedRes.status, 400);
+
+  // Chat #2 has isMissedCall: true initially
+  const renameMissedRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/chats/2', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({ name: 'Elena Vance' }),
+    })
+  );
+  assert.equal(renameMissedRes.status, 200);
+  const renameMissedJson = (await renameMissedRes.json()) as {
+    chat: { name: string; lastMsg: string; isMissedCall?: boolean };
+  };
+  assert.equal(renameMissedJson.chat.name, 'Elena Vance');
+  assert.equal(
+    renameMissedJson.chat.lastMsg,
+    'You missed a call from Elena Vance.'
+  );
+
+  // 2) ADMIN-BE-05: Concurrent task POST completes before slow auto profile fetch resolves
+  let resolveFetchGate!: () => void;
+  const fetchGate = new Promise<void>((resolve) => {
+    resolveFetchGate = resolve;
+  });
+  let fetchStartedResolve!: () => void;
+  const fetchStarted = new Promise<void>((resolve) => {
+    fetchStartedResolve = resolve;
+  });
+
+  const nonBlockingEngine = createApiEngine({
+    initialAppConfig: {
+      profiles: {
+        defaultMode: 'default',
+      },
+    },
+    fetchRandomUsers: async () => {
+      fetchStartedResolve();
+      await fetchGate;
+      return {
+        results: [
+          {
+            name: { first: 'Nova', last: 'Brooks' },
+            picture: { medium: 'https://randomuser.me/api/portraits/med/women/44.jpg' },
+          },
+        ],
+      };
+    },
+  });
+
+  const autoReqPromise = nonBlockingEngine.handleRequest(
+    new Request('http://localhost/api/admin/chats/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'auto', scope: 'direct', seed: 77 }),
+    })
+  );
+  await fetchStarted;
+
+  const taskDuringFetchRes = await nonBlockingEngine.handleRequest(
+    new Request('http://localhost/api/admin/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Fast Concurrent Task' }),
+    })
+  );
+  assert.equal(taskDuringFetchRes.status, 201);
+
+  resolveFetchGate();
+  const autoRes = await autoReqPromise;
+  assert.equal(autoRes.status, 200);
+});
+
+test('ADMIN-PANEL-HARDENING Phase 02 (ADMIN-BE-07): If-Match optimistic configRevision conflict guard (409) & Express /admin 404 when ENABLE_ADMIN_STATIC is false', async () => {
+  const express = (await import('express')).default;
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createApiEngine } = await import('./src/core/apiEngine');
+  const { mountProductionStaticAssets } = await import('./server');
+
+  const engine = createApiEngine({
+    initialAppConfig: { profiles: { defaultMode: 'default' } },
+  });
+
+  // 1) CORS preflight explicitly permits If-Match header
+  const preflight = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://admin.example.com' },
+    })
+  );
+  assert.equal(preflight.status, 204);
+  assert.ok(
+    (preflight.headers.get('access-control-allow-headers') ?? '').includes('If-Match')
+  );
+
+  // 2) Two tabs load /api/admin/config and get the same configRevision
+  const readRes = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config')
+  );
+  assert.equal(readRes.status, 200);
+  const initialJson = (await readRes.json()) as {
+    config: { site: { appName: string } };
+    configRevision: string;
+  };
+  assert.match(initialJson.configRevision, /^[0-9a-f]{8}$/);
+
+  // Tab A saves with matching If-Match -> succeeds and advances revision
+  const tabASave = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': `"${initialJson.configRevision}"`,
+      },
+      body: JSON.stringify({ site: { appName: 'Tab A Title' } }),
+    })
+  );
+  assert.equal(tabASave.status, 200);
+  const tabAJson = (await tabASave.json()) as {
+    config: { site: { appName: string } };
+    configRevision: string;
+  };
+  assert.equal(tabAJson.config.site.appName, 'Tab A Title');
+  assert.notEqual(tabAJson.configRevision, initialJson.configRevision);
+
+  // Tab B tries PATCH, reset, and rollback with stale Tab A initial revision -> 409 CONFIG_REVISION_CONFLICT
+  const stalePatch = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': initialJson.configRevision,
+      },
+      body: JSON.stringify({ site: { appName: 'Stale Tab B Overwrite' } }),
+    })
+  );
+  assert.equal(stalePatch.status, 409);
+  assert.equal(
+    ((await stalePatch.json()) as { code: string }).code,
+    'CONFIG_REVISION_CONFLICT'
+  );
+
+  const staleReset = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/reset', {
+      method: 'POST',
+      headers: { 'If-Match': initialJson.configRevision },
+    })
+  );
+  assert.equal(staleReset.status, 409);
+  assert.equal(
+    ((await staleReset.json()) as { code: string }).code,
+    'CONFIG_REVISION_CONFLICT'
+  );
+
+  const histJson = (await (
+    await engine.handleRequest(
+      new Request('http://localhost/api/admin/config/history')
+    )
+  ).json()) as { history: Array<{ id: string }> };
+  const staleRollback = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/rollback', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': initialJson.configRevision,
+      },
+      body: JSON.stringify({ id: histJson.history[0]?.id }),
+    })
+  );
+  assert.equal(staleRollback.status, 409);
+
+  // Latest config remains untouched by stale Tab B attempts
+  const afterStaleRead = (await (
+    await engine.handleRequest(new Request('http://localhost/api/admin/config'))
+  ).json()) as { config: { site: { appName: string } } };
+  assert.equal(afterStaleRead.config.site.appName, 'Tab A Title');
+
+  // Fresh If-Match succeeds on rollback
+  const validRollback = await engine.handleRequest(
+    new Request('http://localhost/api/admin/config/rollback', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': tabAJson.configRevision,
+      },
+      body: JSON.stringify({ id: histJson.history[0]?.id }),
+    })
+  );
+  assert.equal(validRollback.status, 200);
+
+  // 3) Express prod mountProductionStaticAssets returns 404 on /admin when ENABLE_ADMIN_STATIC is disabled
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'admin-static-guard-'));
+  try {
+    fs.mkdirSync(path.join(tmpRoot, 'dist'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, 'admin', 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(tmpRoot, 'dist', 'index.html'), '<html>PUBLIC_SPA</html>');
+    fs.writeFileSync(path.join(tmpRoot, 'admin', 'dist', 'index.html'), '<html>ADMIN_SPA</html>');
+
+    const disabledApp = express();
+    mountProductionStaticAssets(disabledApp, {
+      rootDir: tmpRoot,
+      env: { ENABLE_ADMIN_STATIC: 'false' },
+    });
+    const server = disabledApp.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    try {
+      const addr = server.address() as { port: number };
+      const pubRes = await fetch(`http://127.0.0.1:${addr.port}/`);
+      assert.equal(pubRes.status, 200);
+      assert.match(await pubRes.text(), /PUBLIC_SPA/);
+
+      const adminRes = await fetch(`http://127.0.0.1:${addr.port}/admin/`);
+      assert.equal(adminRes.status, 404);
+      assert.equal(await adminRes.text(), 'Admin UI is disabled');
+
+      const adminBareRes = await fetch(`http://127.0.0.1:${addr.port}/admin`);
+      assert.equal(adminBareRes.status, 404);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+

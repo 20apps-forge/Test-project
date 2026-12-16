@@ -24,7 +24,7 @@
     "build:admin": "npm --prefix admin run build",
     "lint": "npm run lint:app && npm run lint:functions && npm run lint:admin",
     "typecheck": "npm run lint",
-    "pretest": "npm run pages:sync",
+    "pretest": "npm run pages:sync && node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('admin/dist/assets'))cp.execSync('npm run build:admin',{stdio:'inherit'})\"",
     "test": "tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'",
     "precf:build": "npm run pages:sync && npm run cf:provision",
     "cf:build": "vite build && wrangler pages functions build --outdir=.wrangler/functions-dist",

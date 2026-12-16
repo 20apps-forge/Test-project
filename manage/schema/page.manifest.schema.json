@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://dev.vib.tools/ha4k/Test-project/manage/schema/page.manifest.schema.json",
+  "$id": "https://messenger-clone.local/manage/schema/page.manifest.schema.json",
   "title": "PageManifestJson",
   "description": "Frozen schema (schemaVersion: 1) for src/pages/{entry,trg}/<folderName>/page.manifest.json matching src/core/pageManifest.ts.",
   "type": "object",

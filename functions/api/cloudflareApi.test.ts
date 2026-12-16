@@ -229,7 +229,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
             mainDialogPopup: { headline: 'KV Custom Headline' },
           },
           'support-center': {
-            header: { backToEntryLabel: 'Proceed KV' },
+            header: { sectionPrefix: 'Help KV' },
           },
         },
       }),
@@ -275,7 +275,7 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
       routing: { autoTrgRouting: boolean; autoTrgRoutingDelayMs: number };
       pages: {
         'windows-light-page': { mainDialogPopup: { headline: string; confirmLabel: string } };
-        'support-center': { header: { backToEntryLabel: string } };
+        'support-center': { header: { sectionPrefix: string } };
       };
     };
   };
@@ -287,8 +287,8 @@ test('Cloudflare Pages Function persists state across isolates via APP_STATE_KV 
   );
   assert.equal(cfgB.config.pages['windows-light-page'].mainDialogPopup.confirmLabel, 'Confirm');
   assert.equal(
-    cfgB.config.pages['support-center'].header.backToEntryLabel,
-    'Proceed KV'
+    cfgB.config.pages['support-center'].header.sectionPrefix,
+    'Help KV'
   );
 
   const tasksBRes = await invokePagesFunction(
@@ -2583,7 +2583,174 @@ test('CLOUDFLARE-D1-HEALTH-FIX: Strict Cloudflare D1 runtime rejects pragma_tabl
   }
 });
 
+test('MANAGE-AND-PLATFORM-HARDENING Phase 05 (INFRA-02): cf-auto-provision isolates production/preview PATCHes and preserves unrecoverable masked secret_text vars', async () => {
+  const { resolvePagesTargetEnvironments, runCloudflareAutoProvision } =
+    await import('../../scripts/cf-auto-provision');
+  const os = await import('node:os');
 
+  assert.deepEqual(resolvePagesTargetEnvironments({}, 'main'), ['production']);
+  assert.deepEqual(
+    resolvePagesTargetEnvironments({ CF_PAGES_BRANCH: 'main' }, 'main'),
+    ['production']
+  );
+  assert.deepEqual(
+    resolvePagesTargetEnvironments(
+      { CF_PAGES_BRANCH: 'feature/admin-polish' },
+      'main'
+    ),
+    ['preview']
+  );
+  assert.deepEqual(
+    resolvePagesTargetEnvironments({ CF_PAGES_BRANCH: 'release' }, 'release'),
+    ['production']
+  );
+  assert.deepEqual(
+    resolvePagesTargetEnvironments({ CF_PAGES_BRANCH: 'main' }, 'release'),
+    ['preview']
+  );
 
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-infra02-'));
+  const wranglerTomlPath = path.join(tmpDir, 'wrangler.toml');
+  const wranglerTemplatePath = path.join(tmpDir, 'wrangler.template.toml');
+  fs.writeFileSync(
+    wranglerTemplatePath,
+    'name = "messenger-clone"\ncompatibility_date = "2026-11-29"\n',
+    'utf8'
+  );
 
+  const patchedPayloads: Array<{
+    deployment_configs: Record<
+      string,
+      {
+        d1_databases?: Record<string, { id: string }>;
+        r2_buckets?: Record<string, { name: string }>;
+        env_vars?: Record<string, { type: string; value: string }>;
+      }
+    >;
+  }> = [];
 
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    const method = (init?.method ?? 'GET').toUpperCase();
+
+    if (url.endsWith('/user/tokens/verify')) {
+      return new Response(
+        JSON.stringify({ success: true, result: { id: 'tok-1', status: 'active' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('/d1/database?')) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: [{ uuid: 'd1-uuid-infra02', name: 'messenger-db' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.endsWith('/r2/buckets/messenger-clone-r2') && method === 'GET') {
+      return new Response(
+        JSON.stringify({ success: true, result: { name: 'messenger-clone-r2' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('/pages/projects/') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: {
+            name: 'messenger-clone',
+            production_branch: 'main',
+            deployment_configs: {
+              production: {
+                env_vars: {
+                  API_AUTH_TOKEN: { type: 'secret_text', value: '' },
+                  DASHBOARD_ONLY_SECRET: { type: 'secret_text', value: '' },
+                  NODE_VERSION: { type: 'plain_text', value: '22' },
+                },
+              },
+              preview: {
+                env_vars: {
+                  PREVIEW_TOKEN: { type: 'secret_text', value: '' },
+                  NODE_VERSION: { type: 'plain_text', value: '22' },
+                },
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('/pages/projects/') && method === 'PATCH') {
+      patchedPayloads.push(JSON.parse(String(init?.body ?? '{}')));
+      return new Response(
+        JSON.stringify({ success: true, result: { name: 'messenger-clone' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    throw new Error(`Unexpected fetch in INFRA-02 test: ${method} ${url}`);
+  };
+
+  try {
+    // 1) Preview branch build: must PATCH ONLY preview and preserve PREVIEW_TOKEN when present in env,
+    // without touching deployment_configs.production secrets at all.
+    const previewRes = await runCloudflareAutoProvision({
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-infra02-token',
+        CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+        CF_PAGES_PROJECT_NAME: 'messenger-clone',
+        CF_PAGES_BRANCH: 'feature/preview-isolation',
+        PREVIEW_TOKEN: 'preview-secret-value',
+      },
+      fetchFn: mockFetch,
+      wranglerTomlPath,
+      wranglerTemplatePath,
+      logger: () => {},
+    });
+    assert.equal(previewRes.status, 'provisioned');
+    assert.equal(previewRes.pagesProjectPatched, true);
+    assert.equal(patchedPayloads.length, 1);
+    const previewPatch = patchedPayloads[0]!.deployment_configs;
+    assert.equal('production' in previewPatch, false);
+    assert.ok(previewPatch.preview);
+    assert.deepEqual(previewPatch.preview?.env_vars?.PREVIEW_TOKEN, {
+      type: 'secret_text',
+      value: 'preview-secret-value',
+    });
+
+    // 2) Local CLI / production run missing DASHBOARD_ONLY_SECRET in env: must attach DB & APP_R2
+    // while omitting env_vars on production so Dashboard secrets are never wiped.
+    const cliLogs: string[] = [];
+    const prodRes = await runCloudflareAutoProvision({
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-infra02-token',
+        CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+        CF_PAGES_PROJECT_NAME: 'messenger-clone',
+        API_AUTH_TOKEN: 'prod-auth-token',
+      },
+      fetchFn: mockFetch,
+      wranglerTomlPath,
+      wranglerTemplatePath,
+      logger: (line) => cliLogs.push(line),
+    });
+    assert.equal(prodRes.status, 'provisioned');
+    assert.equal(prodRes.pagesProjectPatched, true);
+    assert.equal(patchedPayloads.length, 2);
+    const prodPatch = patchedPayloads[1]!.deployment_configs;
+    assert.equal('preview' in prodPatch, false);
+    assert.deepEqual(prodPatch.production?.d1_databases?.DB, {
+      id: 'd1-uuid-infra02',
+    });
+    assert.deepEqual(prodPatch.production?.r2_buckets?.APP_R2, {
+      name: 'messenger-clone-r2',
+    });
+    assert.equal('env_vars' in (prodPatch.production ?? {}), false);
+    assert.ok(
+      cliLogs.some((line) => line.includes('DASHBOARD_ONLY_SECRET')),
+      `Expected notice naming skipped masked secret, got: ${JSON.stringify(cliLogs)}`
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -177,10 +177,20 @@ export default defineConfig(() => {
               res.end('Forbidden');
               return;
             }
-            const filePath =
-              fs.existsSync(target) && fs.statSync(target).isFile()
-                ? target
-                : path.join(adminDistDir, 'index.html');
+            const hasFile =
+              fs.existsSync(target) && fs.statSync(target).isFile();
+            if (
+              !hasFile &&
+              (rel.startsWith('assets/') || path.extname(rel) !== '')
+            ) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.end('Asset not found');
+              return;
+            }
+            const filePath = hasFile
+              ? target
+              : path.join(adminDistDir, 'index.html');
             if (!fs.existsSync(filePath)) {
               res.statusCode = 404;
               res.end('Not found');

@@ -185,13 +185,15 @@ test('GLOBAL_APP_CONFIG.pages links all four per-page configs and resolveGlobalA
   assert.equal(GLOBAL_APP_CONFIG.pages['facebook-messenger'].entryPopup.brandTitle, 'facebook.');
   assert.equal(GLOBAL_APP_CONFIG.pages['instagram-direct'].inbox.title, 'Direct Messages');
   assert.equal(
-    GLOBAL_APP_CONFIG.pages['support-center'].header.backToEntryLabel,
-    'Back to Entry'
+    GLOBAL_APP_CONFIG.pages['support-center'].header.sectionPrefix,
+    'Support Center'
   );
+  assert.equal('backToEntryLabel' in GLOBAL_APP_CONFIG.pages['support-center'].header, false);
   assert.equal(
     GLOBAL_APP_CONFIG.pages['windows-light-page'].mainDialogPopup.confirmLabel,
     'Confirm'
   );
+  assert.equal('backLabel' in GLOBAL_APP_CONFIG.pages['windows-light-page'].bottomBarNotice, false);
 
   const merged = resolveGlobalAppConfig({
     pages: {
@@ -200,7 +202,7 @@ test('GLOBAL_APP_CONFIG.pages links all four per-page configs and resolveGlobalA
         sidebar: { searchPlaceholder: 'Find chats...' },
       },
       'support-center': {
-        header: { backToEntryLabel: 'Return to Messenger' },
+        header: { sectionPrefix: 'Help Desk' },
         overview: { topicsHeading: 'Featured Help Articles' },
       },
       'windows-light-page': {
@@ -213,8 +215,8 @@ test('GLOBAL_APP_CONFIG.pages links all four per-page configs and resolveGlobalA
   assert.equal(merged.pages['facebook-messenger'].entryPopup.acceptLabel, 'Accept');
   assert.equal(merged.pages['facebook-messenger'].sidebar.searchPlaceholder, 'Find chats...');
   assert.equal(
-    merged.pages['support-center'].header.backToEntryLabel,
-    'Return to Messenger'
+    merged.pages['support-center'].header.sectionPrefix,
+    'Help Desk'
   );
   assert.equal(
     merged.pages['support-center'].overview.topicsHeading,
@@ -244,10 +246,10 @@ test('validateAppConfigPatch validates nested pages patches and rejects invalid 
         thread: { activeSubtitle: 'Online now' },
       },
       'support-center': {
-        header: { backToEntryLabel: 'Go Back' },
+        header: { sectionPrefix: 'Help Desk' },
       },
       'windows-light-page': {
-        bottomBarNotice: { backLabel: 'Return' },
+        bottomBarNotice: { alertNoticeText: 'Alert: Updated' },
       },
     },
   });
@@ -258,10 +260,22 @@ test('validateAppConfigPatch validates nested pages patches and rejects invalid 
       'Continue'
     );
     assert.equal(
-      validPatch.patch.pages?.['support-center']?.header?.backToEntryLabel,
-      'Go Back'
+      validPatch.patch.pages?.['support-center']?.header?.sectionPrefix,
+      'Help Desk'
     );
   }
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'support-center': { header: { backToEntryLabel: 'Go Back' } } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: { 'windows-light-page': { bottomBarNotice: { backLabel: 'Return' } } },
+    }).ok,
+    false
+  );
 
   assert.equal(validateAppConfigPatch({ pages: 'not-object' }).ok, false);
   assert.equal(validateAppConfigPatch({ pages: { 'unknown-page': {} } }).ok, false);
@@ -724,6 +738,51 @@ test('GLOBAL-POPUP-DISMISS-LOCK: lockPopup, showIgnoreButton, allowEscapeClose v
   );
   assert.equal(
     validateAppConfigPatch({ popup: { allowEscapeClose: 'false' } }).ok,
+    false
+  );
+});
+
+test('ADMIN-PANEL-HARDENING Phase 01 (ADMIN-BE-06): validateAppConfigPatch enforces max string length bounds', () => {
+  assert.equal(
+    validateAppConfigPatch({ site: { appName: 'A'.repeat(201) } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({ site: { appName: 'A'.repeat(200) } }).ok,
+    true
+  );
+  assert.equal(
+    validateAppConfigPatch({ popup: { continueLabel: 'C'.repeat(201) } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({ popup: { cancelLabel: 'X'.repeat(201) } }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      routing: { triggerTargetMap: { ['t'.repeat(201)]: 'support-help' } },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'facebook-messenger': {
+          entryPopup: { acceptLabel: 'B'.repeat(2001) },
+        },
+      },
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAppConfigPatch({
+      pages: {
+        'windows-light-page': {
+          mainDialogPopup: { confirmLabel: 'L'.repeat(2001) },
+        },
+      },
+    }).ok,
     false
   );
 });

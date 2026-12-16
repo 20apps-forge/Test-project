@@ -8,7 +8,7 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 
 | Check | Command | Coverage |
 | :--- | :--- | :--- |
-| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` (`138` tests across `16` files; runs `pretest` `npm run pages:sync` first). |
+| **Full Test Suite** | `npm test` | Runs `tsx --test 'src/**/*.test.ts' 'server.test.ts' 'functions/**/*.test.ts' 'scripts/manageApp.test.ts' 'scripts/adminApp.test.ts'` (`148` tests across `16` files; `pretest` runs `pages:sync` and builds `admin/dist` when missing). |
 | **App TypeScript Lint** | `npm run lint:app` | `tsc --noEmit` against `tsconfig.json` (`exclude: ["dist", "functions", ".wrangler"]`). |
 | **Functions TypeScript Lint** | `npm run lint:functions` | `tsc -p functions/tsconfig.json --noEmit` (`@cloudflare/workers-types`, `strict: true`). |
 | **Admin TypeScript Lint** | `npm run lint:admin` | `tsc --noEmit` inside `admin/`. |
@@ -16,7 +16,7 @@ The repository uses Node.js's built-in `node:test` runner executed via `tsx --te
 
 ---
 
-## Automated Test Suite Inventory (16 Files, 138 Tests)
+## Automated Test Suite Inventory (16 Files, 148 Tests)
 
 | Test File | Scope Verified |
 | :--- | :--- |

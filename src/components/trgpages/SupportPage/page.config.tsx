@@ -8,7 +8,6 @@
 
 export interface SupportHeaderConfig {
   sectionPrefix: string;
-  backToEntryLabel: string;
 }
 
 export interface SupportOverviewConfig {
@@ -30,7 +29,6 @@ export const SUPPORT_PAGE_CONFIG: SupportPageConfig = {
   pageId: 'support-center',
   header: {
     sectionPrefix: 'Support Center',
-    backToEntryLabel: 'Back to Entry',
   },
   overview: {
     topicsHeading: 'Recommended Help Topics',

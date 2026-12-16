@@ -676,6 +676,7 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
     return null;
   };
 
+  const MAX_CONFIG_LABEL_LEN = 200;
   const patch: PartialGlobalAppConfig = {};
 
   if (input.site !== undefined) {
@@ -691,7 +692,14 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       if (typeof input.site.appName !== 'string' || !input.site.appName.trim()) {
         return { ok: false, error: 'site.appName must be a non-empty string.' };
       }
-      sitePatch.appName = input.site.appName.trim();
+      const trimmedAppName = input.site.appName.trim();
+      if (trimmedAppName.length > MAX_CONFIG_LABEL_LEN) {
+        return {
+          ok: false,
+          error: `site.appName must be ${MAX_CONFIG_LABEL_LEN} characters or less.`,
+        };
+      }
+      sitePatch.appName = trimmedAppName;
     }
     if (input.site.defaultChatId !== undefined) {
       if (
@@ -779,12 +787,13 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
         const cleanTrigger = trigger.trim();
         if (
           !cleanTrigger ||
+          cleanTrigger.length > MAX_CONFIG_LABEL_LEN ||
           FORBIDDEN_MAP_KEYS.has(cleanTrigger) ||
           !isTrgRouteId(targetId)
         ) {
           return {
             ok: false,
-            error: `routing.triggerTargetMap contains invalid entry for trigger "${trigger}".`,
+            error: `routing.triggerTargetMap contains invalid entry for trigger "${trigger.slice(0, 64)}".`,
           };
         }
         mapped[cleanTrigger] = targetId;
@@ -836,7 +845,14 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       ) {
         return { ok: false, error: 'popup.continueLabel must be a non-empty string.' };
       }
-      popupPatch.continueLabel = input.popup.continueLabel.trim();
+      const trimmedContinueLabel = input.popup.continueLabel.trim();
+      if (trimmedContinueLabel.length > MAX_CONFIG_LABEL_LEN) {
+        return {
+          ok: false,
+          error: `popup.continueLabel must be ${MAX_CONFIG_LABEL_LEN} characters or less.`,
+        };
+      }
+      popupPatch.continueLabel = trimmedContinueLabel;
     }
     if (input.popup.cancelLabel !== undefined) {
       if (
@@ -845,7 +861,14 @@ export function validateAppConfigPatch(input: unknown): AppConfigValidationResul
       ) {
         return { ok: false, error: 'popup.cancelLabel must be a non-empty string.' };
       }
-      popupPatch.cancelLabel = input.popup.cancelLabel.trim();
+      const trimmedCancelLabel = input.popup.cancelLabel.trim();
+      if (trimmedCancelLabel.length > MAX_CONFIG_LABEL_LEN) {
+        return {
+          ok: false,
+          error: `popup.cancelLabel must be ${MAX_CONFIG_LABEL_LEN} characters or less.`,
+        };
+      }
+      popupPatch.cancelLabel = trimmedCancelLabel;
     }
     if (input.popup.showTargetSelector !== undefined) {
       if (typeof input.popup.showTargetSelector !== 'boolean') {
@@ -991,7 +1014,14 @@ function validateTextSectionPatch<T extends { [K in keyof T]: string }>(
         error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
       };
     }
-    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+    const trimmedFieldValue = fieldValue.trim();
+    if (trimmedFieldValue.length > 2000) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be 2000 characters or less.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = trimmedFieldValue as T[keyof T];
   }
   return { ok: true, patch: sectionPatch };
 }
@@ -1089,7 +1119,14 @@ function validateEntryPopupSectionPatch<
         error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
       };
     }
-    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+    const trimmedFieldValue = fieldValue.trim();
+    if (trimmedFieldValue.length > 2000) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be 2000 characters or less.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = trimmedFieldValue as T[keyof T];
   }
   return { ok: true, patch: sectionPatch };
 }
@@ -1147,7 +1184,14 @@ function validateMixedSectionPatch<T extends object>(
         error: `${pathPrefix}.${fieldKey} must be a non-empty string.`,
       };
     }
-    sectionPatch[fieldKey as keyof T] = fieldValue.trim() as T[keyof T];
+    const trimmedFieldValue = fieldValue.trim();
+    if (trimmedFieldValue.length > 2000) {
+      return {
+        ok: false,
+        error: `${pathPrefix}.${fieldKey} must be 2000 characters or less.`,
+      };
+    }
+    sectionPatch[fieldKey as keyof T] = trimmedFieldValue as T[keyof T];
   }
   return { ok: true, patch: sectionPatch };
 }

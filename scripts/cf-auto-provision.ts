@@ -187,6 +187,35 @@ export function resolvePagesProjectName(
   return 'messenger-clone';
 }
 
+export type PagesTargetEnvironment = 'production' | 'preview';
+
+/**
+ * Resolves which Cloudflare Pages deployment_configs environment(s) to PATCH
+ * based on `CF_PAGES_BRANCH` and the project's `production_branch` (default `'main'`).
+ * Scoping PATCHes to the active build environment prevents preview builds from
+ * overwriting/wiping production `secret_text` secrets and vice versa.
+ */
+export function resolvePagesTargetEnvironments(
+  env: Record<string, string | undefined>,
+  productionBranch?: string
+): PagesTargetEnvironment[] {
+  const activeBranch = stripOuterQuotesAndComments(env.CF_PAGES_BRANCH ?? '');
+  if (!activeBranch) {
+    return ['production'];
+  }
+  const normalizedProdBranch = stripOuterQuotesAndComments(
+    productionBranch ?? ''
+  );
+  if (normalizedProdBranch) {
+    return activeBranch === normalizedProdBranch
+      ? ['production']
+      : ['preview'];
+  }
+  return activeBranch === 'main' || activeBranch === 'master'
+    ? ['production']
+    : ['preview'];
+}
+
 /**
  * Deterministically updates `wrangler.toml` (generated from `wrangler.template.toml`)
  * between `# BEGIN AUTO-PROVISIONED BINDINGS` and `# END AUTO-PROVISIONED BINDINGS`
@@ -749,9 +778,12 @@ export async function runCloudflareAutoProvision(
 
   // Merge existing Cloudflare Pages deployment_configs (d1_databases, r2_buckets, kv_namespaces,
   // env_vars) via Get-Modify-Patch so unlisted user Dashboard variables/secrets/bindings are never wiped.
+  // If any existing `secret_text` key is masked (`value: ''`) and absent from `env` (for example,
+  // when invoking `cf:provision` locally without production secrets), skip `env_vars` in the PATCH
+  // payload for that environment so bindings (`DB`, `APP_R2`) attach without deleting Dashboard secrets.
   function mergePagesDeploymentConfig(
     existingConfig: Record<string, unknown> | undefined
-  ): Record<string, unknown> {
+  ): { config: Record<string, unknown>; skippedMaskedSecrets: string[] } {
     const existingD1 =
       existingConfig &&
       typeof existingConfig.d1_databases === 'object' &&
@@ -785,6 +817,7 @@ export async function runCloudflareAutoProvision(
       string,
       { type: 'plain_text' | 'secret_text'; value: string }
     > = {};
+    const skippedMaskedSecrets: string[] = [];
 
     for (const [key, rawEntry] of Object.entries(existingEnvVars)) {
       if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
@@ -797,6 +830,8 @@ export async function runCloudflareAutoProvision(
         const liveSecretValue = stripOuterQuotesAndComments(env[key] ?? '');
         if (liveSecretValue) {
           mergedEnvVars[key] = { type: 'secret_text', value: liveSecretValue };
+        } else if (!Object.prototype.hasOwnProperty.call(pagesEnvVarsPayload, key)) {
+          skippedMaskedSecrets.push(key);
         }
       }
     }
@@ -814,14 +849,17 @@ export async function runCloudflareAutoProvision(
         ...existingR2,
         APP_R2: { name: r2BucketName },
       },
-      env_vars: mergedEnvVars,
     };
+
+    if (skippedMaskedSecrets.length === 0) {
+      mergedConfig.env_vars = mergedEnvVars;
+    }
 
     if (existingKv && Object.keys(existingKv).length > 0) {
       mergedConfig.kv_namespaces = { ...existingKv };
     }
 
-    return mergedConfig;
+    return { config: mergedConfig, skippedMaskedSecrets };
   }
 
   // 4. Cloudflare Pages project binding + env_vars sync (Get-Modify-Patch; non-fatal with explicit warning logs)
@@ -835,6 +873,7 @@ export async function runCloudflareAutoProvision(
       }
     );
     const getPagesJson = await parseCloudflareJson<{
+      production_branch?: string;
       deployment_configs?: {
         production?: Record<string, unknown>;
         preview?: Record<string, unknown>;
@@ -843,18 +882,28 @@ export async function runCloudflareAutoProvision(
 
     if (getPagesRes.ok && getPagesJson?.success !== false) {
       const existingConfigs = getPagesJson?.result?.deployment_configs;
+      const targetEnvs = resolvePagesTargetEnvironments(
+        env,
+        getPagesJson?.result?.production_branch
+      );
+      const deploymentConfigsPayload: Record<string, Record<string, unknown>> = {};
+      for (const targetEnv of targetEnvs) {
+        const merged = mergePagesDeploymentConfig(existingConfigs?.[targetEnv]);
+        if (merged.skippedMaskedSecrets.length > 0) {
+          log(
+            `[cf-provision] Notice: Preserved existing Dashboard env_vars on "${targetEnv}" because masked secret_text key(s) [${merged.skippedMaskedSecrets.join(', ')}] were absent from current build env.`
+          );
+        }
+        deploymentConfigsPayload[targetEnv] = merged.config;
+      }
+
       const patchPagesRes = await fetchWithTimeout(
         `${getApiBase()}/pages/projects/${encodeURIComponent(pagesProjectName)}`,
         {
           method: 'PATCH',
           headers: buildAuthHeaders(true),
           body: JSON.stringify({
-            deployment_configs: {
-              production: mergePagesDeploymentConfig(
-                existingConfigs?.production
-              ),
-              preview: mergePagesDeploymentConfig(existingConfigs?.preview),
-            },
+            deployment_configs: deploymentConfigsPayload,
           }),
         }
       );
@@ -862,7 +911,7 @@ export async function runCloudflareAutoProvision(
       if (patchPagesRes.ok && patchPagesJson?.success !== false) {
         pagesProjectPatched = true;
         log(
-          `[cf-provision] Synced D1 (DB), R2 (APP_R2), and merged environment secrets/vars on Pages project "${pagesProjectName}"`
+          `[cf-provision] Synced D1 (DB), R2 (APP_R2), and merged secrets/vars for [${targetEnvs.join(', ')}] on Pages project "${pagesProjectName}"`
         );
       } else {
         const patchErr = formatCloudflareError(

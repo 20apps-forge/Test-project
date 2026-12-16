@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://dev.vib.tools/ha4k/Test-project/manage/schema/zip-package.schema.json",
+  "$id": "https://messenger-clone.local/manage/schema/zip-package.schema.json",
   "title": "PageZipPackageSpec",
   "description": "Frozen structure for /manage/ page ZIP packages.",
   "type": "object",

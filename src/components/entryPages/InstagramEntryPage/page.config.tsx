@@ -14,6 +14,7 @@ export interface InstagramEntryPopupConfig {
   message: string;
   acceptLabel: string;
   ignoreLabel: string;
+  closeAriaLabel: string;
 }
 
 export interface InstagramInboxConfig {
@@ -55,6 +56,7 @@ export const INSTAGRAM_PAGE_CONFIG: InstagramPageConfig = {
       'Continue to review Direct Messaging notifications, account support options, and conversation settings.',
     acceptLabel: 'Accept',
     ignoreLabel: 'Ignore',
+    closeAriaLabel: 'Close notice',
   },
   inbox: {
     title: 'Direct Messages',
@@ -114,7 +116,13 @@ function mergeEntryPopupSection(
   ) {
     merged.autoShowDelayMs = Math.trunc(override.autoShowDelayMs);
   }
-  for (const key of ['brandTitle', 'message', 'acceptLabel', 'ignoreLabel'] as const) {
+  for (const key of [
+    'brandTitle',
+    'message',
+    'acceptLabel',
+    'ignoreLabel',
+    'closeAriaLabel',
+  ] as const) {
     const raw = override[key];
     if (typeof raw === 'string' && raw.trim().length > 0) {
       merged[key] = raw.trim();

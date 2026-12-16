@@ -26,15 +26,15 @@
   </header>
 
   <div class="layout">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Page Manager navigation">
       <div class="nav-section">Session</div>
-      <div class="nav-item active" data-view="overview"><span class="icon">▦</span> Overview</div>
-      <div class="nav-item" data-view="pages"><span class="icon">📄</span> Pages <span class="badge" id="navPageCount">0</span></div>
-      <div class="nav-item" data-view="changes"><span class="icon">≠</span> Changes <span class="badge new" id="navChangeCount">0</span></div>
+      <button type="button" class="nav-item active" data-view="overview" aria-current="page"><span class="icon" aria-hidden="true">▦</span> Overview</button>
+      <button type="button" class="nav-item" data-view="pages"><span class="icon" aria-hidden="true">📄</span> Pages <span class="badge" id="navPageCount">0</span></button>
+      <button type="button" class="nav-item" data-view="changes"><span class="icon" aria-hidden="true">≠</span> Changes <span class="badge new" id="navChangeCount">0</span></button>
       <div class="nav-section" style="margin-top:16px">Project</div>
-      <div class="nav-item" data-view="preview"><span class="icon">🖥</span> Live Preview</div>
-      <div class="nav-item" data-view="config"><span class="icon">⚙</span> Codegen &amp; Config</div>
-      <div class="nav-item" data-view="logs"><span class="icon">📋</span> Logs <span class="badge" id="navLogCount">0</span></div>
+      <button type="button" class="nav-item" data-view="preview"><span class="icon" aria-hidden="true">🖥</span> Live Preview</button>
+      <button type="button" class="nav-item" data-view="config"><span class="icon" aria-hidden="true">⚙</span> Codegen &amp; Config</button>
+      <button type="button" class="nav-item" data-view="logs"><span class="icon" aria-hidden="true">📋</span> Logs <span class="badge" id="navLogCount">0</span></button>
     </aside>
 
     <main class="main">

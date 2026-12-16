@@ -87,11 +87,14 @@ test('per-page configs preserve unique App.Config Page IDs and 1:1 default copy 
     'Notifications'
   );
   assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.brandTitle, 'Instagram');
-  assert.equal(SUPPORT_PAGE_CONFIG.header.backToEntryLabel, 'Back to Entry');
+  assert.equal(INSTAGRAM_PAGE_CONFIG.entryPopup.closeAriaLabel, 'Close notice');
+  assert.equal(SUPPORT_PAGE_CONFIG.header.sectionPrefix, 'Support Center');
+  assert.equal('backToEntryLabel' in SUPPORT_PAGE_CONFIG.header, false);
   assert.equal(
     WINDOWS_LIGHT_PAGE_CONFIG.topBannerPopup.title,
     'DemoDesk — Lorem Ipsum Notice Banner'
   );
+  assert.equal('backLabel' in WINDOWS_LIGHT_PAGE_CONFIG.bottomBarNotice, false);
 });
 
 test('all installed page.manifest.json manifests are valid, unique, and 100% JSON-serializable', () => {
@@ -154,25 +157,29 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
   assert.equal(chatsMerged.sidebar.searchPlaceholder, 'Find a conversation...');
 
   const igMerged = resolveInstagramPageConfig({
-    entryPopup: { message: 'Custom IG Notice' },
+    entryPopup: { message: 'Custom IG Notice', closeAriaLabel: '  Dismiss dialog  ' },
   });
   assert.equal(igMerged.entryPopup.message, 'Custom IG Notice');
   assert.equal(igMerged.entryPopup.acceptLabel, 'Accept');
+  assert.equal(igMerged.entryPopup.closeAriaLabel, 'Dismiss dialog');
 
   const supportMerged = resolveSupportPageConfig({
-    header: { backToEntryLabel: 'Return Home', sectionPrefix: '' },
+    header: { sectionPrefix: '  Help Portal  ' },
     overview: { topicsHeading: 'Popular Topics' },
   });
-  assert.equal(supportMerged.header.backToEntryLabel, 'Return Home');
-  assert.equal(supportMerged.header.sectionPrefix, SUPPORT_PAGE_CONFIG.header.sectionPrefix);
+  assert.equal(supportMerged.header.sectionPrefix, 'Help Portal');
   assert.equal(supportMerged.overview.topicsHeading, 'Popular Topics');
+  assert.equal(
+    resolveSupportPageConfig({ header: { sectionPrefix: '   ' } }).header.sectionPrefix,
+    SUPPORT_PAGE_CONFIG.header.sectionPrefix
+  );
 
   const wlMerged = resolveWindowsLightPageConfig({
     topBannerPopup: { title: 'Updated Banner' },
-    bottomBarNotice: { backLabel: 'Return' },
+    bottomBarNotice: { alertNoticeText: '  Alert: Custom Warning  ' },
   });
   assert.equal(wlMerged.topBannerPopup.title, 'Updated Banner');
-  assert.equal(wlMerged.bottomBarNotice.backLabel, 'Return');
+  assert.equal(wlMerged.bottomBarNotice.alertNoticeText, 'Alert: Custom Warning');
   assert.equal(
     wlMerged.mainDialogPopup.confirmLabel,
     WINDOWS_LIGHT_PAGE_CONFIG.mainDialogPopup.confirmLabel
@@ -223,6 +230,10 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
   assert.equal(
     igManifestPopup?.autoShowDelayMs,
     INSTAGRAM_PAGE_CONFIG.entryPopup.autoShowDelayMs
+  );
+  assert.equal(
+    igManifestPopup?.closeAriaLabel,
+    INSTAGRAM_PAGE_CONFIG.entryPopup.closeAriaLabel
   );
 
   const corruptPopupFallback = resolveChatsPageConfig({

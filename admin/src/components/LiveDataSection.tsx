@@ -55,6 +55,7 @@ interface LiveDataSectionProps {
   ) => Promise<boolean>;
   onDeleteTask: (taskId: number) => Promise<void>;
   onValidationError?: (message: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function LiveDataSection({
@@ -73,6 +74,7 @@ export function LiveDataSection({
   onPatchTask,
   onDeleteTask,
   onValidationError,
+  onDirtyChange,
 }: LiveDataSectionProps) {
   const [tab, setTab] = useState<LiveDataTab>('chats');
   const [profileMode, setProfileMode] = useState<'default' | 'auto' | 'builtin'>(
@@ -172,6 +174,21 @@ export function LiveDataSection({
     }
   }, [syncNonce]);
 
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  const hasUnsavedRows =
+    Object.keys(chatNames).length > 0 || Object.keys(taskDrafts).length > 0;
+
+  useEffect(() => {
+    onDirtyChangeRef.current?.(hasUnsavedRows);
+  }, [hasUnsavedRows]);
+
+  useEffect(() => {
+    return () => {
+      onDirtyChangeRef.current?.(false);
+    };
+  }, []);
+
   useEffect(() => {
     setPendingDeleteMsg(null);
   }, [selectedChatId]);
@@ -212,20 +229,28 @@ export function LiveDataSection({
     }
   };
 
+  const trimmedSeed = profileSeed.trim();
+  const parsedSeedNum = trimmedSeed ? Number(trimmedSeed) : undefined;
+  const seedInvalid =
+    trimmedSeed !== '' &&
+    (parsedSeedNum === undefined || !Number.isSafeInteger(parsedSeedNum));
+
+  const hasChats = chats.length > 0;
+  const selectedChatExists = chats.some((c) => c.id === selectedChatId);
+
   const handleProfilesSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (profileBusy) return;
+    if (seedInvalid) {
+      onValidationError?.('Profile seed must be a whole integer (leave blank for random).');
+      return;
+    }
     setProfileBusy(true);
     try {
-      const trimmedSeed = profileSeed.trim();
-      const parsedSeed = trimmedSeed ? Number(trimmedSeed) : undefined;
       await onApplyProfiles({
         mode: profileMode,
         scope: profileScope,
-        seed:
-          parsedSeed !== undefined && Number.isSafeInteger(parsedSeed)
-            ? parsedSeed
-            : undefined,
+        seed: parsedSeedNum,
       });
       setChatNames({});
     } finally {
@@ -236,6 +261,10 @@ export function LiveDataSection({
   const handleSendMsg = async (e: FormEvent) => {
     e.preventDefault();
     if (msgBusy) return;
+    if (!hasChats || !selectedChatExists) {
+      onValidationError?.('Select an available chat before sending.');
+      return;
+    }
     if (!msgText.trim()) {
       onValidationError?.('Enter message text before sending.');
       return;
@@ -343,12 +372,22 @@ export function LiveDataSection({
                   type="number"
                   compact
                   autoWidth
+                  step={1}
+                  aria-label="Profile seed"
+                  aria-invalid={seedInvalid}
+                  invalid={seedInvalid}
                   value={profileSeed}
                   onChange={(e) => setProfileSeed(e.target.value)}
                   placeholder="Seed (optional)"
                   className="w-28 max-w-full"
                 />
-                <Button type="submit" variant="primary" size="xs" disabled={profileBusy}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="xs"
+                  disabled={profileBusy || seedInvalid}
+                  title={seedInvalid ? 'Seed must be a whole integer' : undefined}
+                >
                   {profileBusy ? 'Applying...' : 'Apply Profiles'}
                 </Button>
               </div>
@@ -380,20 +419,35 @@ export function LiveDataSection({
                 ) : (
                   chats.map((chat) => {
                     const draftName = chatNames[chat.id] ?? chat.name;
+                    const rowEdited =
+                      chatNames[chat.id] !== undefined && chatNames[chat.id] !== chat.name;
                     const rowBusy = Boolean(busyChatIds[chat.id]);
                     return (
-                      <tr key={chat.id}>
+                      <tr
+                        key={chat.id}
+                        className={rowEdited ? 'bg-[var(--ui-warn-soft)]/45' : undefined}
+                      >
                         <Td className="font-mono text-[var(--ui-text-muted)]">{chat.id}</Td>
                         <Td>
                           <Input
                             type="text"
                             compact
                             aria-label={`Chat ${chat.id} name`}
+                            invalid={rowEdited && !draftName.trim()}
                             value={draftName}
                             disabled={rowBusy}
-                            onChange={(e) =>
-                              setChatNames((prev) => ({ ...prev, [chat.id]: e.target.value }))
-                            }
+                            onChange={(e) => {
+                              const nextName = e.target.value;
+                              setChatNames((prev) => {
+                                if (nextName === chat.name) {
+                                  if (!(chat.id in prev)) return prev;
+                                  const next = { ...prev };
+                                  delete next[chat.id];
+                                  return next;
+                                }
+                                return { ...prev, [chat.id]: nextName };
+                              });
+                            }}
                             className="min-w-36"
                           />
                         </Td>
@@ -437,9 +491,9 @@ export function LiveDataSection({
                         <Td>
                           <div className="flex items-center gap-1.5">
                             <Button
-                              variant="primary"
+                              variant={rowEdited ? 'primary' : 'secondary'}
                               size="xs"
-                              disabled={rowBusy}
+                              disabled={rowBusy || !rowEdited}
                               onClick={async () => {
                                 const trimmedName = draftName.trim();
                                 if (!trimmedName) {
@@ -488,27 +542,43 @@ export function LiveDataSection({
                 compact
                 autoWidth
                 aria-label="Target chat"
-                value={String(selectedChatId)}
-                onChange={(e) => onSelectChatId(Number(e.target.value))}
+                disabled={!hasChats}
+                value={hasChats && selectedChatExists ? String(selectedChatId) : ''}
+                onChange={(e) => {
+                  const idVal = Number(e.target.value);
+                  if (Number.isSafeInteger(idVal) && idVal > 0) {
+                    onSelectChatId(idVal);
+                  }
+                }}
                 className="max-w-full min-w-[170px]"
               >
-                {chats.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    #{c.id} — {c.name}
-                  </option>
-                ))}
+                {!hasChats ? (
+                  <option value="">No chats available</option>
+                ) : (
+                  chats.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      #{c.id} — {c.name}
+                    </option>
+                  ))
+                )}
               </Select>
               <Input
                 type="text"
                 compact
                 autoWidth
                 aria-label="New message text"
+                disabled={!hasChats || msgBusy}
                 value={msgText}
                 onChange={(e) => setMsgText(e.target.value)}
-                placeholder="Send new message as admin..."
+                placeholder={hasChats ? 'Send new message as admin...' : 'No chats available'}
                 className="min-w-44 max-w-full flex-1"
               />
-              <Button type="submit" variant="primary" size="xs" disabled={msgBusy}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="xs"
+                disabled={!hasChats || !selectedChatExists || msgBusy}
+              >
                 {msgBusy ? 'Sending...' : 'Send Message'}
               </Button>
             </form>
@@ -550,7 +620,11 @@ export function LiveDataSection({
                 {items.length === 0 ? (
                   <TableEmptyRow
                     colSpan={6}
-                    message={`No messages in Chat #${selectedChatId}. Send a message above to add one.`}
+                    message={
+                      hasChats
+                        ? `No messages in Chat #${selectedChatId}. Send a message above to add one.`
+                        : 'No chats available in database.'
+                    }
                   />
                 ) : (
                   items.map((m) => (
@@ -680,16 +754,45 @@ export function LiveDataSection({
                   />
                 ) : (
                   tasks.map((task) => {
+                    const origPriority: 'normal' | 'high' =
+                      task.priority === 'high' ? 'high' : 'normal';
+                    const origDetails = task.details || '';
                     const draft = taskDrafts[task.id] ?? {
                       title: task.title,
-                      priority: (task.priority === 'high' ? 'high' : 'normal') as
-                        | 'normal'
-                        | 'high',
-                      details: task.details || '',
+                      priority: origPriority,
+                      details: origDetails,
                     };
+                    const taskEdited =
+                      draft.title !== task.title ||
+                      draft.priority !== origPriority ||
+                      draft.details !== origDetails;
                     const rowBusy = Boolean(busyTaskIds[task.id]);
+
+                    const updateTaskDraft = (nextDraft: {
+                      title: string;
+                      priority: 'normal' | 'high';
+                      details: string;
+                    }) => {
+                      const matchesOrig =
+                        nextDraft.title === task.title &&
+                        nextDraft.priority === origPriority &&
+                        nextDraft.details === origDetails;
+                      setTaskDrafts((prev) => {
+                        if (matchesOrig) {
+                          if (!(task.id in prev)) return prev;
+                          const next = { ...prev };
+                          delete next[task.id];
+                          return next;
+                        }
+                        return { ...prev, [task.id]: nextDraft };
+                      });
+                    };
+
                     return (
-                      <tr key={task.id}>
+                      <tr
+                        key={task.id}
+                        className={taskEdited ? 'bg-[var(--ui-warn-soft)]/45' : undefined}
+                      >
                         <Td className="font-mono text-[var(--ui-text-muted)]">{task.id}</Td>
                         <Td>
                           <div className="flex min-w-44 flex-col gap-1">
@@ -697,13 +800,11 @@ export function LiveDataSection({
                               type="text"
                               compact
                               aria-label={`Task ${task.id} title`}
+                              invalid={taskEdited && !draft.title.trim()}
                               value={draft.title}
                               disabled={rowBusy}
                               onChange={(e) =>
-                                setTaskDrafts((prev) => ({
-                                  ...prev,
-                                  [task.id]: { ...draft, title: e.target.value },
-                                }))
+                                updateTaskDraft({ ...draft, title: e.target.value })
                               }
                             />
                             <Input
@@ -714,10 +815,7 @@ export function LiveDataSection({
                               disabled={rowBusy}
                               placeholder="Details..."
                               onChange={(e) =>
-                                setTaskDrafts((prev) => ({
-                                  ...prev,
-                                  [task.id]: { ...draft, details: e.target.value },
-                                }))
+                                updateTaskDraft({ ...draft, details: e.target.value })
                               }
                               className="text-[11px] text-[var(--ui-text-muted)]"
                             />
@@ -752,13 +850,10 @@ export function LiveDataSection({
                             value={draft.priority}
                             disabled={rowBusy}
                             onChange={(e) =>
-                              setTaskDrafts((prev) => ({
-                                ...prev,
-                                [task.id]: {
-                                  ...draft,
-                                  priority: e.target.value as 'normal' | 'high',
-                                },
-                              }))
+                              updateTaskDraft({
+                                ...draft,
+                                priority: e.target.value as 'normal' | 'high',
+                              })
                             }
                             className="font-mono"
                           >
@@ -769,9 +864,9 @@ export function LiveDataSection({
                         <Td>
                           <div className="flex items-center gap-1.5">
                             <Button
-                              variant="primary"
+                              variant={taskEdited ? 'primary' : 'secondary'}
                               size="xs"
-                              disabled={rowBusy || deletingTaskId !== null}
+                              disabled={rowBusy || deletingTaskId !== null || !taskEdited}
                               onClick={async () => {
                                 const trimmedTitle = draft.title.trim();
                                 if (!trimmedTitle) {

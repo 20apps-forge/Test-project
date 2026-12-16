@@ -95,6 +95,56 @@ interface StringMapRow {
   isDraft?: boolean;
 }
 
+interface NumericRule {
+  min: number;
+  max?: number;
+  integer?: boolean;
+  hint: string;
+}
+
+function getNumericRule(pathStr: string, leafKey: string): NumericRule | null {
+  if (pathStr === 'profiles.apiTimeoutMs' || leafKey === 'apiTimeoutMs') {
+    return {
+      min: 500,
+      max: 60000,
+      integer: true,
+      hint: 'Enter an integer between 500 and 60000 ms.',
+    };
+  }
+  if (pathStr === 'site.defaultChatId' || leafKey === 'defaultChatId') {
+    return {
+      min: 1,
+      integer: true,
+      hint: 'Enter a positive integer (>= 1).',
+    };
+  }
+  if (leafKey.endsWith('DelayMs') || pathStr.startsWith('pages.')) {
+    return {
+      min: 0,
+      max: 120000,
+      integer: true,
+      hint: 'Enter an integer between 0 and 120000 ms.',
+    };
+  }
+  return null;
+}
+
+function validateNumericDraft(raw: string, rule: NumericRule | null): string | null {
+  if (raw.trim() === '' || !Number.isFinite(Number(raw))) {
+    return 'Enter a valid number (reverts on blur).';
+  }
+  const num = Number(raw);
+  if (rule) {
+    if (rule.integer && !Number.isSafeInteger(num)) {
+      return rule.hint;
+    }
+    if (num < rule.min || (rule.max !== undefined && num > rule.max)) {
+      return rule.hint;
+    }
+  }
+  return null;
+}
+
 interface SettingControlProps {
   pathParts: string[];
   value: unknown;
@@ -133,6 +183,8 @@ function SettingControl({
   const lastPathRef = useRef(pathStr);
   const [numDraft, setNumDraft] = useState(typeof value === 'number' ? String(value) : '');
   const [numErr, setNumErr] = useState(false);
+  const [numErrMsg, setNumErrMsg] = useState('');
+  const numRule = getNumericRule(pathStr, leafKey);
   const onJsonErrorChangeRef = useRef(onJsonErrorChange);
   onJsonErrorChangeRef.current = onJsonErrorChange;
 
@@ -172,11 +224,14 @@ function SettingControl({
 
   useEffect(() => {
     if (typeof value === 'number') {
-      setNumDraft(String(value));
-      setNumErr(false);
-      onJsonErrorChangeRef.current?.(pathStr, false);
+      const nextStr = String(value);
+      setNumDraft(nextStr);
+      const err = validateNumericDraft(nextStr, getNumericRule(pathStr, leafKey));
+      setNumErr(Boolean(err));
+      setNumErrMsg(err || '');
+      onJsonErrorChangeRef.current?.(pathStr, Boolean(err));
     }
-  }, [pathStr, value]);
+  }, [pathStr, leafKey, value]);
 
   const commitMapRows = (nextRows: StringMapRow[]) => {
     setMapRows(nextRows);
@@ -188,6 +243,8 @@ function SettingControl({
     for (const row of nextRows) {
       const trimmedKey = row.key.trim();
       if (row.isDraft && !trimmedKey) {
+        hasError = true;
+        errText = 'Enter a trigger key for the new mapping row or remove it.';
         continue;
       }
       if (!trimmedKey) {
@@ -219,14 +276,24 @@ function SettingControl({
   };
 
   if (enumOpts) {
+    const currentVal = String(value ?? '');
+    const options =
+      currentVal && !enumOpts.includes(currentVal)
+        ? [currentVal, ...enumOpts]
+        : enumOpts;
     return (
       <Select
         compact
         aria-label={formatConfigLabel(leafKey)}
-        value={String(value ?? '')}
+        value={currentVal}
         onChange={(e) => onUpdatePath(pathParts, e.target.value)}
       >
-        {enumOpts.map((opt) => (
+        {!currentVal && (
+          <option value="" disabled>
+            Select option...
+          </option>
+        )}
+        {options.map((opt) => (
           <option key={opt} value={opt}>
             {opt}
           </option>
@@ -251,6 +318,9 @@ function SettingControl({
         <Input
           type="number"
           compact
+          min={numRule?.min}
+          max={numRule?.max}
+          step={numRule?.integer ? 1 : undefined}
           aria-label={formatConfigLabel(leafKey)}
           aria-invalid={numErr}
           invalid={numErr}
@@ -258,13 +328,16 @@ function SettingControl({
           onChange={(e) => {
             const raw = e.target.value;
             setNumDraft(raw);
-            if (raw.trim() === '' || !Number.isFinite(Number(raw))) {
+            const validationErr = validateNumericDraft(raw, numRule);
+            if (validationErr) {
               setNumErr(true);
+              setNumErrMsg(validationErr);
               onJsonErrorChangeRef.current?.(pathStr, true);
               return;
             }
             const num = Number(raw);
             setNumErr(false);
+            setNumErrMsg('');
             onJsonErrorChangeRef.current?.(pathStr, false);
             onUpdatePath(pathParts, num);
           }}
@@ -272,13 +345,14 @@ function SettingControl({
             if (numDraft.trim() === '' || !Number.isFinite(Number(numDraft))) {
               setNumDraft(String(value));
               setNumErr(false);
+              setNumErrMsg('');
               onJsonErrorChangeRef.current?.(pathStr, false);
             }
           }}
         />
         {numErr && (
           <span className="text-[11px] text-[var(--ui-danger)]">
-            Enter a valid number (reverts on blur).
+            {numErrMsg || 'Enter a valid number.'}
           </span>
         )}
       </div>
@@ -339,7 +413,8 @@ function SettingControl({
                     aria-label="Trigger key"
                     placeholder="Trigger key"
                     value={row.key}
-                    invalid={!row.isDraft && !row.key.trim()}
+                    aria-invalid={!row.key.trim()}
+                    invalid={!row.key.trim()}
                     onChange={(e) =>
                       commitMapRows(
                         mapRows.map((r) =>
@@ -411,6 +486,9 @@ function SettingControl({
                 ...prev,
                 { id: nextRowIdRef.current, key: '', val: defaultVal, isDraft: true },
               ]);
+              setJsonErr(true);
+              setJsonErrMsg('Enter a trigger key for the new mapping row or remove it.');
+              onJsonErrorChangeRef.current?.(pathStr, true);
             }}
           >
             <Plus className="h-3 w-3" /> Add Mapping

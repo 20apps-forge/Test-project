@@ -19,7 +19,7 @@ How to run and integrate `apiEngine.ts`, local/Cloudflare adapters, and `src/glo
 export const onRequest: PagesFunction<CloudflarePagesEnv> = createPagesApiHandler();
 ```
 - **Edge Storage Precedence:** `DB + APP_R2` (Cloudflare D1 primary + R2 mirror/failover -> `cloudflare-d1+r2`) -> `DB` (Cloudflare `D1Database` -> `cloudflare-d1`) -> `DATABASE_URL` (`@neondatabase/serverless` -> `postgresql`) -> `APP_R2` (`R2Bucket` -> `cloudflare-r2`) -> `APP_STATE_KV` (`KVNamespace` -> `cloudflare-kv`) -> `memory`.
-- **Build-Time Auto-Provisioning (`scripts/cf-auto-provision.ts`):** When `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set in the build environment, `npm run build` / `npm run cf:build` automatically creates or reuses D1 (`messenger-db` + `migrations/0001_initial.sql`) and R2 (`messenger-storage`) and injects their bindings into `wrangler.toml` and the Cloudflare Pages project.
+- **Build-Time Auto-Provisioning (`scripts/cf-auto-provision.ts`):** When `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set in the build environment, `npm run build` / `npm run cf:build` automatically creates or reuses D1 (`messenger-db` + `migrations/0001_initial.sql`) and R2 (`messenger-clone-r2`) and injects their bindings into `wrangler.toml` and the Cloudflare Pages project.
 - `public/_routes.json` sets `"include": ["/api/*"]`, keeping static assets off Worker compute.
 - Compiled by `npm run cf:build` (`wrangler pages functions build --outdir=.wrangler/functions-dist`).
 

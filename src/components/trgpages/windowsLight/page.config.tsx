@@ -42,7 +42,6 @@ export interface WindowsLightFloatingCardConfig {
 export interface WindowsLightBottomBarConfig {
   noticeText: string;
   alertNoticeText: string;
-  backLabel: string;
 }
 
 export interface WindowsLightEmptyStateConfig {
@@ -107,7 +106,6 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
     noticeText:
       'Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
     alertNoticeText: 'Alert: Immediate Attention Required',
-    backLabel: 'Back',
   },
   emptyState: {
     showReopenButton: true,

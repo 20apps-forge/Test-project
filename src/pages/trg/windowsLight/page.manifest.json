@@ -61,8 +61,7 @@
     },
     "bottomBarNotice": {
       "noticeText": "Notice: Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-      "alertNoticeText": "Alert: Immediate Attention Required",
-      "backLabel": "Back"
+      "alertNoticeText": "Alert: Immediate Attention Required"
     },
     "emptyState": {
       "showReopenButton": true,

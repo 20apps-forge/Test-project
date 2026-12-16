@@ -194,6 +194,11 @@
   }
 
   function writeZip(fileEntries) {
+    if (fileEntries.length > 0xffff) {
+      throw new Error(
+        `ZIP archive exceeds ZIP32 maximum entry count (65535).`
+      );
+    }
     const localParts = [];
     const centralParts = [];
     let offset = 0;
@@ -202,6 +207,16 @@
       const nameBytes = encodeUtf8(rawName);
       const contentBytes =
         data instanceof Uint8Array ? data : encodeUtf8(String(data));
+      if (contentBytes.length >= 0xffffffff) {
+        throw new Error(
+          `ZIP entry "${rawName}" exceeds ZIP32 maximum entry size.`
+        );
+      }
+      if (offset + 30 + nameBytes.length + contentBytes.length >= 0xffffffff) {
+        throw new Error(
+          `ZIP archive exceeds ZIP32 maximum 4 GiB offset limit.`
+        );
+      }
       const crc = crc32(contentBytes);
 
       const lfh = new Uint8Array(30 + nameBytes.length);
@@ -238,6 +253,11 @@
 
     let centralSize = 0;
     for (const c of centralParts) centralSize += c.length;
+    if (centralSize >= 0xffffffff || offset + centralSize >= 0xffffffff) {
+      throw new Error(
+        `ZIP archive exceeds ZIP32 central directory 4 GiB limit.`
+      );
+    }
 
     const eocd = new Uint8Array(22);
     const eocdView = new DataView(eocd.buffer);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdminApiError,
   applyAdminChatProfiles,
@@ -93,6 +93,109 @@ function sanitizeConfigPatchForApi(rawPatch: Record<string, unknown>): Record<st
   return cloned;
 }
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function valuesEqualJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function computeConfigDiffPatch(
+  baseConfig: GlobalAppConfig | null,
+  draft: GlobalAppConfig | null
+): Record<string, unknown> {
+  if (!draft) return {};
+  if (!baseConfig) return sanitizeConfigPatchForApi(draft as unknown as Record<string, unknown>);
+
+  const diffObject = (
+    baseObj: Record<string, unknown>,
+    draftObj: Record<string, unknown>,
+    depth: number
+  ): Record<string, unknown> | undefined => {
+    const out: Record<string, unknown> = {};
+    let changed = false;
+
+    for (const [key, draftVal] of Object.entries(draftObj)) {
+      if (FORBIDDEN_PATH_KEYS.has(key) || key === 'schemaVersion') continue;
+      const baseVal = baseObj[key];
+
+      if (
+        key === 'triggerTargetMap' ||
+        depth >= 3 ||
+        !isPlainRecord(draftVal) ||
+        !isPlainRecord(baseVal)
+      ) {
+        if (!valuesEqualJson(baseVal, draftVal)) {
+          out[key] = deepClone(draftVal);
+          changed = true;
+        }
+        continue;
+      }
+
+      if (key === 'pages') {
+        const pagesOut: Record<string, unknown> = {};
+        let pagesChanged = false;
+        for (const [pageId, pageDraftVal] of Object.entries(draftVal)) {
+          if (FORBIDDEN_PATH_KEYS.has(pageId)) continue;
+          const pageBaseVal = baseVal[pageId];
+          if (isPlainRecord(pageDraftVal) && isPlainRecord(pageBaseVal)) {
+            const pageDiff = diffObject(pageBaseVal, pageDraftVal, depth + 2);
+            if (pageDiff) {
+              pagesOut[pageId] = pageDiff;
+              pagesChanged = true;
+            }
+          } else if (!valuesEqualJson(pageBaseVal, pageDraftVal)) {
+            pagesOut[pageId] = deepClone(pageDraftVal);
+            pagesChanged = true;
+          }
+        }
+        if (pagesChanged) {
+          out[key] = pagesOut;
+          changed = true;
+        }
+        continue;
+      }
+
+      const nested = diffObject(baseVal, draftVal, depth + 1);
+      if (nested) {
+        out[key] = nested;
+        changed = true;
+      }
+    }
+
+    return changed ? out : undefined;
+  };
+
+  return (
+    diffObject(
+      baseConfig as unknown as Record<string, unknown>,
+      draft as unknown as Record<string, unknown>,
+      0
+    ) || {}
+  );
+}
+
+function mergeConfigPatches(
+  primary: Record<string, unknown>,
+  extra: Record<string, unknown>
+): Record<string, unknown> {
+  const out = deepClone(primary);
+  for (const [key, val] of Object.entries(extra)) {
+    if (FORBIDDEN_PATH_KEYS.has(key) || key === 'schemaVersion') continue;
+    if (
+      key === 'triggerTargetMap' ||
+      !isPlainRecord(val) ||
+      !isPlainRecord(out[key])
+    ) {
+      out[key] = deepClone(val);
+    } else {
+      out[key] = mergeConfigPatches(out[key] as Record<string, unknown>, val);
+    }
+  }
+  return out;
+}
+
 export default function App() {
   const initialSavedSessionRef = useRef(loadSavedAdminSession());
   const restoreCancelledRef = useRef(false);
@@ -110,7 +213,9 @@ export default function App() {
 
   const [health, setHealth] = useState<AdminHealth | null>(null);
   const [schema, setSchema] = useState<AdminSchema | null>(null);
+  const [syncedConfig, setSyncedConfig] = useState<GlobalAppConfig | null>(null);
   const [draftConfig, setDraftConfig] = useState<GlobalAppConfig | null>(null);
+  const [configRevision, setConfigRevision] = useState<string | undefined>(undefined);
   const [configHistory, setConfigHistory] = useState<ConfigHistoryEntry[]>([]);
   const [chats, setChats] = useState<AdminChat[]>([]);
   const [threadsByChatId, setThreadsByChatId] = useState<Record<string, AdminThreadItem[]>>({});
@@ -124,7 +229,9 @@ export default function App() {
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const [previewNonce, setPreviewNonce] = useState(() => Date.now());
 
-  const [dirty, setDirty] = useState(false);
+  const [jsonInspectorDraft, setJsonInspectorDraft] = useState<string | null>(null);
+  const [jsonInspectorDirty, setJsonInspectorDirty] = useState(false);
+  const [liveDataDirty, setLiveDataDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [syncNonce, setSyncNonce] = useState(0);
@@ -132,6 +239,13 @@ export default function App() {
   const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
   const [invalidJsonPaths, setInvalidJsonPaths] = useState<string[]>([]);
   const [alert, setAlert] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
+
+  const configDirty = useMemo(
+    () => Boolean(draftConfig && syncedConfig && !valuesEqualJson(syncedConfig, draftConfig)),
+    [draftConfig, syncedConfig]
+  );
+  const hasUnsavedChanges =
+    configDirty || jsonInspectorDirty || jsonInspectorDraft !== null || liveDataDirty;
 
   const [theme, setTheme] = useState<AdminTheme>(() => {
     try {
@@ -182,6 +296,16 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileNavOpen]);
 
+  useEffect(() => {
+    if (!connected || !hasUnsavedChanges) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [connected, hasUnsavedChanges]);
+
   const handleJsonErrorChange = useCallback((pathStr: string, hasError: boolean) => {
     setInvalidJsonPaths((prev) => {
       const exists = prev.includes(pathStr);
@@ -200,7 +324,10 @@ export default function App() {
     if (shouldApply && !shouldApply()) return;
     setHealth(snap.health);
     setSchema(snap.schema);
-    setDraftConfig(deepClone(snap.config));
+    const clonedConfig = deepClone(snap.config);
+    setSyncedConfig(clonedConfig);
+    setDraftConfig(deepClone(clonedConfig));
+    setConfigRevision(snap.configRevision);
     setConfigHistory(snap.configHistory);
     setChats(snap.chats);
     setThreadsByChatId(snap.threadsByChatId);
@@ -229,7 +356,9 @@ export default function App() {
       return validIds.has(pageId) ? prev : 'overview';
     });
     setConnected(true);
-    setDirty(false);
+    setJsonInspectorDraft(null);
+    setJsonInspectorDirty(false);
+    setLiveDataDirty(false);
     setInvalidJsonPaths([]);
     setConfirmRefreshOpen(false);
     setSyncNonce((prev) => prev + 1);
@@ -297,6 +426,49 @@ export default function App() {
     setAuthGateError(null);
   };
 
+  const handleDisconnect = () => {
+    restoreCancelledRef.current = true;
+    clearAdminSession();
+    setConnected(false);
+    setRestoringSession(false);
+    setAuthToken('');
+    setSyncedConfig(null);
+    setConfigRevision(undefined);
+    setJsonInspectorDraft(null);
+    setJsonInspectorDirty(false);
+    setLiveDataDirty(false);
+    setAuthGateError(null);
+    setPreviewOpen(false);
+    setAlert(null);
+    setConfirmResetOpen(false);
+    setConfirmRefreshOpen(false);
+    setInvalidJsonPaths([]);
+  };
+
+  const handleActionError = (err: unknown, fallbackMessage: string) => {
+    if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+      restoreCancelledRef.current = true;
+      clearAdminSession();
+      setConnected(false);
+      setRestoringSession(false);
+      setAuthToken('');
+      setSyncedConfig(null);
+      setConfigRevision(undefined);
+      setJsonInspectorDraft(null);
+      setJsonInspectorDirty(false);
+      setLiveDataDirty(false);
+      setConfirmResetOpen(false);
+      setConfirmRefreshOpen(false);
+      setPreviewOpen(false);
+      setAuthGateError('Admin session expired or token was rejected. Please sign in again.');
+      return;
+    }
+    setAlert({
+      type: 'error',
+      message: err instanceof Error ? err.message : fallbackMessage,
+    });
+  };
+
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -306,27 +478,10 @@ export default function App() {
       setPreviewNonce(Date.now());
       setAlert({ type: 'ok', message: 'Synced latest schema, config, and history from database.' });
     } catch (err) {
-      setAlert({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Sync failed',
-      });
+      handleActionError(err, 'Sync failed');
     } finally {
       setRefreshing(false);
     }
-  };
-
-  const handleDisconnect = () => {
-    restoreCancelledRef.current = true;
-    clearAdminSession();
-    setConnected(false);
-    setRestoringSession(false);
-    setAuthToken('');
-    setAuthGateError(null);
-    setPreviewOpen(false);
-    setAlert(null);
-    setConfirmResetOpen(false);
-    setConfirmRefreshOpen(false);
-    setInvalidJsonPaths([]);
   };
 
   const handleUpdatePath = (pathParts: string[], value: unknown) => {
@@ -349,7 +504,6 @@ export default function App() {
       cursor[pathParts[pathParts.length - 1]] = value;
       return next;
     });
-    setDirty(true);
   };
 
   const handleSaveConfigPatch = async (patch: Record<string, unknown>) => {
@@ -365,28 +519,48 @@ export default function App() {
     setAlert(null);
     try {
       const cleanPatch = sanitizeConfigPatchForApi(patch);
-      const res = await saveConfigPatch(apiBaseUrl, authToken, cleanPatch);
-      setDraftConfig(deepClone(res.config));
-      const history = await fetchConfigHistory(apiBaseUrl, authToken);
-      if (history !== null) {
-        setConfigHistory(history);
+      const res = await saveConfigPatch(apiBaseUrl, authToken, cleanPatch, configRevision);
+      const savedConfig = deepClone(res.config);
+      setSyncedConfig(savedConfig);
+      setDraftConfig(deepClone(savedConfig));
+      if (res.configRevision) {
+        setConfigRevision(res.configRevision);
       }
-      setDirty(false);
+      if (Array.isArray(res.chats)) {
+        setChats(res.chats);
+      }
+      if (res.profileConfig) {
+        setProfileConfig(res.profileConfig);
+      }
+      setJsonInspectorDraft(null);
+      setJsonInspectorDirty(false);
       setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
-      setAlert({ type: 'ok', message: 'Configuration saved to database.' });
-    } catch (err) {
-      if (err instanceof AdminApiError && err.status === 401) {
-        setAlert({
-          type: 'error',
-          message: `${err.message} — Reconnect with a valid API_AUTH_TOKEN.`,
-        });
-      } else {
-        setAlert({
-          type: 'error',
-          message: err instanceof Error ? err.message : 'Save failed',
-        });
+
+      if (!res.unchanged) {
+        try {
+          const history = await fetchConfigHistory(apiBaseUrl, authToken);
+          setConfigHistory(history);
+        } catch (histErr) {
+          if (histErr instanceof AdminApiError && (histErr.status === 401 || histErr.status === 403)) {
+            handleActionError(histErr, 'Session expired');
+            return;
+          }
+          setAlert({
+            type: 'error',
+            message: `Configuration saved, but failed to refresh history: ${histErr instanceof Error ? histErr.message : 'Request failed'}`,
+          });
+          return;
+        }
       }
+      setAlert({
+        type: 'ok',
+        message: res.unchanged
+          ? 'No configuration changes detected (already up to date).'
+          : 'Configuration saved to database.',
+      });
+    } catch (err) {
+      handleActionError(err, 'Save failed');
     } finally {
       setSaving(false);
     }
@@ -397,23 +571,42 @@ export default function App() {
     setSaving(true);
     setAlert(null);
     try {
-      const res = await resetConfigToDefaults(apiBaseUrl, authToken);
-      setDraftConfig(deepClone(res.config));
-      const history = await fetchConfigHistory(apiBaseUrl, authToken);
-      if (history !== null) {
-        setConfigHistory(history);
+      const res = await resetConfigToDefaults(apiBaseUrl, authToken, configRevision);
+      const resetConfig = deepClone(res.config);
+      setSyncedConfig(resetConfig);
+      setDraftConfig(deepClone(resetConfig));
+      if (res.configRevision) {
+        setConfigRevision(res.configRevision);
       }
-      setDirty(false);
+      if (Array.isArray(res.chats)) {
+        setChats(res.chats);
+      }
+      if (res.profileConfig) {
+        setProfileConfig(res.profileConfig);
+      }
+      setJsonInspectorDraft(null);
+      setJsonInspectorDirty(false);
       setInvalidJsonPaths([]);
       setConfirmResetOpen(false);
       setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
+      try {
+        const history = await fetchConfigHistory(apiBaseUrl, authToken);
+        setConfigHistory(history);
+      } catch (histErr) {
+        if (histErr instanceof AdminApiError && (histErr.status === 401 || histErr.status === 403)) {
+          handleActionError(histErr, 'Session expired');
+          return;
+        }
+        setAlert({
+          type: 'error',
+          message: `Configuration reset, but failed to refresh history: ${histErr instanceof Error ? histErr.message : 'Request failed'}`,
+        });
+        return;
+      }
       setAlert({ type: 'ok', message: 'Configuration reset to defaults and persisted.' });
     } catch (err) {
-      setAlert({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Reset failed',
-      });
+      handleActionError(err, 'Reset failed');
     } finally {
       setSaving(false);
     }
@@ -424,19 +617,28 @@ export default function App() {
     setSaving(true);
     setAlert(null);
     try {
-      const res = await rollbackConfigSnapshot(apiBaseUrl, authToken, id);
-      setDraftConfig(deepClone(res.config));
+      const res = await rollbackConfigSnapshot(apiBaseUrl, authToken, id, configRevision);
+      const rolledConfig = deepClone(res.config);
+      setSyncedConfig(rolledConfig);
+      setDraftConfig(deepClone(rolledConfig));
+      if (res.configRevision) {
+        setConfigRevision(res.configRevision);
+      }
+      if (Array.isArray(res.chats)) {
+        setChats(res.chats);
+      }
+      if (res.profileConfig) {
+        setProfileConfig(res.profileConfig);
+      }
       if (Array.isArray(res.history)) setConfigHistory(res.history);
-      setDirty(false);
+      setJsonInspectorDraft(null);
+      setJsonInspectorDirty(false);
       setInvalidJsonPaths([]);
       setConfirmRefreshOpen(false);
       setPreviewNonce(Date.now());
       setAlert({ type: 'ok', message: `Configuration rolled back to snapshot ${id}.` });
     } catch (err) {
-      setAlert({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Rollback failed',
-      });
+      handleActionError(err, 'Rollback failed');
     } finally {
       setSaving(false);
     }
@@ -551,7 +753,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-[var(--ui-bg)] text-[var(--ui-text)]">
       <TopBar
         health={health}
-        dirty={dirty}
+        dirty={hasUnsavedChanges}
         previewOpen={previewOpen}
         mobileOpen={mobileNavOpen}
         theme={theme}
@@ -564,7 +766,7 @@ export default function App() {
         }}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onRefresh={() => {
-          if (dirty) {
+          if (hasUnsavedChanges) {
             setConfirmRefreshOpen(true);
           } else {
             void handleRefresh();
@@ -619,17 +821,18 @@ export default function App() {
                         : undefined
                     }
                     onClick={() => {
+                      let activePatch: Record<string, unknown>;
                       if (activeSection.startsWith('page:')) {
                         const pageId = activeSection.slice(5);
                         const pageObj = draftConfig?.pages?.[pageId] || {};
-                        void handleSaveConfigPatch({ pages: { [pageId]: pageObj } });
+                        activePatch = { pages: { [pageId]: pageObj } };
                       } else if (activeSection === 'messaging') {
-                        void handleSaveConfigPatch({
+                        activePatch = {
                           site: { defaultChatId: draftConfig?.site?.defaultChatId },
                           profiles: draftConfig?.profiles || {},
-                        });
+                        };
                       } else {
-                        void handleSaveConfigPatch({
+                        activePatch = {
                           site: { appName: draftConfig?.site?.appName },
                           routing: draftConfig?.routing || {},
                           popup: {
@@ -650,8 +853,11 @@ export default function App() {
                             showOncePerSession:
                               draftConfig?.popup?.showOncePerSession,
                           },
-                        });
+                        };
                       }
+                      const crossSectionDiff = computeConfigDiffPatch(syncedConfig, draftConfig);
+                      const combinedPatch = mergeConfigPatches(activePatch, crossSectionDiff);
+                      void handleSaveConfigPatch(combinedPatch);
                     }}
                   >
                     {saving ? 'Saving...' : 'Save Changes'}
@@ -749,6 +955,7 @@ export default function App() {
                 selectedChatId={selectedChatId}
                 syncNonce={syncNonce}
                 onSelectChatId={setSelectedChatId}
+                onDirtyChange={setLiveDataDirty}
                 onValidationError={(msg) => setAlert({ type: 'error', message: msg })}
                 onApplyProfiles={async (payload) => {
                   try {
@@ -761,10 +968,7 @@ export default function App() {
                       message: `Applied ${res.profileConfig.mode}/${res.profileConfig.scope} profiles (${res.profileConfig.sourceUsed || 'ok'}).`,
                     });
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Profile update failed',
-                    });
+                    handleActionError(err, 'Profile update failed');
                   }
                 }}
                 onPatchChat={async (chatId, patch) => {
@@ -777,10 +981,7 @@ export default function App() {
                     setAlert({ type: 'ok', message: `Chat #${chatId} updated.` });
                     return true;
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Update failed',
-                    });
+                    handleActionError(err, 'Update failed');
                     return false;
                   }
                 }}
@@ -803,10 +1004,7 @@ export default function App() {
                     });
                     return true;
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Send failed',
-                    });
+                    handleActionError(err, 'Send failed');
                     return false;
                   }
                 }}
@@ -830,10 +1028,7 @@ export default function App() {
                     setPreviewNonce(Date.now());
                     setAlert({ type: 'ok', message: `Message #${messageId} deleted.` });
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Delete failed',
-                    });
+                    handleActionError(err, 'Delete failed');
                   }
                 }}
                 onCreateTask={async (payload) => {
@@ -843,10 +1038,7 @@ export default function App() {
                     setAlert({ type: 'ok', message: `Task #${res.task.id} created.` });
                     return true;
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Create task failed',
-                    });
+                    handleActionError(err, 'Create task failed');
                     return false;
                   }
                 }}
@@ -859,10 +1051,7 @@ export default function App() {
                     setAlert({ type: 'ok', message: `Task #${taskId} updated.` });
                     return true;
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Update task failed',
-                    });
+                    handleActionError(err, 'Update task failed');
                     return false;
                   }
                 }}
@@ -872,10 +1061,7 @@ export default function App() {
                     setTasks(res.tasks);
                     setAlert({ type: 'ok', message: `Task #${taskId} deleted.` });
                   } catch (err) {
-                    setAlert({
-                      type: 'error',
-                      message: err instanceof Error ? err.message : 'Delete task failed',
-                    });
+                    handleActionError(err, 'Delete task failed');
                   }
                 }}
               />
@@ -892,7 +1078,11 @@ export default function App() {
             {activeSection === 'json-inspector' && (
               <JsonInspectorSection
                 draftConfig={draftConfig}
+                syncedConfig={syncedConfig}
                 saving={saving}
+                controlledRawText={jsonInspectorDraft}
+                onRawTextChange={setJsonInspectorDraft}
+                onDirtyChange={setJsonInspectorDirty}
                 onApplyJson={handleSaveConfigPatch}
                 onError={(msg) => setAlert({ type: 'error', message: msg })}
               />

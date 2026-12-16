@@ -37,19 +37,24 @@ Use [`manage/schema/page.manifest.schema.json`](../schema/page.manifest.schema.j
 ```
 
 ## Step 3: Create `src/pages/entry/<Folder>/Page.tsx`
-- Accept props compatible with `EntryPageRendererProps` ([`entry-page.props.schema.md`](../schema/entry-page.props.schema.md)).
+- Accept props compatible with `EntryPageComponentProps` ([`entry-page.props.schema.md`](../schema/entry-page.props.schema.md)).
 - **CRITICAL:** Include **both** a named export and `export default`:
 ```tsx
 import type { EntryPageRendererProps } from '../../../runner/entryRouting';
 
 export const WHATSAPP_ENTRY_PAGE_ID = 'whatsapp-entry' as const;
 
+type WhatsAppEntryPageProps = Omit<
+  EntryPageRendererProps,
+  'activeEntryPageId' | 'pagesConfig'
+> & { pageConfig?: Record<string, unknown> };
+
 export function WhatsAppEntryPage({
   chats,
   activeChat,
   onSelectChat,
   onOpenEntryPopup,
-}: EntryPageRendererProps) {
+}: WhatsAppEntryPageProps) {
   return (
     <main className="flex-1 flex flex-col bg-white p-4">
       <header className="flex items-center justify-between pb-3 border-b">

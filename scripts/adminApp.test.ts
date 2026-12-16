@@ -153,8 +153,8 @@ test('PRODUCTION-HARDENING-026 Phase 03 (AUDIT26-05..09): site.appName sync, adm
   assert.ok(appTsx.includes('disabled={saving || invalidJsonPaths.length > 0}'));
 
   // AUDIT26-09: non-wiping fetchConfigHistory + Refresh ConfirmBar + LiveData delete ConfirmBar & busy locks + taskDrafts sync
-  assert.ok(apiTs.includes('Promise<ConfigHistoryEntry[] | null>'));
-  assert.ok(appTsx.includes('if (history !== null)'));
+  assert.ok(apiTs.includes('Promise<ConfigHistoryEntry[]>'));
+  assert.ok(appTsx.includes('setConfigHistory(history)'));
   assert.ok(appTsx.includes('confirmRefreshOpen'));
   assert.ok(appTsx.includes('Discard & Refresh'));
   assert.ok(liveDataTsx.includes("import { ConfirmBar } from './ConfirmBar'"));
@@ -670,6 +670,217 @@ test('ADMIN-V2-SESSION-PERSISTENCE-UPDATE: persists admin session in sessionStor
     .join('\n');
   assert.ok(bundleText.includes('admin-v2-session'));
   assert.ok(bundleText.includes('Restoring active admin session...'));
+
+  const rawIndexHtml = fs.readFileSync(path.join(ADMIN_DIR, 'index.html'), 'utf8');
+  const distIndexHtml = fs.readFileSync(
+    path.join(ADMIN_DIR, 'dist', 'index.html'),
+    'utf8'
+  );
+  assert.ok(rawIndexHtml.includes('<body class="antialiased">'));
+  assert.ok(distIndexHtml.includes('<body class="antialiased">'));
+  assert.equal(rawIndexHtml.includes('bg-zinc-50'), false);
+  assert.equal(distIndexHtml.includes('bg-zinc-50'), false);
 });
 
+test('ADMIN-PANEL-HARDENING Phase 02 (ADMIN-UI-06, ADMIN-UI-07): /api/admin/config sync, If-Match forwarding, fetchConfigHistory error propagation, 401 session clear, and Vite missing /admin/assets 404', async () => {
+  const {
+    connectAndSync,
+    fetchConfigHistory,
+    saveConfigPatch,
+    resetConfigToDefaults,
+    rollbackConfigSnapshot,
+    AdminApiError,
+  } = await import('../admin/src/api');
+
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  const prevFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method: string; ifMatch: string | null }> = [];
+  try {
+    (globalThis as { window?: unknown }).window = {
+      location: { origin: 'https://admin.example.com' },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers || {});
+      calls.push({
+        url,
+        method: init?.method || 'GET',
+        ifMatch: headers.get('if-match'),
+      });
+
+      if (url.endsWith('/api/admin/health')) {
+        return new Response(
+          JSON.stringify({ ok: true, service: 'messenger-clone-api', runtime: 'node', storageMode: 'sqlite', storageHealthy: true, timestamp: '' }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith('/api/admin/schema')) {
+        return new Response(
+          JSON.stringify({ manifests: {}, entryPageIds: [], trgPageIds: [], trgRouteIds: [], defaultGlobalConfig: {}, defaultPagesConfig: {} }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith('/api/admin/config')) {
+        if ((init?.method || 'GET') === 'GET') {
+          return new Response(
+            JSON.stringify({
+              config: { site: { appName: 'Admin Direct' } },
+              chats: [{ id: 1, name: 'Test User' }],
+              threadsByChatId: { '1': [] },
+              profileConfig: { mode: 'default', scope: 'direct' },
+              configRevision: 'deadbeef',
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            config: { site: { appName: 'Updated' } },
+            configRevision: 'cafebabe',
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith('/api/admin/config/history')) {
+        return new Response(JSON.stringify({ history: [] }), { status: 200 });
+      }
+      if (url.endsWith('/api/admin/tasks')) {
+        return new Response(JSON.stringify({ tasks: [] }), { status: 200 });
+      }
+      if (url.endsWith('/api/admin/config/reset') || url.endsWith('/api/admin/config/rollback')) {
+        return new Response(
+          JSON.stringify({ config: { site: { appName: 'Restored' } }, configRevision: '12345678' }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ error: 'unexpected', code: 'UNEXPECTED' }), { status: 500 });
+    }) as unknown as typeof fetch;
+
+    const snap = await connectAndSync('https://api.example.com', 'tok-123');
+    assert.equal(snap.configRevision, 'deadbeef');
+    assert.equal(snap.chats.length, 1);
+    assert.ok(calls.some((c) => c.url.endsWith('/api/admin/config')));
+    assert.equal(calls.some((c) => c.url.endsWith('/api/config')), false);
+    assert.equal(calls.some((c) => c.url.endsWith('/api/chats')), false);
+
+    await saveConfigPatch('https://api.example.com', 'tok-123', { site: { appName: 'X' } }, 'deadbeef');
+    await resetConfigToDefaults('https://api.example.com', 'tok-123', 'cafebabe');
+    await rollbackConfigSnapshot('https://api.example.com', 'tok-123', 'snap-1', '12345678');
+
+    const patchCall = calls.find((c) => c.method === 'PATCH' && c.url.endsWith('/api/admin/config'));
+    const resetCall = calls.find((c) => c.url.endsWith('/api/admin/config/reset'));
+    const rollbackCall = calls.find((c) => c.url.endsWith('/api/admin/config/rollback'));
+    assert.equal(patchCall?.ifMatch, 'deadbeef');
+    assert.equal(resetCall?.ifMatch, 'cafebabe');
+    assert.equal(rollbackCall?.ifMatch, '12345678');
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ error: 'Token expired', code: 'UNAUTHORIZED' }), {
+        status: 401,
+      })) as unknown as typeof fetch;
+    await assert.rejects(
+      () => fetchConfigHistory('https://api.example.com', 'bad-tok'),
+      (err: unknown) => err instanceof AdminApiError && err.status === 401
+    );
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+    globalThis.fetch = prevFetch;
+  }
+
+  // Static assertions for App.tsx centralized 401/403 session cleanup, Vite missing asset 404, and rebuilt bundle
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  assert.ok(appTsx.includes('const handleActionError ='));
+  assert.ok(appTsx.includes('configRevision'));
+
+  const rootVite = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf8');
+  assert.ok(rootVite.includes("rel.startsWith('assets/') || path.extname(rel) !== ''"));
+  assert.ok(rootVite.includes("res.end('Asset not found')"));
+
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('/api/admin/config'));
+  assert.ok(bundleText.includes('If-Match'));
+});
+
+test('ADMIN-PANEL-HARDENING Phase 03 (ADMIN-UI-01..05, ADMIN-BE-02 UI sync): cross-section diff save, beforeunload, JsonInspector validation, ConfigSection numeric/enum/mapping guards, scaled 1440px preview, LiveData UX, and rebuilt bundle', () => {
+  const appTsx = fs.readFileSync(path.join(ADMIN_DIR, 'src', 'App.tsx'), 'utf8');
+  const configSectionTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'ConfigSection.tsx'),
+    'utf8'
+  );
+  const jsonInspectorTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'JsonInspectorSection.tsx'),
+    'utf8'
+  );
+  const previewTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LivePreviewPane.tsx'),
+    'utf8'
+  );
+  const liveDataTsx = fs.readFileSync(
+    path.join(ADMIN_DIR, 'src', 'components', 'LiveDataSection.tsx'),
+    'utf8'
+  );
+
+  // ADMIN-UI-01 & ADMIN-BE-02 UI sync
+  assert.ok(appTsx.includes('function computeConfigDiffPatch('));
+  assert.ok(appTsx.includes('function mergeConfigPatches('));
+  assert.ok(appTsx.includes('syncedConfig'));
+  assert.ok(appTsx.includes('hasUnsavedChanges'));
+  assert.ok(appTsx.includes("window.addEventListener('beforeunload'"));
+  assert.ok(appTsx.includes('setChats(res.chats)'));
+  assert.ok(appTsx.includes('setProfileConfig(res.profileConfig)'));
+  assert.ok(appTsx.includes('controlledRawText={jsonInspectorDraft}'));
+  assert.ok(appTsx.includes('onDirtyChange={setLiveDataDirty}'));
+
+  // ADMIN-UI-02: JsonInspector live validation, dirty sync, Discard, and no-op Save guard
+  assert.ok(jsonInspectorTsx.includes('aria-invalid={!parseResult.ok}'));
+  assert.ok(jsonInspectorTsx.includes('role="alert"'));
+  assert.ok(jsonInspectorTsx.includes('Discard Edits'));
+  assert.ok(jsonInspectorTsx.includes('disabled={saving || !parseResult.ok || !hasConfigChanges}'));
+  assert.ok(jsonInspectorTsx.includes('Invalid JSON'));
+
+  // ADMIN-UI-03: ConfigSection numeric bounds, draft mapping warning, and enum fallback
+  assert.ok(configSectionTsx.includes('function getNumericRule('));
+  assert.ok(configSectionTsx.includes('function validateNumericDraft('));
+  assert.ok(configSectionTsx.includes('Enter an integer between 500 and 60000 ms.'));
+  assert.ok(configSectionTsx.includes('Enter an integer between 0 and 120000 ms.'));
+  assert.ok(configSectionTsx.includes('Enter a positive integer (>= 1).'));
+  assert.ok(configSectionTsx.includes('Enter a trigger key for the new mapping row or remove it.'));
+  assert.ok(configSectionTsx.includes('!enumOpts.includes(currentVal)'));
+
+  // ADMIN-UI-04: True scaled 1440px desktop preview via ResizeObserver
+  assert.ok(previewTsx.includes('DESKTOP_VIRTUAL_WIDTH = 1440'));
+  assert.ok(previewTsx.includes('ResizeObserver'));
+  assert.ok(previewTsx.includes('transform: `scale(${desktopScale})`'));
+  assert.ok(previewTsx.includes('origin-top-left'));
+
+  // ADMIN-UI-05: LiveData seed validation, empty-chats guard, and modified row cues
+  assert.ok(liveDataTsx.includes('seedInvalid'));
+  assert.ok(liveDataTsx.includes('aria-invalid={seedInvalid}'));
+  assert.ok(liveDataTsx.includes('No chats available'));
+  assert.ok(liveDataTsx.includes('disabled={!hasChats || !selectedChatExists || msgBusy}'));
+  assert.ok(liveDataTsx.includes('rowEdited'));
+  assert.ok(liveDataTsx.includes('taskEdited'));
+  assert.ok(liveDataTsx.includes("variant={rowEdited ? 'primary' : 'secondary'}"));
+  assert.ok(liveDataTsx.includes("variant={taskEdited ? 'primary' : 'secondary'}"));
+
+  // Rebuilt admin/dist/ assets reflect Phase 03 fixes
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('Enter an integer between 500 and 60000 ms.'));
+  assert.ok(bundleText.includes('No chats available'));
+  assert.ok(bundleText.includes('beforeunload'));
+  assert.ok(bundleText.includes('Discard Edits'));
+});
 

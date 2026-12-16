@@ -24,7 +24,8 @@
       "brandTitle": "Instagram",
       "message": "Continue to review Direct Messaging notifications, account support options, and conversation settings.",
       "acceptLabel": "Accept",
-      "ignoreLabel": "Ignore"
+      "ignoreLabel": "Ignore",
+      "closeAriaLabel": "Close notice"
     },
     "inbox": {
       "title": "Direct Messages",

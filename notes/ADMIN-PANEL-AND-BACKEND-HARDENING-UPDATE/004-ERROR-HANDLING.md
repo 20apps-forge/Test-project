@@ -16,7 +16,7 @@
 
 ---
 
-## 2. Planned New Error Guards (`3 / 4` Phases Complete)
+## 2. Implemented Error Guards (`4 / 4` Phases Complete)
 
 | New Guard | Target Bug & Phase | Current Status / Behavior |
 | :--- | :---: | :--- |

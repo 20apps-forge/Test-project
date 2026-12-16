@@ -1,4 +1,4 @@
-# `003` — Chronological Phase Completion Log (`3 / 4` Complete — Phase 03 Verified)
+# `003` — Chronological Phase Completion Log (`4 / 4` Complete — All Phases Verified)
 
 > **Active Baseline Lock:** [`../BASELINE/62_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md`](../BASELINE/62_CURRENT_FORENSIC_CONTINUATION_BASELINE_FREEZE.md)
 > **Matched Audit:** [`../035-ADMIN-PANEL-AND-BACKEND-FORENSIC-AUDIT-REPORT.md`](../035-ADMIN-PANEL-AND-BACKEND-FORENSIC-AUDIT-REPORT.md)
@@ -7,14 +7,27 @@
 
 ## Live Status Summary
 
-- **Completed Phases:** `3 / 4` (**Phase 01** + **Phase 02** + **Phase 03** complete & verified on `2026-12-16`)
-- **Remaining Phases:** `1` (`Phase 04`)
-- **Bugs Resolved So Far:** `14 / 19` (`ADMIN-BE-01`–`07`, `ADMIN-UI-01`–`07` resolved; `5` documentation drift items `ADOC-01`–`05` remaining in Phase `04`)
-- **Next Scheduled Phase:** **`Phase 04`** — Docs, `MEMORY.md` & Final Verification
+- **Completed Phases:** `4 / 4` (**Phase 01** + **Phase 02** + **Phase 03** + **Phase 04** complete & verified on `2026-12-16`)
+- **Remaining Phases:** `0`
+- **Bugs Resolved So Far:** `19 / 19` (`ADMIN-BE-01`–`07`, `ADMIN-UI-01`–`07`, and `ADOC-01`–`05` all resolved & verified)
+- **Next Scheduled Phase:** **None** (`ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE` track is 100% complete)
 
 ---
 
 ## Completed Phase Ledger
+
+### `[COMPLETED]` Phase 04 — Docs, `MEMORY.md` & Final Verification (`2026-12-16`)
+- **Target Fixes Verified (`5`):** `ADOC-01`, `ADOC-02`, `ADOC-03`, `ADOC-04`, `ADOC-05` (+ `docs/development/testing.md` test inventory sync)
+- **Touched Files (Strict Scope Lock Verified):**
+  - `MEMORY.md` (`ADOC-01`): Fixed `migrations/0001_initial.sql` to exact `7` tables (`app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`, `config_history`), separated Public Read-Only routes from `403 ADMIN_ONLY` disabled legacy public write/task paths, updated `/api/admin/health` fields (`{ ok, service, runtime, storageMode, storageHealthy, timestamp }` / `503 STORAGE_UNHEALTHY`, removing nonexistent `configSource`), added `If-Match`/`configRevision` conflict guard notes, and logged Phase 04 completion.
+  - `project/architecture/server-and-api.md` (`ADOC-02`): Updated `HEAD | GET /api/admin/health` row to exact live fields (`{ ok, service, runtime, storageMode, storageHealthy, timestamp }`, `503` adds `code: 'STORAGE_UNHEALTHY'`, `error`), removing nonexistent `runtimeLabel` & `configHistoryCount`.
+  - `docs/api/http-and-edge-api.md` (`ADOC-03`): Added `GET /api/admin/config` (`private, no-store`, `ETag`/`304`, `{ config, chats, threadsByChatId, profileConfig, configRevision }`), updated `PATCH /api/admin/config`, `POST /api/admin/config/rollback`, and `POST /api/admin/config/reset` shapes (`chats`, `profileConfig`, `configRevision`, `unchanged?: true`, optional `If-Match` -> `409 CONFIG_REVISION_CONFLICT`), added `400 INVALID_SEED` / `400 INVALID_PAYLOAD` on `POST /api/admin/chats/profiles`, and noted missed-call `lastMsg` rename sync on `PATCH /api/admin/chats/:id`.
+  - `docs/reference/configuration.md` (`ADOC-04`): Added `lockPopup`, `showIgnoreButton`, and `allowEscapeClose` to the `popup` table, updated `Shared Popup & Redirect Runner` count from `8` to all **`11`** shared popup controls, and documented `200`/`2000` string length caps (`ADMIN-BE-06`).
+  - `docs/guides/cloudflare-deployment.md` (`ADOC-05`): Replaced stale `"held in memory only"` claim with accurate active-tab `window.sessionStorage` (`admin-v2-session`) persistence cleared on `Disconnect` or HTTP `401`/`403`.
+  - `docs/development/testing.md`: Synced suite total (`148` -> `153` tests across `16` files) and updated `App.Config.test.ts`, `server.test.ts`, and `scripts/adminApp.test.ts` descriptions (`11` shared popup fields + Phases 01–03 hardening coverage).
+  - `notes/ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE/{003,004,005,MANIFEST}.md`, `notes/MANIFEST.md`, `project/changelog/phase-and-update-logs.md`.
+  - **Zero runtime code edits** (`src/`, `admin/src/`, `server.ts`, `functions/`, `manage/`, `vite.config.ts` untouched).
+- **Verification Output:** `npm run pages:sync` PASS, `npm test` (**`153 / 153` PASS across `16` suites**), `npm run lint` (`0` errors across `app`/`functions`/`admin`), `npm run cf:build:all` clean (`dist/`, `.wrangler/functions-dist/`, `admin/dist/`, `manage/`), `compile_applet` + `lint_applet` PASS.
 
 ### `[COMPLETED]` Phase 03 — Admin UI State Safety, Validation, LiveData UX & `1440px` Preview Fidelity (`2026-12-16`)
 - **Target Fixes Verified (`5` + `ADMIN-BE-02` client sync):** `ADMIN-UI-01`, `ADMIN-UI-02`, `ADMIN-UI-03`, `ADMIN-UI-04`, `ADMIN-UI-05`, plus UI `chats`/`profileConfig` sync on `PATCH`/`Reset`/`Rollback`
@@ -52,7 +65,4 @@
 
 ## Upcoming Phase Ledger
 
-### `[PENDING]` Phase 04 — Docs, `MEMORY.md` & Final Verification
-- **Target Fixes:** `ADOC-01`, `ADOC-02`, `ADOC-03`, `ADOC-04`, `ADOC-05`
-- **Allowed Scope:** `MEMORY.md`, `project/**`, `docs/**`, `notes/**`
-- **Zero Side-Effect Guarantee:** Zero runtime source changes.
+- **All `4 / 4` phases (`19 / 19` findings) completed and verified.** No pending phases remain in `ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE`.

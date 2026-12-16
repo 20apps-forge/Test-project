@@ -9,7 +9,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 ### `site` (`SiteConfig`)
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `appName` | `string` | `'Messenger Clone'` | Non-empty trimmed string. |
+| `appName` | `string` | `'Messenger Clone'` | Non-empty trimmed string (`<= 200` chars). |
 | `defaultChatId` | `number` | `4` | Safe positive integer (`> 0`). |
 
 ### `routing` (`RoutingConfig`)
@@ -18,7 +18,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `defaultView` | `'chats' \| 'support'` | `'chats'` | `isAppConfigView()`. |
 | `activeEntryPageId` | `'facebook-messenger' \| 'instagram-direct'` | `'facebook-messenger'` | `isProviderEntryPageId()`. |
 | `activeTrgPageId` | `'support-help' \| 'support-privacy' \| 'support-account' \| 'windows-light'` | `'windows-light'` | `isTrgRouteId()`. |
-| `triggerTargetMap` | `Record<string, TrgRouteId>` | `{ 'privacy-support': 'support-privacy', 'account-help': 'support-account', 'instagram-support': 'support-help', manual: 'windows-light' }` | Plain object; non-empty keys; forbids `__proto__`, `constructor`, `prototype`; values must pass `isTrgRouteId()`. |
+| `triggerTargetMap` | `Record<string, TrgRouteId>` | `{ 'privacy-support': 'support-privacy', 'account-help': 'support-account', 'instagram-support': 'support-help', manual: 'windows-light' }` | Plain object; non-empty keys (`<= 200` chars); forbids `__proto__`, `constructor`, `prototype`; values must pass `isTrgRouteId()`. |
 | `allowUrlOverride` | `boolean` | `true` | Must be boolean. Controls `?view=...&entry=...&trg=...&chat=...` boot reading plus live `replaceState`/`popstate` URL synchronization (deferred until initial `/api/config` hydration finishes). |
 | `autoTrgRouting` | `boolean` | `false` | Must be boolean. Enables one-shot automatic transition from `chats` to `activeTrgPageId`. |
 | `autoTrgRoutingDelayMs` | `number` | `5000` | Finite number in `0..120000` (truncated via `Math.trunc`). |
@@ -29,13 +29,16 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `enabled` | `boolean` | `true` | Boolean. Master switch disabling `EntryPopup` redirect modals and routing triggers directly when `false` (shown in Admin V2 **`Global App Config` -> `Shared Popup & Redirect Runner`**). |
 | `autoShowOnEntry` | `boolean` | `true` | Boolean. Legacy global fallback used only when a page `entryPopup.autoShowOnEntry` override is omitted (`ChatsPage` & `InstagramEntryPage` read their own per-page `entryPopup` setting first). |
 | `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). Legacy global fallback; active per-entry delay is configured inside each Entry Page's `entryPopup.autoShowDelayMs`. |
-| `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string (shown in Admin V2 **`Global App Config`**). |
-| `cancelLabel` | `string` | `'Cancel'` | Non-empty trimmed string. Shared fallback dismiss button label across `EntryPopup` and per-entry popups (shown in Admin V2 **`Global App Config`**). |
+| `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string (`<= 200` chars; shown in Admin V2 **`Global App Config`**). |
+| `cancelLabel` | `string` | `'Cancel'` | Non-empty trimmed string (`<= 200` chars). Shared fallback dismiss button label across `EntryPopup` and per-entry popups (shown in Admin V2 **`Global App Config`**). |
 | `showTargetSelector` | `boolean` | `true` | Boolean. Shows target `<select>` inside global `EntryPopup` (shown in Admin V2 **`Global App Config`**). |
-| `closeOnBackdropClick` | `boolean` | `false` | Boolean. Opt-in backdrop click dismissal across `EntryPopup`, `ChatsEntryPopup`, and `InstagramEntryPopup` (`Escape` and visible dismiss buttons always remain active). |
-| `backdropBlur` | `boolean` | `true` | Boolean. Toggles `backdrop-blur-[2px]` / `backdrop-blur-xs` overlay blur on entry popup backdrops. |
-| `showCloseIcon` | `boolean` | `true` | Boolean. Toggles top-right `×` close button across `EntryPopup`, `ChatsEntryPopup`, `InstagramEntryPopup`, and `windowsLight` popups (`Escape` and explicit dismiss actions remain active). |
-| `showOncePerSession` | `boolean` | `false` | Boolean. Opt-in `sessionStorage` (`try/catch`-guarded) per-page flag showing timed auto-popups once per browser session. |
+| `lockPopup` | `boolean` | `false` | Boolean. 1-click master lock across `EntryPopup`, per-entry popups, and `windowsLight` popups; when `true`, overrides `showCloseIcon`, `showIgnoreButton`, `closeOnBackdropClick`, and `allowEscapeClose` to `false` (shown in Admin V2 **`Global App Config`**). |
+| `closeOnBackdropClick` | `boolean` | `false` | Boolean. Opt-in backdrop click dismissal across `EntryPopup`, `ChatsEntryPopup`, and `InstagramEntryPopup` (ignored when `lockPopup: true`; shown in Admin V2 **`Global App Config`**). |
+| `backdropBlur` | `boolean` | `true` | Boolean. Toggles `backdrop-blur-[2px]` / `backdrop-blur-xs` overlay blur on entry popup backdrops (shown in Admin V2 **`Global App Config`**). |
+| `showCloseIcon` | `boolean` | `true` | Boolean. Toggles top-right `×` close button across `EntryPopup`, `ChatsEntryPopup`, `InstagramEntryPopup`, and `windowsLight` popups (overridden to `false` when `lockPopup: true`; shown in Admin V2 **`Global App Config`**). |
+| `showIgnoreButton` | `boolean` | `true` | Boolean. Toggles secondary Cancel / Ignore / Not now button across `EntryPopup`, `ChatsEntryPopup`, `InstagramEntryPopup`, and `windowsLight` popups (overridden to `false` when `lockPopup: true`; shown in Admin V2 **`Global App Config`**). |
+| `allowEscapeClose` | `boolean` | `true` | Boolean. Toggles `Escape` key dismissal on popups (overridden to `false` when `lockPopup: true`; shown in Admin V2 **`Global App Config`**). |
+| `showOncePerSession` | `boolean` | `false` | Boolean. Opt-in `sessionStorage` (`try/catch`-guarded) per-page flag showing timed auto-popups once per browser session (shown in Admin V2 **`Global App Config`**). |
 
 ### `profiles` (`ProfileDefaultsConfig` — Edited via Admin V2 **`Chat & Profile Defaults`**)
 | Key | Type | Default | Validation Rule |
@@ -54,7 +57,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | `'windows-light-page'` | `src/pages/trg/windowsLight/page.manifest.json` & `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup` (`enabled: boolean` + strings), `mainDialogPopup` (`enabled: boolean`, `autoShowDelayMs: 0..120000`, `confirmActionFeedback: boolean` + strings), `floatingCardNotice` (`enabled: boolean` + strings), `bottomBarNotice` (strings), `emptyState` (`showReopenButton: boolean` + strings) |
 | *Installed packages* | `src/pages/{entry,trg}/<Folder>/page.manifest.json` (synced via `npm run pages:sync` into `PAGE_MANIFESTS`) | Dynamically validated against each manifest's `config` shape via `validateConfigPatchAgainstShape()` & `resolveConfigFromShape()` |
 
-All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly reject unknown keys, `__proto__`/`constructor`/`prototype` keys, non-object sections, invalid primitive types, out-of-range delays/timeouts, and blank strings (`400 INVALID_APP_CONFIG`), while resolving valid partial updates cleanly. In Admin Control Center V2 (`admin/`), `site.defaultChatId` and `profiles` are separated into **`System -> Chat & Profile Defaults`**, while `site.appName`, `routing`, and `Shared Popup & Redirect Runner` (`8` shared popup controls) stay in **`System -> Global App Config`**.
+All `site`, `routing`, `popup`, `profiles`, and `pages[pageId]` patches strictly reject unknown keys, `__proto__`/`constructor`/`prototype` keys, non-object sections, invalid primitive types, out-of-range delays/timeouts, blank strings, and over-length strings (`> 200` chars on short labels/keys/titles, `> 2000` chars on longer copy fields -> `400 INVALID_APP_CONFIG`), while resolving valid partial updates cleanly. In Admin Control Center V2 (`admin/`), `site.defaultChatId` and `profiles` are separated into **`System -> Chat & Profile Defaults`**, while `site.appName`, `routing`, and `Shared Popup & Redirect Runner` (`11` shared popup controls: `enabled`, `continueLabel`, `cancelLabel`, `showTargetSelector`, `lockPopup`, `closeOnBackdropClick`, `backdropBlur`, `showCloseIcon`, `showIgnoreButton`, `allowEscapeClose`, `showOncePerSession`) stay in **`System -> Global App Config`**.
 
 ---
 

@@ -13,7 +13,7 @@
 
 ---
 
-## 2. Completed & Pending Bugfixes (`14 / 19` Resolved — `1` Phase Remaining)
+## 2. Completed Bugfixes (`19 / 19` Resolved — `0` Pending)
 
 - **Phase 01 (`ADMIN-BE-01`–`ADMIN-BE-06`) — `[COMPLETED]`:**
   - `GET /api/admin/config` active (`private, no-store`, `ETag`/`304`), `POST /api/admin/config/reset` & `/rollback` sync `chats`/`profileConfig` atomically, no-op `PATCH` returns `unchanged: true` without history/DB churn, `POST /api/admin/chats/profiles` enforces safe-integer `seed`, `PATCH /api/admin/chats/:id` syncs missed-call `lastMsg`, `fetchRandomUsers` prefetches outside `withMutationLock`, and `validateAppConfigPatch` enforces `200`/`2000` string caps.
@@ -21,8 +21,8 @@
   - `admin/src/api.ts` syncs via `/api/admin/config` with `configRevision` & `If-Match` (`409 CONFIG_REVISION_CONFLICT`); `fetchConfigHistory` propagates errors; post-connect `401`/`403` clears `admin-v2-session` across all actions; Vite dev `/admin/assets/*` returns `404 Asset not found`; Express prod returns `404 Admin UI is disabled` when `ENABLE_ADMIN_STATIC=false`.
 - **Phase 03 (`ADMIN-UI-01`–`ADMIN-UI-05` + `ADMIN-BE-02` client sync) — `[COMPLETED]`:**
   - Cross-section edits merge cleanly via `computeConfigDiffPatch` + `mergeConfigPatches` on `Save Changes`, `hasUnsavedChanges` + `beforeunload` protect form/JSON/LiveData drafts, `PATCH`/`Reset`/`Rollback` sync `chats` & `profileConfig`, `JsonInspectorSection` adds live syntax validation + `Discard Edits` + no-op Save guard, `ConfigSection` adds field-aware range validation (`500..60000`, `0..120000`, `>= 1`), draft-mapping Save guard, & enum fallback, `LivePreviewPane` renders a genuine scaled `1440px` 3-column desktop iframe, and `LiveDataSection` adds integer seed validation, empty-`chats` send guard, and modified-row highlights.
-- **Phase 04 (`ADOC-01`–`ADOC-05`) — `[PENDING]`:**
-  - Drift in `MEMORY.md`, `project/architecture/server-and-api.md`, `docs/api/http-and-edge-api.md`, `docs/reference/configuration.md` (`8` vs `11` popup controls), and `docs/guides/cloudflare-deployment.md` (`memory only` vs `sessionStorage`).
+- **Phase 04 (`ADOC-01`–`ADOC-05`) — `[COMPLETED]`:**
+  - Aligned `MEMORY.md` (`7` SQL tables, `403 ADMIN_ONLY` legacy public writes, `/api/admin/health` fields), `project/architecture/server-and-api.md` (`/api/admin/health` fields), `docs/api/http-and-edge-api.md` (`GET /api/admin/config`, response shapes, `If-Match` `409`, `400 INVALID_SEED`), `docs/reference/configuration.md` (all `11` shared popup controls + `200`/`2000` string caps), `docs/guides/cloudflare-deployment.md` (`window.sessionStorage` `'admin-v2-session'`), and `docs/development/testing.md` (`153` tests across `16` files).
 
 ---
 

@@ -92,7 +92,7 @@ When these two variables are present, `npm run build` / `npm run cf:build` autom
 - **Build output directory:** `dist`
 - **Optional non-secret build env (`admin/.env.example`):**
   - `VITE_API_BASE_URL=https://messenger-clone.pages.dev` — pre-fills the Public API URL input on the Admin V2 login gate when `localStorage` is empty.
-  - **Never** place `API_AUTH_TOKEN` in any `VITE_*` variable; tokens are entered in the Admin UI gate and held in memory only.
+  - **Never** place `API_AUTH_TOKEN` in any `VITE_*` variable; tokens are entered in the Admin UI gate, persisted only in active-tab `window.sessionStorage` (`admin-v2-session`) so browser reloads stay authenticated, and cleared automatically on `Disconnect` or HTTP `401`/`403`.
 
 ---
 

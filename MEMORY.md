@@ -1,7 +1,7 @@
 # MEMORY.md — Persistent Project Memory & Architecture Reference
 
 > **Purpose:** Authoritative real-time memory file capturing the repository's verified tech stack, modular architecture, persistence topology, active features, workflows, and verification gates so full context is preserved across sessions without re-auditing from scratch.
-> **Last Synchronized:** `2026-12-16` (**`Baseline 62`** -> **`ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE` Phase 03 / 4** Verified, `153/153` tests passing across `16` suites)
+> **Last Synchronized:** `2026-12-16` (**`Baseline 62`** -> **`ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE` Phase 04 / 4 (Complete)** Verified, `153/153` tests passing across `16` suites)
 
 ---
 
@@ -60,7 +60,7 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
    - `scripts/sync-pages.ts` — Scans `src/pages/{entry,trg}/*/page.manifest.json` -> writes `src/generated/pages.*.gen.ts`.
    - `scripts/cf-auto-provision.ts` — Runs automatically in `prebuild`/`precf:build` (`npm run cf:provision`). If `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` exist, idempotently creates/reuses D1 (`messenger-db`) + applies `migrations/0001_initial.sql`, creates/reuses R2 (`messenger-clone-r2`), targets only the active environment (`production` or `preview` from `CF_PAGES_BRANCH`), preserves masked `secret_text` keys absent from `env` alongside existing Dashboard bindings/vars, and writes gitignored `/wrangler.toml` from `/wrangler.template.toml`.
    - `scripts/cf-d1-init.ts` — Local D1 initializer (`npm run cf:d1:init`) writing `.wrangler/state/v3/d1`.
-   - `migrations/0001_initial.sql` — Authoritative SQL schema (`app_state`, `chats`, `chat_messages`, `workspace_tasks`, `config_history`).
+   - `migrations/0001_initial.sql` — Authoritative SQL schema (`7` tables: `app_config`, `page_configs`, `chats`, `chat_messages`, `workspace_tasks`, `profile_state`, `config_history`).
    - `notes/`, `project/`, `docs/` — Governed documentation directories (each subfolder maintains `README.md` and `MANIFEST.md` per `AGENTS.md`).
 
 ---
@@ -78,16 +78,18 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
 - **Node.js Express (`server.ts` + `nodeDbAdapter.ts`):** `DB_DRIVER=auto` selects `SQLITE_PATH` (`node:sqlite`) -> `DATABASE_URL` (`pg` or `neon`) -> `memory`.
 
 ### HTTP API Endpoints (`src/core/apiEngine.ts`)
-- **Public Read & Interaction (`/api/*`):**
+- **Public Read-Only (`/api/*`):**
   - `GET|HEAD /api/health` (`200` when storage `ping()` passes, `503` otherwise)
-  - `GET /api/config`
-  - `GET /api/chats`, `POST /api/chats/profiles`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/read`, `PATCH /api/chats/:id/mute`
-  - `GET|POST /api/workspace/tasks`, `PATCH|DELETE /api/workspace/tasks/:id`
+  - `GET /api/config` (`ETag`/`304`, `public, max-age=0, must-revalidate` or `private, no-store` when `REQUIRE_AUTH_FOR_READS=true`)
+  - `GET /api/chats`, `GET /api/chats/:id/messages`
+- **Disabled Legacy Public Write / Task Paths (`/api/*`):**
+  - `PATCH /api/config`, `POST /api/chats/profiles`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/read`, `PATCH /api/chats/:id/mute`, and `/api/workspace/tasks*` always return `403 ADMIN_ONLY`.
 - **Admin Control Center V2 (`/api/admin/*`, fail-closed by default via `API_AUTH_TOKEN` unless `ALLOW_UNAUTHENTICATED_ADMIN="true"`):**
-  - `GET /api/admin/health` (returns `storageMode`, `configSource`, or `503` with `code: 'STORAGE_UNHEALTHY'`)
+  - `HEAD|GET /api/admin/health` (returns `{ ok, service, runtime, storageMode, storageHealthy, timestamp }`, or `503` with `code: 'STORAGE_UNHEALTHY'`)
   - `GET /api/admin/schema`
-  - `GET|PATCH /api/admin/config`, `GET /api/admin/config/history`, `POST /api/admin/config/rollback`, `POST /api/admin/config/reset`
-  - `POST /api/admin/chats/profiles`, `PATCH /api/admin/chats/:id`, `POST /api/admin/chats/:id/messages`, `DELETE /api/admin/chats/:id/messages/:messageId`
+  - `GET|PATCH /api/admin/config` (`GET` returns `{ config, chats, threadsByChatId, profileConfig, configRevision }` with `private, no-store` + `ETag`/`304`; `PATCH` returns `{ config, chats, profileConfig, configRevision, unchanged?: true }` and supports optional `If-Match` -> `409 CONFIG_REVISION_CONFLICT`)
+  - `GET /api/admin/config/history`, `POST /api/admin/config/rollback`, `POST /api/admin/config/reset` (support optional `If-Match` -> `409 CONFIG_REVISION_CONFLICT` and sync `chats`/`profileConfig` atomically)
+  - `POST /api/admin/chats/profiles` (`400 INVALID_SEED` on non-safe-integer `seed`), `GET /api/admin/chats/:id/messages`, `PATCH /api/admin/chats/:id`, `PATCH /api/admin/chats/:id/{read,mute}`, `POST /api/admin/chats/:id/messages`, `DELETE /api/admin/chats/:id/messages/:messageId`
   - `GET|POST /api/admin/tasks`, `PATCH|DELETE /api/admin/tasks/:id`
 
 ---
@@ -164,3 +166,5 @@ The codebase operates across **3 decoupled deployment surfaces** sharing one JSO
   - Executed **Phase 02** (`ADMIN-BE-07`, `ADMIN-UI-06`, `ADMIN-UI-07`) strictly inside `src/core/apiEngine.ts`, `admin/src/{types.ts,api.ts,App.tsx}`, `admin/dist/*`, `server.ts`, `vite.config.ts`, `server.test.ts`, and `scripts/adminApp.test.ts`: added `If-Match` CORS allowance + `configRevision` optimistic concurrency (`409 CONFIG_REVISION_CONFLICT`) on `PATCH /api/admin/config`, `/rollback`, and `/reset`, switched Admin V2 `connectAndSync()` to `GET /api/admin/config` with `If-Match` forwarding, made `fetchConfigHistory()` propagate errors, centralized `401`/`403` `handleActionError()` session clearing across all Admin actions, added `404 Admin UI is disabled` in prod Express when `ENABLE_ADMIN_STATIC=false`, and added `404 Asset not found` in Vite dev for missing `/admin/assets/*`. Verified `npm test` (**`152/152` PASS across `16` files**), `npm run lint` (`0` errors), `npm run cf:build:all`, `GET /admin/assets/missing.js` -> `404`, and headless Chromium `/admin/` (`GET /api/admin/config => 200`, `0` console errors).
 - **2026-12-16 (`ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE` — Phase `03 / 4`):**
   - Executed **Phase 03** (`ADMIN-UI-01`–`05` + `ADMIN-BE-02` client sync) strictly inside `admin/src/App.tsx`, `admin/src/components/{ConfigSection,JsonInspectorSection,LiveDataSection,LivePreviewPane}.tsx`, `admin/dist/*`, and `scripts/adminApp.test.ts` (zero `src/`, `server.ts`, `functions/`, `manage/`, or `vite.config.ts` edits): added cross-section `computeConfigDiffPatch`/`mergeConfigPatches` save, unified `hasUnsavedChanges` + `beforeunload` guard, `chats`/`profileConfig` sync on `PATCH`/`Reset`/`Rollback`, live JSON syntax validation + `Discard Edits` + no-op Save guard, field-aware numeric range & draft-mapping validation + `enumOpts` fallback, scaled `1440px` 3-column `LivePreviewPane` (`ResizeObserver`), and `LiveDataSection` safe-integer seed check + empty-`chats` send guard + modified-row cues. Verified `npm test` (**`153/153` PASS across `16` files**), `npm run lint` (`0` errors), `npm run cf:build:all`, and live headless Chromium Playwright checks (`1440x900` + `390x844` `0px` overflow, `0` console errors).
+- **2026-12-16 (`ADMIN-PANEL-AND-BACKEND-HARDENING-UPDATE` — Phase `04 / 4` — Complete):**
+  - Executed **Phase 04** (`ADOC-01`–`ADOC-05` + `docs/development/testing.md` + completion ledgers) strictly under documentation Scope Lock (zero runtime code changes in `src/`, `admin/src/`, `server.ts`, `functions/`, `manage/`, or `vite.config.ts`): aligned `MEMORY.md` (`7` SQL tables, `403 ADMIN_ONLY` legacy public writes, `/api/admin/health` response fields), `project/architecture/server-and-api.md` (`/api/admin/health` fields), `docs/api/http-and-edge-api.md` (`GET /api/admin/config`, `chats`/`profileConfig`/`configRevision`/`unchanged`, optional `If-Match` `409 CONFIG_REVISION_CONFLICT`, `400 INVALID_SEED`), `docs/reference/configuration.md` (all `11` shared popup controls + `200`/`2000` string caps), `docs/guides/cloudflare-deployment.md` (`window.sessionStorage` `'admin-v2-session'` active-tab persistence), and `docs/development/testing.md` (`153` tests across `16` files). Verified `npm run pages:sync`, `npm test` (**`153/153` PASS across `16` files**), `npm run lint` (`0` errors), `npm run cf:build:all` clean, and `compile_applet` + `lint_applet` PASS. All **`4 / 4`** phases (`19 / 19` findings) are now complete!

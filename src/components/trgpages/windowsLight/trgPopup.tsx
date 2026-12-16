@@ -150,9 +150,9 @@ export function MainDialogTrgPopup({
       aria-modal="false"
       aria-labelledby="demodesk-main-dialog-title"
       data-trg-popup-id="main-dialog-popup"
-      className="w-full bg-white rounded-[4px] border border-[#dadce0] overflow-hidden flex flex-col outline-none"
+      className="w-full bg-[#ffffff] rounded-[12px] border border-[#e2e8f0] shadow-xl shadow-slate-900/10 overflow-hidden flex flex-col outline-none"
     >
-      <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[#e8eaed] bg-[#fafafa]">
+      <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[#e2e8f0] bg-[#ffffff]">
         <div className="flex items-center gap-2 min-w-0">
           <img
             src={WINDOWS_LIGHT_PHOTOS.icon}
@@ -164,7 +164,7 @@ export function MainDialogTrgPopup({
           />
           <span
             id="demodesk-main-dialog-title"
-            className="text-[13px] sm:text-[13.5px] font-medium text-[#202124] truncate"
+            className="text-[13px] sm:text-[13.5px] font-medium text-[#0f172a] truncate"
           >
             {config.headerTitle}
           </span>
@@ -174,7 +174,7 @@ export function MainDialogTrgPopup({
             type="button"
             onClick={onClose}
             aria-label={config.closeAriaLabel}
-            className="w-6 h-6 -mr-1 rounded-[4px] flex-shrink-0 flex items-center justify-center text-[#5f6368] hover:bg-[#e8eaed] hover:text-[#202124] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+            className="w-6 h-6 -mr-1 rounded-[6px] flex-shrink-0 flex items-center justify-center text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1565d8]/40"
           >
             <img
               src={WINDOWS_LIGHT_PHOTOS.closeIcon}
@@ -189,14 +189,20 @@ export function MainDialogTrgPopup({
       </div>
 
       <div className="px-4 py-4 sm:px-5 sm:py-5 text-center flex flex-col items-center">
-        <p className="text-[#202124] text-[13.5px] sm:text-[14px] font-medium mb-3.5">
+        <p className="text-[#0f172a] text-[13.5px] sm:text-[14px] font-medium mb-1">
           {config.headline}
+        </p>
+        <p
+          className="text-[12px] sm:text-[12.5px] font-medium mb-3.5"
+          style={{ color: 'rgb(185, 28, 28)' }}
+        >
+          {config.subHeading}
         </p>
 
         <div className="flex items-center justify-center gap-2.5 mb-3.5">
           <div
             aria-hidden="true"
-            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#dadce0] bg-[#f8f9fa] rounded-[4px] flex items-center justify-center text-[#3c4043]"
+            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#e2e8f0] bg-[#f8fafc] rounded-[8px] flex items-center justify-center text-[#334155]"
           >
             <img
               src={WINDOWS_LIGHT_PHOTOS.deviceIcon}
@@ -209,7 +215,7 @@ export function MainDialogTrgPopup({
           </div>
           <div
             aria-hidden="true"
-            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#dadce0] bg-[#f8f9fa] rounded-[4px] flex items-center justify-center text-[#3c4043]"
+            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#e2e8f0] bg-[#f8fafc] rounded-[8px] flex items-center justify-center text-[#334155]"
           >
             <img
               src={WINDOWS_LIGHT_PHOTOS.shieldIcon}
@@ -222,7 +228,7 @@ export function MainDialogTrgPopup({
           </div>
           <div
             aria-hidden="true"
-            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#dadce0] bg-[#f8f9fa] rounded-[4px] flex items-center justify-center text-[#3c4043]"
+            className="w-11 h-11 sm:w-12 sm:h-12 border border-[#e2e8f0] bg-[#f8fafc] rounded-[8px] flex items-center justify-center text-[#334155]"
           >
             <img
               src={WINDOWS_LIGHT_PHOTOS.lockIcon}
@@ -235,26 +241,26 @@ export function MainDialogTrgPopup({
           </div>
         </div>
 
-        <p className="text-[#202124] text-[13px] font-medium mb-1">
+        <p className="text-[#0f172a] text-[13px] font-medium mb-1">
           {config.subHeadline}
         </p>
 
-        <p className="text-[12px] sm:text-[12.5px] text-[#5f6368] leading-[1.5] max-w-[380px]">
+        <p className="text-[12px] sm:text-[12.5px] text-[#334155] leading-[1.5] max-w-[380px]">
           {config.bodyText}
         </p>
 
         {actionFeedback && (
           <p
             role="status"
-            className="mt-3 px-3 py-1.5 rounded-[4px] bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-[12px] font-normal"
+            className="mt-3 px-3 py-1.5 rounded-[8px] bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-[12px] font-normal"
           >
             {actionFeedback}
           </p>
         )}
       </div>
 
-      <div className="px-4 py-2.5 bg-[#f8f9fa] border-t border-[#e8eaed] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-medium text-[12.5px] text-[#5f6368] whitespace-nowrap shrink-0">
+      <div className="px-4 py-2.5 bg-[#f8fafc] border-t border-[#e2e8f0] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 font-medium text-[12.5px] text-[#334155] whitespace-nowrap shrink-0">
           <img
             src={WINDOWS_LIGHT_PHOTOS.logo}
             alt=""
@@ -271,7 +277,7 @@ export function MainDialogTrgPopup({
             <button
               type="button"
               onClick={onDeny}
-              className="h-[32px] px-3.5 sm:px-4 rounded-[4px] bg-[#e4e6eb] hover:bg-[#d8dadf] text-[#202124] text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5f6368]/30"
+              className="h-[32px] px-3.5 sm:px-4 rounded-[8px] bg-[#e2e8f0] hover:bg-[#cbd5e1] text-[#0f172a] text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cbd5e1]/50"
             >
               {config.denyLabel}
             </button>
@@ -279,7 +285,7 @@ export function MainDialogTrgPopup({
           <button
             type="button"
             onClick={onAllow}
-            className="h-[32px] px-3.5 sm:px-4 rounded-[4px] bg-[#0078d4] hover:bg-[#006cbd] text-white text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0078d4]/40"
+            className="h-[32px] px-3.5 sm:px-4 rounded-[8px] bg-[#1565d8] hover:bg-[#1253b8] text-white text-[12.5px] font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1565d8]/40"
           >
             {config.confirmLabel}
           </button>

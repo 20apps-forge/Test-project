@@ -348,7 +348,7 @@ export function WindowsLightPage({
       />
 
       {/* Translucent Overlay + Compact Stacked 2-TrgPopup Wrapper */}
-      <div className="relative z-10 min-h-full w-full bg-black/35 flex flex-col items-center justify-center gap-2.5 px-3.5 pt-4 pb-16 sm:px-5">
+      <div className="relative z-10 min-h-full w-full backdrop-blur-[4px] bg-[rgba(15,23,42,0.35)] flex flex-col items-center justify-center gap-2.5 px-3.5 pt-4 pb-16 sm:px-5">
         {hasAnyPopupOpen ? (
           <div className="w-full max-w-[460px] flex flex-col gap-2.5">
             <TopBannerTrgPopup

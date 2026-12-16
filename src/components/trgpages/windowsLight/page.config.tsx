@@ -20,6 +20,7 @@ export interface WindowsLightMainDialogConfig {
   confirmActionFeedback: boolean;
   headerTitle: string;
   headline: string;
+  subHeading: string;
   subHeadline: string;
   bodyText: string;
   footerBrand: string;
@@ -82,6 +83,7 @@ export const WINDOWS_LIGHT_PAGE_CONFIG: WindowsLightPageConfig = {
     confirmActionFeedback: true,
     headerTitle: 'DemoDesk Preference Center',
     headline: 'Lorem Ipsum Review Completed',
+    subHeading: 'System Status: Action Required',
     subHeadline: 'Demo Preferences Updated',
     bodyText:
       'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.',

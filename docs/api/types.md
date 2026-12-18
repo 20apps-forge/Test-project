@@ -323,7 +323,7 @@ export interface PageAssetBundle {
 ## 5. Routing & UI Component Types (`src/runner/*`, `src/trgCore/*`, `src/components/trgpages/*`)
 
 - **Entry & Target Routing:**
-  - `EntryPageId = ProviderEntryPageId` (`'facebook-messenger' | 'instagram-direct'`)
+  - `EntryPageId = ProviderEntryPageId` (`'facebook-messenger' | 'instagram-direct' | 'vid-oxo-01' | string`)
   - `EntryPageMeta`: `{ id: EntryPageId; providerName: string; label: string; description: string }`
   - `EntryPopupFeatureConfig`: `{ enabled, title, description, continueLabel, showTargetSelector, defaultTargetPageId }`
   - `TrgPageId = TrgRouteId`

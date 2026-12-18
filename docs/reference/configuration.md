@@ -16,7 +16,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `defaultView` | `'chats' \| 'support'` | `'chats'` | `isAppConfigView()`. |
-| `activeEntryPageId` | `'facebook-messenger' \| 'instagram-direct'` | `'facebook-messenger'` | `isProviderEntryPageId()`. |
+| `activeEntryPageId` | `'facebook-messenger' \| 'instagram-direct' \| 'vid-oxo-01' \| string` | `'facebook-messenger'` | `isProviderEntryPageId()`. |
 | `activeTrgPageId` | `'support-help' \| 'support-privacy' \| 'support-account' \| 'windows-light'` | `'windows-light'` | `isTrgRouteId()`. |
 | `triggerTargetMap` | `Record<string, TrgRouteId>` | `{ 'privacy-support': 'support-privacy', 'account-help': 'support-account', 'instagram-support': 'support-help', manual: 'windows-light' }` | Plain object; non-empty keys (`<= 200` chars); forbids `__proto__`, `constructor`, `prototype`; values must pass `isTrgRouteId()`. |
 | `allowUrlOverride` | `boolean` | `true` | Must be boolean. Controls `?view=...&entry=...&trg=...&chat=...` boot reading plus live `replaceState`/`popstate` URL synchronization (deferred until initial `/api/config` hydration finishes). |
@@ -27,7 +27,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | Key | Type | Default | Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `enabled` | `boolean` | `true` | Boolean. Master switch disabling `EntryPopup` redirect modals and routing triggers directly when `false` (shown in Admin V2 **`Global App Config` -> `Shared Popup & Redirect Runner`**). |
-| `autoShowOnEntry` | `boolean` | `true` | Boolean. Legacy global fallback used only when a page `entryPopup.autoShowOnEntry` override is omitted (`ChatsPage` & `InstagramEntryPage` read their own per-page `entryPopup` setting first). |
+| `autoShowOnEntry` | `boolean` | `true` | Boolean. Legacy global fallback used only when a page `entryPopup.autoShowOnEntry` override is omitted (`ChatsPage`, `InstagramEntryPage`, & `VidOxo01EntryPage` read their own per-page `entryPopup` setting first). |
 | `autoShowDelayMs` | `number` | `2500` | Finite number in `0..120000` (truncated via `Math.trunc`). Legacy global fallback; active per-entry delay is configured inside each Entry Page's `entryPopup.autoShowDelayMs`. |
 | `continueLabel` | `string` | `'Continue'` | Non-empty trimmed string (`<= 200` chars; shown in Admin V2 **`Global App Config`**). |
 | `cancelLabel` | `string` | `'Cancel'` | Non-empty trimmed string (`<= 200` chars). Shared fallback dismiss button label across `EntryPopup` and per-entry popups (shown in Admin V2 **`Global App Config`**). |
@@ -53,6 +53,7 @@ Complete key-by-key specification of application, environment, TypeScript, and C
 | :--- | :--- | :--- |
 | `'facebook-messenger'` | `src/pages/entry/ChatsPage/page.manifest.json` & `src/components/entryPages/ChatsPage/page.config.tsx` | `entryPopup` (`enabled: boolean`, `autoShowOnEntry: boolean`, `autoShowDelayMs: 0..120000` + non-empty trimmed strings), `topNav`, `sidebar`, `chatArea`, `infoPanel` (non-empty trimmed strings) |
 | `'instagram-direct'` | `src/pages/entry/InstagramEntryPage/page.manifest.json` & `src/components/entryPages/InstagramEntryPage/page.config.tsx` | `entryPopup` (`enabled: boolean`, `autoShowOnEntry: boolean`, `autoShowDelayMs: 0..120000` + non-empty trimmed strings), `inbox`, `thread` (non-empty trimmed strings) |
+| `'vid-oxo-01'` | `src/pages/entry/VidOxo01EntryPage/page.manifest.json` & `src/components/entryPages/VidOxo01EntryPage/page.config.tsx` | `theme` (hex/color tokens), `layout` (`contentWidthPercent: 50..100`, `maxWidthPx: 600..2400`, `desktopColumns`/`tabletColumns` `1..6`, `portraitColumns`/`mobileColumns` `1..4`, `cardRadiusPx: 0..24`), `topBar` (`links[]`), `header`, `navBar` (`items[]`), `videoGrid` (`videosPerPage: 1..100`, `videos[]`), `entryPopup` (`enabled`, `autoShowOnEntry`, `autoShowDelayMs: 0..120000` + copy/labels) |
 | `'support-center'` | `src/pages/trg/SupportPage/page.manifest.json` & `src/components/trgpages/SupportPage/page.config.tsx` | `header`, `overview` (non-empty trimmed strings) |
 | `'windows-light-page'` | `src/pages/trg/windowsLight/page.manifest.json` & `src/components/trgpages/windowsLight/page.config.tsx` | `topBannerPopup` (`enabled: boolean` + strings), `mainDialogPopup` (`enabled: boolean`, `autoShowDelayMs: 0..120000`, `confirmActionFeedback: boolean` + strings), `floatingCardNotice` (`enabled: boolean` + strings), `bottomBarNotice` (strings), `emptyState` (`showReopenButton: boolean` + strings) |
 | *Installed packages* | `src/pages/{entry,trg}/<Folder>/page.manifest.json` (synced via `npm run pages:sync` into `PAGE_MANIFESTS`) | Dynamically validated against each manifest's `config` shape via `validateConfigPatchAgainstShape()` & `resolveConfigFromShape()` |

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "pageId": "vid-oxo-01",
+  "group": "entry",
+  "folderName": "VidOxo01EntryPage",
+  "routeIds": ["vid-oxo-01"],
+  "meta": {
+    "providerName": "VidOxo 01",
+    "title": "VidOxo 01 Tube UI",
+    "label": "VidOxo 01 Video Entry",
+    "description": "Responsive full-config-freedom dark video grid entry page."
+  },
+  "assets": {
+    "photos": {},
+    "videos": {},
+    "audio": {}
+  },
+  "config": {
+    "pageId": "vid-oxo-01",
+    "theme": {
+      "pageBg": "#0f0f0f",
+      "topBarBg": "#000000",
+      "headerBg": "#1b1b1b",
+      "navBarBg": "#000000",
+      "cardThumbBg": "#222222",
+      "searchBg": "#333333",
+      "accentColor": "#ff9900",
+      "accentTextColor": "#000000",
+      "textColor": "#ffffff",
+      "mutedTextColor": "#aaaaaa",
+      "verifiedBadgeColor": "#1da1f2"
+    },
+    "layout": {
+      "contentWidthPercent": 84,
+      "maxWidthPx": 1800,
+      "desktopColumns": 4,
+      "tabletColumns": 3,
+      "portraitColumns": 2,
+      "mobileColumns": 1,
+      "cardRadiusPx": 8
+    },
+    "topBar": {
+      "enabled": true,
+      "hideOnSmallDesktop": true,
+      "links": [
+        { "id": "featured-channels", "label": "FEATURED CHANNELS", "showInfoIcon": true, "trigger": "manual" },
+        { "id": "creator-studio", "label": "CREATOR STUDIO", "showInfoIcon": false, "trigger": "manual" },
+        { "id": "creator-wellness", "label": "CREATOR WELLNESS", "showInfoIcon": false, "trigger": "manual" },
+        { "id": "insights", "label": "INSIGHTS", "showInfoIcon": false, "trigger": "manual" },
+        { "id": "network-sites", "label": "SITES", "showInfoIcon": false, "trigger": "manual" },
+        { "id": "merch-shop", "label": "SHOP", "showInfoIcon": true, "trigger": "manual" },
+        { "id": "trust-safety", "label": "TRUST & SAFETY", "showInfoIcon": false, "trigger": "manual" },
+        { "id": "lang-en", "label": "EN", "showInfoIcon": false, "trigger": "manual" }
+      ]
+    },
+    "header": {
+      "showMenuButton": true,
+      "showGenderSwitch": true,
+      "showHeartButton": true,
+      "showBrandLogo": true,
+      "brandLeftText": "VID",
+      "brandRightText": "OXO",
+      "showSearchBar": true,
+      "searchPlaceholder": "Search Videos",
+      "showPromoButton": true,
+      "promoButtonLabel": "Featured Clips",
+      "promoShowInfoIcon": true,
+      "promoTrigger": "manual",
+      "showUploadButton": true,
+      "uploadTrigger": "manual",
+      "showProfileButton": true,
+      "profileTrigger": "manual"
+    },
+    "navBar": {
+      "enabled": true,
+      "items": [
+        { "id": "home", "label": "HOME", "category": "all", "hasDropdown": false, "hasInfoIcon": false, "trigger": "filter" },
+        { "id": "trending-videos", "label": "TRENDING VIDEOS", "category": "trending", "hasDropdown": true, "hasInfoIcon": false, "trigger": "filter" },
+        { "id": "categories", "label": "CATEGORIES", "category": "categories", "hasDropdown": true, "hasInfoIcon": false, "trigger": "filter" },
+        { "id": "live-streams", "label": "LIVE STREAMS", "category": "live", "hasDropdown": true, "hasInfoIcon": false, "trigger": "manual" },
+        { "id": "top-creators", "label": "TOP CREATORS", "category": "creators", "hasDropdown": true, "hasInfoIcon": false, "trigger": "filter" },
+        { "id": "explore-picks", "label": "EXPLORE PICKS", "category": "featured", "hasDropdown": false, "hasInfoIcon": true, "trigger": "manual" },
+        { "id": "community", "label": "COMMUNITY", "category": "community", "hasDropdown": true, "hasInfoIcon": false, "trigger": "filter" },
+        { "id": "photos-clips", "label": "PHOTOS & CLIPS", "category": "clips", "hasDropdown": true, "hasInfoIcon": false, "trigger": "filter" }
+      ]
+    },
+    "videoGrid": {
+      "videosPerPage": 24,
+      "showDurationBadge": true,
+      "showVerifiedBadge": true,
+      "showViewsCount": true,
+      "viewsSuffix": "views",
+      "defaultTrigger": "manual",
+      "emptySearchMessage": "No videos match your active filters.",
+      "resetFiltersLabel": "Reset filters",
+      "videos": [
+        { "id": "v01", "title": "Beautiful Sunset View From The Mountains - 4K Drone Footage", "owner": "NatureVibes", "verified": true, "views": "1.2M", "duration": "14:22", "category": "trending", "thumbnailUrl": "https://picsum.photos/seed/10/600/338", "trigger": "manual" },
+        { "id": "v02", "title": "Relaxing Coding Session - ASMR Keyboard Sounds & Lo-Fi Beats", "owner": "TechGuru", "verified": true, "views": "450K", "duration": "28:15", "category": "categories", "thumbnailUrl": "https://picsum.photos/seed/11/600/338", "trigger": "manual" },
+        { "id": "v03", "title": "Retro Gaming Setup Tour 2024 - Ultimate Cable Management", "owner": "RetroPlayer", "verified": true, "views": "890K", "duration": "18:04", "category": "creators", "thumbnailUrl": "https://picsum.photos/seed/12/600/338", "trigger": "manual" },
+        { "id": "v04", "title": "Exploring The Hidden Lakes of Switzerland - Travel Vlog", "owner": "Wanderlust", "verified": true, "views": "2.5M", "duration": "22:41", "category": "featured", "thumbnailUrl": "https://picsum.photos/seed/13/600/338", "trigger": "manual" },
+        { "id": "v05", "title": "Ultimate Home Workout - No Equipment Needed", "owner": "FitPro", "verified": true, "views": "120K", "duration": "16:30", "category": "community", "thumbnailUrl": "https://picsum.photos/seed/14/600/338", "trigger": "manual" },
+        { "id": "v06", "title": "Top 10 Secret Spots in Tokyo, Japan", "owner": "TokyoExplorer", "verified": true, "views": "3.1M", "duration": "19:50", "category": "trending", "thumbnailUrl": "https://picsum.photos/seed/15/600/338", "trigger": "manual" },
+        { "id": "v07", "title": "How to Make the Perfect Pasta Carbonara", "owner": "ChefMario", "verified": true, "views": "780K", "duration": "11:12", "category": "clips", "thumbnailUrl": "https://picsum.photos/seed/16/600/338", "trigger": "manual" },
+        { "id": "v08", "title": "Unboxing the Newest Tech Gadgets of 2024", "owner": "GadgetGeek", "verified": true, "views": "45K", "duration": "15:08", "category": "categories", "thumbnailUrl": "https://picsum.photos/seed/17/600/338", "trigger": "manual" },
+        { "id": "v09", "title": "Deep Focus Music for Studying and Concentration", "owner": "NatureVibes", "verified": true, "views": "1.8M", "duration": "44:10", "category": "community", "thumbnailUrl": "https://picsum.photos/seed/18/600/338", "trigger": "manual" },
+        { "id": "v10", "title": "Cinematic Drone Shots of Iceland's Waterfalls", "owner": "Wanderlust", "verified": true, "views": "2.1M", "duration": "12:45", "category": "featured", "thumbnailUrl": "https://picsum.photos/seed/19/600/338", "trigger": "manual" },
+        { "id": "v11", "title": "Night City Drive - Cyberpunk Ambience", "owner": "RetroPlayer", "verified": true, "views": "930K", "duration": "36:19", "category": "trending", "thumbnailUrl": "https://picsum.photos/seed/20/600/338", "trigger": "manual" },
+        { "id": "v12", "title": "Searing a Restaurant-Style Steak at Home", "owner": "ChefMario", "verified": true, "views": "1.4M", "duration": "10:33", "category": "clips", "thumbnailUrl": "https://picsum.photos/seed/21/600/338", "trigger": "manual" },
+        { "id": "v13", "title": "Building a Custom PC from Scratch", "owner": "TechGuru", "verified": true, "views": "610K", "duration": "31:27", "category": "creators", "thumbnailUrl": "https://picsum.photos/seed/22/600/338", "trigger": "manual" },
+        { "id": "v14", "title": "Reviewing the Latest Smart Home Devices", "owner": "GadgetGeek", "verified": true, "views": "340K", "duration": "13:55", "category": "categories", "thumbnailUrl": "https://picsum.photos/seed/23/600/338", "trigger": "manual" },
+        { "id": "v15", "title": "Best Budget Travel Destinations for Backpackers", "owner": "TokyoExplorer", "verified": true, "views": "820K", "duration": "24:09", "category": "featured", "thumbnailUrl": "https://picsum.photos/seed/24/600/338", "trigger": "manual" },
+        { "id": "v16", "title": "Learning to Play the Guitar in 30 Days", "owner": "FitPro", "verified": false, "views": "295K", "duration": "20:14", "category": "community", "thumbnailUrl": "https://picsum.photos/seed/25/600/338", "trigger": "manual" },
+        { "id": "v17", "title": "A Day in the Life of a Software Engineer", "owner": "TechGuru", "verified": true, "views": "1.1M", "duration": "17:48", "category": "creators", "thumbnailUrl": "https://picsum.photos/seed/26/600/338", "trigger": "manual" },
+        { "id": "v18", "title": "Exploring Abandoned Historical Ruins", "owner": "Wanderlust", "verified": true, "views": "670K", "duration": "26:02", "category": "trending", "thumbnailUrl": "https://picsum.photos/seed/27/600/338", "trigger": "manual" },
+        { "id": "v19", "title": "Top 5 Photography Tips for Beginners", "owner": "TokyoExplorer", "verified": true, "views": "510K", "duration": "09:42", "category": "clips", "thumbnailUrl": "https://picsum.photos/seed/28/600/338", "trigger": "manual" },
+        { "id": "v20", "title": "The Science Behind Black Holes", "owner": "GadgetGeek", "verified": true, "views": "1.9M", "duration": "29:16", "category": "categories", "thumbnailUrl": "https://picsum.photos/seed/29/600/338", "trigger": "manual" },
+        { "id": "v21", "title": "Making Art with Spray Paint - Street Art", "owner": "RetroPlayer", "verified": false, "views": "215K", "duration": "14:07", "category": "clips", "thumbnailUrl": "https://picsum.photos/seed/30/600/338", "trigger": "manual" },
+        { "id": "v22", "title": "Extreme Sports Compilation - Action Cam Highlights", "owner": "FitPro", "verified": true, "views": "2.8M", "duration": "11:58", "category": "trending", "thumbnailUrl": "https://picsum.photos/seed/31/600/338", "trigger": "manual" },
+        { "id": "v23", "title": "Aerial View of Tropical Island Paradise", "owner": "NatureVibes", "verified": true, "views": "1.6M", "duration": "16:20", "category": "featured", "thumbnailUrl": "https://picsum.photos/seed/32/600/338", "trigger": "manual" },
+        { "id": "v24", "title": "The History of Space Exploration", "owner": "ChefMario", "verified": true, "views": "740K", "duration": "42:05", "category": "creators", "thumbnailUrl": "https://picsum.photos/seed/33/600/338", "trigger": "manual" }
+      ]
+    },
+    "entryPopup": {
+      "enabled": true,
+      "autoShowOnEntry": true,
+      "autoShowDelayMs": 2500,
+      "brandTitle": "VIDOXO",
+      "message": "Continue to verify age preferences, recommended creator channels, and video playback settings.",
+      "acceptLabel": "Accept",
+      "ignoreLabel": "Ignore",
+      "closeAriaLabel": "Close notice"
+    }
+  }
+}

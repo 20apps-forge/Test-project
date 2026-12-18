@@ -17,6 +17,10 @@ import {
   resolveInstagramPageConfig,
 } from './entryPages/InstagramEntryPage/page.config';
 import {
+  VID_OXO_01_PAGE_CONFIG,
+  resolveVidOxo01PageConfig,
+} from './entryPages/VidOxo01EntryPage/page.config';
+import {
   SUPPORT_PAGE_CONFIG,
   resolveSupportPageConfig,
 } from './trgpages/SupportPage/page.config';
@@ -28,6 +32,7 @@ import {
 const PAGE_CONFIG_FILES = [
   'src/components/entryPages/ChatsPage/page.config.tsx',
   'src/components/entryPages/InstagramEntryPage/page.config.tsx',
+  'src/components/entryPages/VidOxo01EntryPage/page.config.tsx',
   'src/components/trgpages/SupportPage/page.config.tsx',
   'src/components/trgpages/windowsLight/page.config.tsx',
 ] as const;
@@ -52,6 +57,7 @@ test('all five page.config.tsx files are pure JSON-serializable TypeScript with 
   const allConfigs = [
     CHATS_PAGE_CONFIG,
     INSTAGRAM_PAGE_CONFIG,
+    VID_OXO_01_PAGE_CONFIG,
     SUPPORT_PAGE_CONFIG,
     WINDOWS_LIGHT_PAGE_CONFIG,
   ];
@@ -319,4 +325,93 @@ test('per-page resolvers merge valid partial overrides and safely reject invalid
   assert.deepEqual(wlCorruptFallback, WINDOWS_LIGHT_PAGE_CONFIG);
 });
 
+test('VID-OXO-01-ENTRY-PAGE-UPDATE (VID-01, VID-02, ERR-VID-01..02): VidOxo01 manifest 1:1 parity, zero empty strings, numeric bounds clamping, and array sanitization', () => {
+  assert.equal(VID_OXO_01_PAGE_CONFIG.pageId, 'vid-oxo-01');
+  const vidOxoManifest = INSTALLED_ENTRY_MANIFESTS.find(
+    (m) => m.pageId === 'vid-oxo-01'
+  );
+  assert.ok(vidOxoManifest, 'vid-oxo-01 must be registered in INSTALLED_ENTRY_MANIFESTS');
+  assert.deepEqual(vidOxoManifest.config, VID_OXO_01_PAGE_CONFIG);
 
+  // Verify zero empty strings anywhere inside manifest.config
+  const inspectStrings = (val: unknown, trail: string): void => {
+    if (typeof val === 'string') {
+      assert.ok(val.trim().length > 0, `Empty string forbidden at ${trail}`);
+    } else if (Array.isArray(val)) {
+      val.forEach((item, idx) => inspectStrings(item, `${trail}[${idx}]`));
+    } else if (val && typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) {
+        inspectStrings(v, `${trail}.${k}`);
+      }
+    }
+  };
+  inspectStrings(vidOxoManifest.config, 'vid-oxo-01.config');
+
+  // ERR-VID-01: Numeric clamping bounds & invalid/NaN fallback
+  const clamped = resolveVidOxo01PageConfig({
+    layout: {
+      contentWidthPercent: 20,
+      maxWidthPx: 99999,
+      desktopColumns: 12,
+      tabletColumns: 0,
+      portraitColumns: 99,
+      mobileColumns: -5,
+      cardRadiusPx: 100,
+    },
+    videoGrid: {
+      videosPerPage: 500,
+    },
+    entryPopup: {
+      autoShowDelayMs: 999999,
+    },
+  });
+  assert.equal(clamped.layout.contentWidthPercent, 50);
+  assert.equal(clamped.layout.maxWidthPx, 2400);
+  assert.equal(clamped.layout.desktopColumns, 6);
+  assert.equal(clamped.layout.tabletColumns, 1);
+  assert.equal(clamped.layout.portraitColumns, 4);
+  assert.equal(clamped.layout.mobileColumns, 1);
+  assert.equal(clamped.layout.cardRadiusPx, 24);
+  assert.equal(clamped.videoGrid.videosPerPage, 100);
+  assert.equal(
+    clamped.entryPopup.autoShowDelayMs,
+    VID_OXO_01_PAGE_CONFIG.entryPopup.autoShowDelayMs
+  );
+
+  // ERR-VID-02: Array item partial merge & corrupt array fallback
+  const arrayMerged = resolveVidOxo01PageConfig({
+    topBar: {
+      links: [{ id: 'custom-top', label: 'CUSTOM LINK' }],
+    },
+    navBar: {
+      items: [{ label: 'MY FEED', category: 'all' }],
+    },
+    videoGrid: {
+      videos: [{ title: 'Custom Upload Title' }],
+    },
+  });
+  assert.equal(arrayMerged.topBar.links.length, 1);
+  assert.equal(arrayMerged.topBar.links[0]?.label, 'CUSTOM LINK');
+  assert.equal(
+    arrayMerged.topBar.links[0]?.trigger,
+    VID_OXO_01_PAGE_CONFIG.topBar.links[0].trigger
+  );
+  assert.equal(arrayMerged.navBar.items[0]?.label, 'MY FEED');
+  assert.equal(arrayMerged.videoGrid.videos[0]?.title, 'Custom Upload Title');
+  assert.equal(
+    arrayMerged.videoGrid.videos[0]?.owner,
+    VID_OXO_01_PAGE_CONFIG.videoGrid.videos[0].owner
+  );
+
+  const corruptArrays = resolveVidOxo01PageConfig({
+    topBar: { links: ['bad-item' as never] },
+    navBar: { items: 'not-an-array' as never },
+    videoGrid: { videos: [null as never] },
+  });
+  assert.deepEqual(corruptArrays.topBar.links, VID_OXO_01_PAGE_CONFIG.topBar.links);
+  assert.deepEqual(corruptArrays.navBar.items, VID_OXO_01_PAGE_CONFIG.navBar.items);
+  assert.deepEqual(
+    corruptArrays.videoGrid.videos,
+    VID_OXO_01_PAGE_CONFIG.videoGrid.videos
+  );
+});

@@ -30,6 +30,13 @@ import {
   readSessionPopupDismissed as readInstagramSessionDismissed,
   resolveTimedEntryPopupSettings as resolveInstagramTimedPopup,
 } from '../pages/entry/InstagramEntryPage/Page';
+import {
+  VID_OXO_01_ENTRY_PAGE_ID,
+  VID_OXO_01_POPUP_SESSION_KEY,
+  markSessionPopupDismissed as markVidOxoSessionDismissed,
+  readSessionPopupDismissed as readVidOxoSessionDismissed,
+  resolveTimedEntryPopupSettings as resolveVidOxoTimedPopup,
+} from '../pages/entry/VidOxo01EntryPage/Page';
 
 test('resolveEntryPageId selects valid entry providers and falls back to App.Config default', () => {
   assert.equal(ACTIVE_ENTRY_PAGE_ID, GLOBAL_APP_CONFIG.routing.activeEntryPageId);
@@ -535,5 +542,50 @@ test('USER-PORTAL-ADMIN-SYNC Phase 01 (SYNC-01, SYNC-02, SYNC-03): global popup.
   );
 });
 
+test('VID-OXO-01-ENTRY-PAGE-UPDATE Phase 02 (VID-03, ERR-VID-03): vid-oxo-01 routing, metadata, timed popup clamping, and sessionStorage guards', () => {
+  assert.equal(VID_OXO_01_ENTRY_PAGE_ID, 'vid-oxo-01');
+  assert.equal(resolveEntryPageId('vid-oxo-01'), 'vid-oxo-01');
+  assert.equal(getEntryPageMeta('vid-oxo-01').providerName, 'VidOxo 01');
 
+  const disabledGlobal = { ...GLOBAL_APP_CONFIG.popup, enabled: false };
+  const enabledGlobal = { ...GLOBAL_APP_CONFIG.popup, enabled: true };
+  assert.equal(
+    resolveVidOxoTimedPopup({ enabled: true, autoShowOnEntry: true, autoShowDelayMs: 1200 }, disabledGlobal)
+      .enabled,
+    false
+  );
+  assert.deepEqual(
+    resolveVidOxoTimedPopup({ enabled: true, autoShowOnEntry: true, autoShowDelayMs: 999999 }, enabledGlobal),
+    { enabled: true, autoShowOnEntry: true, autoShowDelayMs: 120000 }
+  );
+  assert.deepEqual(
+    resolveVidOxoTimedPopup({ enabled: true, autoShowOnEntry: false, autoShowDelayMs: -10 }, enabledGlobal),
+    { enabled: true, autoShowOnEntry: false, autoShowDelayMs: 0 }
+  );
+
+  // ERR-VID-03: guarded sessionStorage helpers
+  const store = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+  assert.equal(readVidOxoSessionDismissed(VID_OXO_01_POPUP_SESSION_KEY, mockStorage), false);
+  markVidOxoSessionDismissed(VID_OXO_01_POPUP_SESSION_KEY, mockStorage);
+  assert.equal(readVidOxoSessionDismissed(VID_OXO_01_POPUP_SESSION_KEY, mockStorage), true);
+
+  const throwingStorage = {
+    getItem: () => {
+      throw new Error('Blocked');
+    },
+    setItem: () => {
+      throw new Error('Blocked');
+    },
+  };
+  assert.equal(readVidOxoSessionDismissed(VID_OXO_01_POPUP_SESSION_KEY, throwingStorage), false);
+  assert.doesNotThrow(() =>
+    markVidOxoSessionDismissed(VID_OXO_01_POPUP_SESSION_KEY, throwingStorage)
+  );
+});
 

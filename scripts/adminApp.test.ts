@@ -1023,4 +1023,103 @@ test('USER-PORTAL-ADMIN-SYNC Phase 02 (SYNC-04, SYNC-06, SYNC-07, SYNC-09): rand
   assert.ok(bundleText.includes('Not in live chats'));
 });
 
+test('VID-OXO-01-ENTRY-PAGE-UPDATE Phase 02 (VID-03, VID-04, ERR-VID-06): field-aware non-DelayMs numeric rules, vid-oxo-01 preview resolution, and rebuilt admin/dist sync', async () => {
+  const { getNumericRule } = await import('../admin/src/components/ConfigSection');
+  const { resolveSectionPreviewQuery, buildPreviewRouteOptions } = await import(
+    '../admin/src/components/LivePreviewPane'
+  );
 
+  // *DelayMs fields keep ms bounds
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.entryPopup.autoShowDelayMs', 'autoShowDelayMs'), {
+    min: 0,
+    max: 120000,
+    integer: true,
+    hint: 'Enter an integer between 0 and 120000 ms.',
+  });
+
+  // Layout & count fields use clean domain bounds without ms suffix
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.desktopColumns', 'desktopColumns'), {
+    min: 1,
+    max: 6,
+    integer: true,
+    hint: 'Enter an integer between 1 and 6.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.mobileColumns', 'mobileColumns'), {
+    min: 1,
+    max: 4,
+    integer: true,
+    hint: 'Enter an integer between 1 and 4.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.portraitColumns', 'portraitColumns'), {
+    min: 1,
+    max: 4,
+    integer: true,
+    hint: 'Enter an integer between 1 and 4.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.contentWidthPercent', 'contentWidthPercent'), {
+    min: 50,
+    max: 100,
+    integer: true,
+    hint: 'Enter an integer between 50 and 100 (%).',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.maxWidthPx', 'maxWidthPx'), {
+    min: 600,
+    max: 2400,
+    integer: true,
+    hint: 'Enter an integer between 600 and 2400 px.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.videoGrid.videosPerPage', 'videosPerPage'), {
+    min: 1,
+    max: 100,
+    integer: true,
+    hint: 'Enter an integer between 1 and 100.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.layout.cardRadiusPx', 'cardRadiusPx'), {
+    min: 0,
+    max: 24,
+    integer: true,
+    hint: 'Enter an integer between 0 and 24 px.',
+  });
+  assert.deepEqual(getNumericRule('pages.vid-oxo-01.customCounter', 'customCounter'), {
+    min: 0,
+    max: 120000,
+    integer: true,
+    hint: 'Enter an integer between 0 and 120000.',
+  });
+
+  // LivePreviewPane resolves vid-oxo-01 automatically
+  const schemaWithVidOxo = {
+    manifests: {
+      'vid-oxo-01': {
+        pageId: 'vid-oxo-01',
+        folderName: 'VidOxo01EntryPage',
+        group: 'entry' as const,
+        routeIds: ['vid-oxo-01'],
+      },
+    },
+    entryPageIds: ['vid-oxo-01'],
+    trgPageIds: [],
+    trgRouteIds: [],
+    defaultGlobalConfig: {},
+    defaultPagesConfig: {},
+  };
+  assert.deepEqual(resolveSectionPreviewQuery('page:vid-oxo-01', schemaWithVidOxo), {
+    query: 'entry=vid-oxo-01',
+    label: 'VidOxo01EntryPage',
+  });
+  const opts = buildPreviewRouteOptions(schemaWithVidOxo);
+  assert.ok(opts.some((o) => o.value === 'entry:vid-oxo-01'));
+
+  // Rebuilt admin/dist/ assets reflect updated numeric hints
+  const adminAssetsDir = path.join(ADMIN_DIR, 'dist', 'assets');
+  const bundleText = fs
+    .readdirSync(adminAssetsDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(adminAssetsDir, f), 'utf8'))
+    .join('\n');
+  assert.ok(bundleText.includes('Enter an integer between 50 and 100 (%).'));
+  assert.ok(bundleText.includes('Enter an integer between 600 and 2400 px.'));
+  assert.ok(bundleText.includes('Enter an integer between 0 and 24 px.'));
+  assert.ok(bundleText.includes('Enter an integer between 1 and 100.'));
+  assert.ok(bundleText.includes('Enter an integer between 0 and 120000.'));
+});

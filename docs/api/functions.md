@@ -33,7 +33,7 @@ All exported runtime, SDK, reducer, generator, and routing functions verified di
 ## 2. Configuration & Validation (`src/App.Config.ts`)
 
 ### `isProviderEntryPageId(value: unknown): value is ProviderEntryPageId`
-- Checks whether `value` is a string in `PROVIDER_ENTRY_PAGE_IDS` (`'facebook-messenger' | 'instagram-direct'`).
+- Checks whether `value` matches a built-in `PROVIDER_ENTRY_PAGE_IDS` entry (`'facebook-messenger' | 'instagram-direct'`) or any manifest-registered `group: 'entry'` page/route ID (including `'vid-oxo-01'`).
 
 ### `isTrgRouteId(value: unknown): value is TrgRouteId`
 - Checks whether `value` is a string in `TRG_ROUTE_IDS` (`'support-help' | 'support-privacy' | 'support-account' | 'windows-light'`).

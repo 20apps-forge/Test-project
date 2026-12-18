@@ -103,7 +103,7 @@ interface NumericRule {
   hint: string;
 }
 
-function getNumericRule(pathStr: string, leafKey: string): NumericRule | null {
+export function getNumericRule(pathStr: string, leafKey: string): NumericRule | null {
   if (pathStr === 'profiles.apiTimeoutMs' || leafKey === 'apiTimeoutMs') {
     return {
       min: 500,
@@ -119,12 +119,68 @@ function getNumericRule(pathStr: string, leafKey: string): NumericRule | null {
       hint: 'Enter a positive integer (>= 1).',
     };
   }
-  if (leafKey.endsWith('DelayMs') || pathStr.startsWith('pages.')) {
+  if (leafKey.endsWith('DelayMs')) {
     return {
       min: 0,
       max: 120000,
       integer: true,
       hint: 'Enter an integer between 0 and 120000 ms.',
+    };
+  }
+  if (leafKey === 'mobileColumns' || leafKey === 'portraitColumns') {
+    return {
+      min: 1,
+      max: 4,
+      integer: true,
+      hint: 'Enter an integer between 1 and 4.',
+    };
+  }
+  if (leafKey.endsWith('Columns')) {
+    return {
+      min: 1,
+      max: 6,
+      integer: true,
+      hint: 'Enter an integer between 1 and 6.',
+    };
+  }
+  if (leafKey === 'contentWidthPercent') {
+    return {
+      min: 50,
+      max: 100,
+      integer: true,
+      hint: 'Enter an integer between 50 and 100 (%).',
+    };
+  }
+  if (leafKey === 'maxWidthPx') {
+    return {
+      min: 600,
+      max: 2400,
+      integer: true,
+      hint: 'Enter an integer between 600 and 2400 px.',
+    };
+  }
+  if (leafKey === 'videosPerPage') {
+    return {
+      min: 1,
+      max: 100,
+      integer: true,
+      hint: 'Enter an integer between 1 and 100.',
+    };
+  }
+  if (leafKey === 'cardRadiusPx') {
+    return {
+      min: 0,
+      max: 24,
+      integer: true,
+      hint: 'Enter an integer between 0 and 24 px.',
+    };
+  }
+  if (pathStr.startsWith('pages.')) {
+    return {
+      min: 0,
+      max: 120000,
+      integer: true,
+      hint: 'Enter an integer between 0 and 120000.',
     };
   }
   return null;

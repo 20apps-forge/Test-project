@@ -4,6 +4,10 @@ Chronological log of all verified phases and architectural updates.
 
 ---
 
+## 0. `CORE-ENGINE-STRUCTURE-SETUP` — Modular `/src/core/engine/` Directory, README & Manifest (`2026-12-18`)
+- **Strict Scope Lock Verified (`src/core/engine/{README.md,MANIFEST.md,index.ts,_template/{README,MANIFEST}.md}`, `project/architecture/folder-structure-and-setup.md`, `project/changelog/phase-and-update-logs.md`, `/MEMORY.md` — Zero Existing Runtime Logic Modified):**
+  - Created `/src/core/engine/` (`README.md`, `MANIFEST.md`, pure Web-Standard `index.ts` exporting `EngineSurface`, `EngineDescriptor`, `CORE_ENGINE_REGISTRY`, `getRegisteredEngine()`, and copy-ready `_template/{README.md,MANIFEST.md}`) to house future isolated `/src/core/engine/<engineName>/` backend, frontend, and shared logic engines with explicit Cloudflare Workers + Express + Vite surface isolation rules.
+
 ## 0. `VID-OXO-01-HEADER-NAV-SEARCH-POLISH` — Compact Video Header, Navigation Menus & Search Box UI Fix (`2026-12-18`)
 - **Strict Scope Lock Verified (`src/components/entryPages/VidOxo01EntryPage/{ui.tsx,sections.tsx}`, `project/changelog/phase-and-update-logs.md`, `/MEMORY.md` — Zero `page.config.tsx`, `page.manifest.json`, `admin/**`, `manage/**`, `server.ts`, `functions/**`, `migrations/**`, `ChatsPage/**`, `InstagramEntryPage/**`, `SupportPage/**`, or `windowsLight/**` Edits):**
   - **`.vidoxo-container` Rail Alignment & Compact Geometry (`ui.tsx`):** Added shared `.vidoxo-container` (`width: var(--vidoxo-content-width); max-width: var(--vidoxo-max-width)`) matching `.vidoxo-main-content` so TopBar, MainHeader, CategoryNavBar, and the 4-column grid share flush left/right rails; compacted `VidOxoLogo` (`h-[26px] rounded-[3px] text-[13.5px] font-semibold`), `VidOxoSearchBar` (`h-[32px] rounded-[4px] border-white/10 focus-within:border-[#ff9900]/75 text-[12.5px]`), and grid top spacing (`padding: 24px 0 32px`).

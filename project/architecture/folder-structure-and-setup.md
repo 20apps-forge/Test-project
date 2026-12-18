@@ -47,7 +47,7 @@
   - `components/shared/` — Cross-page resilience and layout wrappers (`ErrorBoundary.tsx`, `MainLayout.tsx`, `index.ts`).
   - `components/entryPages/` — Page-isolated UI/layout/sections (`ChatsPage/{layout,sections,ui,entryPopup.tsx,page.config.tsx}`, `InstagramEntryPage/{layout,sections,ui,entryPopup.tsx,page.config.tsx}`, `index.ts`).
   - `components/trgpages/` — Page-isolated target components (`SupportPage/{layout,sections,ui,trgPopup.tsx,trgPopup.test.ts,page.config.tsx}`, `windowsLight/{backgroundResolver.ts,trgPopup.tsx,sections/,page.config.tsx,windowsLight.test.ts}`, `index.ts`) + `components/pageConfig.test.ts`.
-  - `core/` — Client/shared engine & SQL persistence (`apiEngine.ts`, `pageManifest.ts`, `pageManifest.test.ts`, `db/{schema,sqlStateStore,nodeDbAdapter,sqlStateStore.test}.ts`, `apiClient.ts`, `apiClient.test.ts`, `config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`).
+  - `core/` — Client/shared engine & SQL persistence (`apiEngine.ts`, `pageManifest.ts`, `pageManifest.test.ts`, `db/{schema,sqlStateStore,nodeDbAdapter,sqlStateStore.test}.ts`, `engine/{README.md,MANIFEST.md,index.ts,_template/}`, `apiClient.ts`, `apiClient.test.ts`, `config.ts`, `keyboard.ts`, `workspaceStore.ts`, `workspaceStore.test.ts`).
   - `data/` — Conversation & timeline datasets, selectors, and pure USA girls profile generator (`mockChats.ts`, `mockChats.test.ts`, `profileGenerator.ts`, `profileGenerator.test.ts`).
   - `pages/{entry,trg}/` & `generated/` — Self-contained page packages (`ChatsPage`, `InstagramEntryPage`, `SupportPage`, `windowsLight`) and auto-generated `pages.{manifest,ui}.gen.ts`.
   - `entryPages/` — Compatibility re-export shims for provider entry surfaces (`ChatsPage.tsx`, `InstagramEntryPage.tsx`, `index.ts`).
